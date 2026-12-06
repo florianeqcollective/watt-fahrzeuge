@@ -23,6 +23,10 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-15 | Geister aufgezeichneter Fahrten | später | | |
 | FR-16 | Intervall-Missionen | später | | |
 | FR-17 | Trainer-Widerstand passend zur Steigung steuern | später | | |
+| FR-18 | Sprachchat: Teilnehmende einer Sitzung sprechen per Mikrofon und hören per Tonausgabe miteinander, auch schon im Menü (Quelle: Flo, 06.12.2026, 13:47) | geplant | | |
+| FR-19 | Sitzung als Endlosfolge: Teilnehmende sind gemeinsam in einer Sitzung, nach jeder Challenge folgen Rangliste und Punkte, danach macht jede Person die nächste Challenge mit oder hört auf, jederzeit nach einer Challenge (Quelle: Flo, 13:47) | geplant | | |
+| FR-20 | Punkte: Jede Challenge vergibt Punkte, die über die Sitzung gesammelt werden und in der Rangliste stehen (Quelle: Flo, 13:47; Punktelogik offen) | geplant | | |
+| FR-21 | Tutorial: erklärt die Steuerung und was Kadenz ist und lässt alles ausprobieren, damit man ein Gefühl für die Spielmechanik bekommt (Quelle: Flo, 13:47) | geplant | | |
 
 ## Qualitätsanforderungen
 
@@ -34,19 +38,21 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | QR-04 | Leistungs- und Gewichtsdaten verlassen den Browser nicht | umgesetzt | manuell: kein Netzwerkzugriff im Code (Code-Review) | src/main.js |
 | QR-05 | Doku ist aktuell: CI prüft Links, Einträge und Doku bei Codeänderungen | umgesetzt | scripts/docs-check.mjs | scripts/docs-check.mjs |
 | QR-06 | Reproduzierbare Rennen für Tests (Seed) | umgesetzt | tests/race.test.js | src/core/rng.js, src/core/race.js |
+| QR-07 | Verantwortungsvolle Belastung: Keine Challenge verlangt etwas Ungesundes oder Unvernünftiges aus sportlicher Sicht. Die Spielenden sehen davon nichts (abstrahiert), der Kern wählt und begrenzt die Belastungen ([ADR-0008](../adr/0008-verantwortungsvolle-belastung.md); Quelle: Flo, 13:47). Grenzwerte noch offen | geplant | | |
+| QR-08 | Eigenständiger Spielcharakter: Spielwelt, Fahrzeuge und Spielmechanik stehen im Vordergrund, Radfahrende sind kaum zu sehen außer im Tutorial; das Spiel unterscheidet sich klar von Radfahr-Plattformen (Quelle: Flo, 13:47) | in Arbeit | | |
 
 ## Lücken im Nachweis (Stand 06.12.2026)
 Diese Anforderungen sind umgesetzt, aber nicht automatisch getestet. Jede Lücke ist ein Kandidat für einen Test, sobald das Risiko es rechtfertigt (siehe [arc42 Kapitel 11](../arc42/11-risiken-schulden.md)).
 
 | ID | Lücke | Geplanter Schritt |
 |---|---|---|
-| FR-01 | Parser getestet, Verbindung mit echtem Trainer nie geprüft | Test mit echtem Trainer, danach Eintrag hier ändern |
+| FR-01 | Parser getestet, Verbindung mit echtem Trainer nie geprüft | Test mit Flos Wahoo Kickr (Baureihe noch klären), danach Eintrag hier ändern |
 | FR-02, FR-08, FR-09 | Nur Headless-Lauf von Hand | Browser-Rauchtest in der CI (R-06) |
 | FR-11 | Nur Code-Review | Test der Speicherlogik, sobald sie aus `main.js` in ein Modul wandert |
 | QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI |
 
 ## Ideen
-Noch nicht entschiedene Ideen stehen in der [Ideenkiste](05-ideenkiste.md).
+Noch nicht entschiedene Ideen und offene Fragen stehen in der [Ideenkiste](05-ideenkiste.md).
 
 ## Randbedingungen
 Siehe [arc42 Kapitel 2](../arc42/02-randbedingungen.md). Glossar: [04-glossar.md](04-glossar.md).

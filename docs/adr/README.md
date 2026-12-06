@@ -11,3 +11,4 @@ Eine Datei pro Entscheidung, Format nach Michael Nygard (Kontext, Entscheidung, 
 | [0005](0005-github-ki-agnostisch.md) | Alles über GitHub, KI-unabhängig | angenommen |
 | [0006](0006-hosting-github-pages.md) | Hosting auf GitHub Pages | angenommen |
 | [0007](0007-prototypphase-ohne-review-zwang.md) | Prototypphase ohne Review-Zwang | angenommen |
+| [0008](0008-verantwortungsvolle-belastung.md) | Verantwortungsvolle Belastung als Kernprinzip | angenommen (Prinzip), Grenzwerte offen |
