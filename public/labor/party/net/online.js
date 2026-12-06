@@ -63,8 +63,11 @@ ${host ? `<label class="muted">Strecke <select id="tk">${TRACKS.map((t, i) => `<
   const orig = menu.r_start.bind(menu);
   menu.r_start = function (el) {
     orig(el); if (!serverUrl()) return;
+    // Der alte, simulierte Freunde-Dialog entfällt, sobald es den echten Online-Raum gibt (Flo, 06.12.2026, 19:58).
+    const alt = el.querySelector('#mFriends'); if (alt) alt.remove();
+    const note = el.querySelector('p.muted'); if (note) note.textContent = 'Solo gegen simulierte Bots oder online mit echten Mitfahrern (bis ' + MAX_PLAYERS + '). Gefahren wird mit Auto-Fahrer, Tasten oder mit deinem Smarttrainer (Bluetooth, nur Chrome oder Edge).';
     const b = document.createElement('button'); b.className = 'btn main'; b.id = 'mOnline'; b.textContent = 'Online-Raum (echt, bis ' + MAX_PLAYERS + ')'; b.onclick = () => menu.go('online');
-    const m = el.querySelector('.menu'); m.insertBefore(b, m.children[1]);
+    const m = el.querySelector('.menu'); m.insertBefore(b, m.firstChild);
   };
   return o;
 }
