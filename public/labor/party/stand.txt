@@ -1,1 +1,1 @@
-Stand 06.12.2026, 19:30: Online-Raum (Durchstich, bis 4 Fahrer) hinter Schalter, Server noch nicht veroeffentlicht.
+Stand 06.12.2026, 19:50: Online-Raum (bis 4 Fahrer) mit Raum-Server auf Cloudflare verbunden, Knopf im Menue sichtbar.
