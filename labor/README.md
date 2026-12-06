@@ -1,6 +1,6 @@
 # Labor
 
-Versuche, die **nicht** Teil des Spiels in `src/` sind. Hier probieren wir Look und Gefühl aus, bevor etwas in `src/` wandert. ESLint ignoriert `public/labor/`.
+Versuche, die **nicht** Teil des Spiels in `src/` sind. Hier probieren wir Look und Gefühl aus, bevor etwas in `src/` wändert. ESLint ignoriert `public/labor/`.
 
 ## Die Stage: Smarttrainer-Party-Prototyp
 Ordner: [`public/labor/party/`](../public/labor/party/). **Das ist die einzige veröffentlichte Seite, die Stage: <https://florianeqcollective.github.io/watt-fahrzeuge/>** (Beschluss Flo, 06.12.2026, 16:50: alles dort, der Rest wird nicht mehr veröffentlicht). `public/index.html` lädt den Prototyp aus `labor/party/`; die Adresse `/labor/party/` liefert dieselben Dateien, ist aber nicht die Stage. Das ältere Spiel 0.3.0 (`spiel.html`, Code in `src/`) wird weiter gebaut und getestet, aber nicht mehr veröffentlicht (Plugin in `vite.config.js`); die alte Demo `buggy.html` ist entfallen.
@@ -9,6 +9,7 @@ Wunsch von Flo, 06.12.2026, 14:48. Der komplette Ablauf in einem Prototyp, ohne 
 
 1. **Startseite** mit Menü, **Konfiguration** (Name, FTP, Renndauer 5/7/10 Minuten, Bots, Tageszeit, Grafik, Freundesliste, Schildgröße, Federung).
 2. **Verbinden** über Raum-Code, Code eingeben oder Freundesliste, Bots hinzufügen. **Nur simuliert**, es gibt keinen Server; die Mitspieler verhalten sich wie echte.
+   **Neu (Durchstich, Branch `feature/mehrspieler`):** Knopf „Online-Raum (echt, bis 4)“ erscheint nur, wenn eine Server-Adresse bekannt ist (`SERVER_URL` in `net/protocol.js` oder Aufruf mit `?server=wss://…`). Ein Fahrer öffnet einen Raum und nennt den Code, bis zu vier Fahrer, nur echte Menschen, jeder fährt mit seinem Trainer oder per Taste. Siehe ADR-0010 und `server/README.md`. Raumlogik und Netz sind mit Tests und lokal gegen einen Worker (`wrangler dev`, zwei echte WebSocket-Clients) geprüft; **noch nicht auf Cloudflare und nicht mit mehreren Browsern im Rennen**.
 3. **Streckenwahl** mit Abstimmung (Mehrheit, bei Gleichstand zählt der Gastgeber): Neon-Stadt und Märchenwald. Beide Strecken sind rund 3,1 bis 3,2 km lang (Runde ca. 132 s, Beschluss Flo, 06.12.2026, 16:37), haben ein Höhenprofil (Stadt bis 6 %, Wald bis 10 % Steigung; Werte sind Vorschläge von Claude) und wechselnde Zonen (Hochhausviertel, Lichtungen). Bergauf fährt man langsamer, bergab schneller; die Minikarte zeigt ein Höhenprofil.
 4. **Fahrzeugwahl** mit Drehteller, sechs Fahrzeuge mit eigenen Werten und Talent, Farbe wählbar, alle melden sich bereit.
 5. **Gemeinsamer Start**, Countdown, Rundenzähler, 5 bis 10 Minuten (nur noch wenige Runden). Überholen geschieht von selbst (Vorbeifahren mit Spurwechsel), Windschatten gibt mehr Tempo bei gleicher Leistung.

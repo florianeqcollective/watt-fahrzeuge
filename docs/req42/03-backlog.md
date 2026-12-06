@@ -17,7 +17,7 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-09 | Menü ist nur aktiv, solange man in Zone 1 tritt (abschaltbar) | umgesetzt | manuell: Headless-Browser-Lauf 06.12.2026 | src/main.js, src/ui/menu.js |
 | FR-10 | Rennen gegen die Testfahrer mit Rangliste und Ergebnisansicht | umgesetzt | tests/race.test.js | src/core/race.js, src/main.js |
 | FR-11 | FTP, Gewicht, Fahrzeug, Modus werden im Browser gespeichert | umgesetzt | manuell: Code-Review | src/main.js |
-| FR-12 | Mehrspieler-Rennen online: Eine Sitzung hat höchstens 6 Personen, die Gastgeberin oder der Gastgeber zählt mit (Quelle: Flo, 06.12.2026, 13:54 und 14:00; ersetzt die Grenze von 5 Personen vom 05.12.) | geplant | | |
+| FR-12 | Mehrspieler-Rennen online: Eine Sitzung hat höchstens 6 Personen, die Gastgeberin oder der Gastgeber zählt mit (Quelle: Flo, 06.12.2026, 13:54 und 14:00; ersetzt die Grenze von 5 Personen vom 05.12.). **Durchstich ab 06.12.2026, 19:06: Testphase höchstens 4 Fahrer** (Flo), nur echte Fahrer, Raum-Server nach ADR-0010; die Grenze 6 gilt als Ziel | in Arbeit | | |
 | FR-13 | Einzelspielermodus für Z2: Ziele, Etappen, Fortschritt, Freischaltungen | geplant | | |
 | FR-14 | Konten, Bezahlmodell, Gruppen-Abo | geplant | | |
 | FR-15 | Geister aufgezeichneter Fahrten | später | | |
@@ -37,7 +37,7 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | QR-01 | Fairness: Jeder erfahrene Typ gewinnt im Schnitt mindestens 10 %, kein Typ über 40 %, Anfänger 2 bis 20 % | umgesetzt | tests/balance.test.js | src/core/race.js, src/core/riders.js, src/core/bots.js |
 | QR-02 | Spiellogik läuft ohne Browser und ist automatisch testbar | umgesetzt | tests/race.test.js | src/core/race.js |
 | QR-03 | Flüssige Darstellung (30 Bilder pro Sekunde) auf einem Mittelklasse-Laptop | geplant | | |
-| QR-04 | Leistungs- und Gewichtsdaten verlassen den Browser nicht | umgesetzt | manuell: kein Netzwerkzugriff im Code (Code-Review) | src/main.js |
+| QR-04 | Leistungs- und Gewichtsdaten gehen nur an die eigene Annahmestelle der Entwickler (Rennbericht, mit sichtbarem Hinweis) und werden an niemanden sonst gegeben; der Raum-Server erhält keine Wattwerte, nur Position und Tempo (geändert 06.12.2026, 19:06; vorher: verlassen den Browser nicht) | umgesetzt | manuell: Hinweis im Spiel, Code-Review | public/labor/party/telemetry.js |
 | QR-05 | Doku ist aktuell: CI prüft Links, Einträge und Doku bei Codeänderungen | umgesetzt | scripts/docs-check.mjs | scripts/docs-check.mjs |
 | QR-06 | Reproduzierbare Rennen für Tests (Seed) | umgesetzt | tests/race.test.js | src/core/rng.js, src/core/race.js |
 | QR-07 | Verantwortungsvolle Belastung: Keine Challenge verlangt etwas Ungesundes oder Unvernünftiges aus sportlicher Sicht. Die Spielenden sehen davon nichts (abstrahiert), der Kern wählt und begrenzt die Belastungen ([ADR-0008](../adr/0008-verantwortungsvolle-belastung.md); Quelle: Flo, 13:47). Grenzwerte noch offen | geplant | | |
@@ -51,7 +51,7 @@ Diese Anforderungen sind umgesetzt, aber nicht automatisch getestet. Jede Lücke
 | FR-01 | Parser getestet, Verbindung mit echtem Trainer nie geprüft | Test mit Flos Wahoo Kickr (Baureihe noch klären; die Freunde haben laut Flo ebenfalls einen Kickr), danach Eintrag hier ändern |
 | FR-02, FR-08, FR-09 | Nur Headless-Lauf von Hand | Browser-Rauchtest in der CI (R-06) |
 | FR-11 | Nur Code-Review | Test der Speicherlogik, sobald sie aus `main.js` in ein Modul wandert |
-| QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI |
+| QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI (nur erlaubte Adressen: Annahmestelle, Raum-Server) |
 
 ## Ideen
 Noch nicht entschiedene Ideen und offene Fragen stehen in der [Ideenkiste](05-ideenkiste.md).

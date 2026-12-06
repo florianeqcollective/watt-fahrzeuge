@@ -1,0 +1,28 @@
+name: Raum-Server veroeffentlichen
+# Veroeffentlicht den Cloudflare Worker (server/) bei Aenderungen auf main. Braucht die Repo-Geheimnisse
+# CLOUDFLARE_API_TOKEN und CLOUDFLARE_ACCOUNT_ID; fehlen sie, wird nur uebersprungen (siehe server/README.md).
+# Vorlage: nach .github/workflows/server.yml kopieren.
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pruefen, ob Zugangsdaten gesetzt sind
+        id: key
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "Keine Cloudflare-Zugangsdaten gesetzt, ueberspringe."; fi
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == '1'
+        with: { node-version: 20 }
+      - name: Veroeffentlichen
+        if: steps.key.outputs.ok == '1'
+        working-directory: server
+        run: npx --yes wrangler@3 deploy

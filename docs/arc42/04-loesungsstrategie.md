@@ -7,4 +7,4 @@
 | Fahrertyp vor Fahrzeug | Fahrzeuge nur wenige Prozent Einfluss (ADR-0003) |
 | Schnell zu bauen | Vanilla JavaScript (ES-Module), Vite, Three.js; kein Framework |
 | Viele Hände | GitHub-only, AGENTS.md, CI-Wächter, kleine PRs (ADR-0005) |
-| Günstiger Betrieb | Statische Auslieferung über GitHub Pages, noch kein Backend (ADR-0006) |
+| Günstiger Betrieb | Statische Auslieferung über GitHub Pages (ADR-0006); für Online-Räume nur ein kleiner Raum-Server (ADR-0010) |
