@@ -17,6 +17,7 @@ Stand 06.12.2026. Beide Gründer arbeiten über ihr eigenes Claude (die Bedienob
 5. **Nichts erfinden.** Was ungetestet oder unentschieden ist, wird so benannt.
 6. **Gründern am Ende kurz berichten:** was geändert wurde, wo es liegt, was offen ist. Keine Prozessdetails, solange alles seinen Gang geht.
 7. Ändert eine Instanz Regeln oder Prozesse, steht das im Repo (ADR oder `docs/prozess.md`), damit die andere Instanz es beim nächsten Lesen findet.
+8. **Backlog:** Die offenen Issues sind das Backlog; bei „zeig mir das Backlog“ listen und fragen, nichts von selbst anfangen (siehe [AGENTS.md](../AGENTS.md) und [pr-warteschlange.md](pr-warteschlange.md)).
 
 ## Wohin gehört eine Eingabe?
 Auftrag von Flo am 06.12.2026, 12:54 („du musst jetzt entscheiden, auf welcher Flugebene Eingaben von uns einzusortieren sind"). Die Ebenen unten hat Claude festgelegt; Flo hat sie am 06.12.2026, 13:41 bestätigt („perfekt, so machen wir es").
@@ -49,4 +50,4 @@ Faustregel: Was das Spiel baut oder prüft, gehört nach `watt-fahrzeuge`; Markt
 ## Wo liegt die Darstellung im Code?
 Für Arbeit an Optik und Bedienung: `src/render/` (Szene, Farben in `theme.js`), `src/ui/` (Anzeige im Rennen, Menü), `src/styles.css`, `spiel.html`, `src/main.js`. Spielregeln und Fairness liegen in `src/core/` und werden nur mit Test geändert.
 
-Die Startseite der Pages-Seite (`public/index.html`) ist der Party-Prototyp unter `public/labor/party/`. Das eigentliche Spiel (Version 0.3.0) liegt unter `/spiel.html`.
+**Die Stage** ist die einzige veröffentlichte Seite: https://florianeqcollective.github.io/watt-fahrzeuge/ (Beschluss Flo, 06.12.2026, 16:50). Sie ist der Party-Prototyp (`public/index.html` und `public/labor/party/`). Das ältere Spiel 0.3.0 (`spiel.html`, `src/`) wird gebaut und getestet, aber nicht veröffentlicht.

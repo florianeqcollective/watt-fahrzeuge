@@ -4,20 +4,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
-- Party-Prototyp, Runde 2 (Wunsch von Flo, 06.12.2026, 16:23 bis 16:30): **Höhe in den Strecken** (Neon-Stadt bis 5 % Steigung, Märchenwald bis 9 %; Gelände, Fahrzeugneigung, Kamera, Steigung wirkt auf die Geschwindigkeit, Höhenprofil und Steigung im HUD). **Trainer-Kopplung per Web Bluetooth** (FTMS Indoor Bike Data, ersatzweise Cycling Power): eigener Bildschirm im Menü, echte Leistung und Kadenz treiben das Fahrzeug, Tempo ×1. Läuft nur in Chrome, Edge, Opera (Desktop, Android); Firefox und Safari haben kein Web Bluetooth. Nur gegen einen simulierten Trainer getestet, nicht mit echtem Wahoo Kickr.
+- Backlog-Regel (Flo, 06.12.2026, 16:39 bis 16:48): Die offenen Issues sind das Backlog; bei „zeig mir das Backlog“ listet die KI und fragt, was umgesetzt werden soll; freigegebene Aufgaben setzt sie selbst um. Steht in `AGENTS.md` und `docs/pr-warteschlange.md`; Issue-Vorlage „Aufgabe“.
+- Party-Prototyp, Runde 2 (Wunsch von Flo, 06.12.2026, 16:23 bis 16:37): **Höhe in den Strecken** (Neon-Stadt bis 6 % Steigung, Märchenwald bis 10 %; Gelände, Fahrzeugneigung, Kamera, Steigung wirkt auf die Geschwindigkeit, Höhenprofil und Steigung im HUD). **Strecken doppelt so lang** (je ca. 3,1 bis 3,2 km, Runde ca. 132 s, dadurch nur noch wenige Runden) und **abwechslungsreicher** (mehr Kurventypen, Zonen mit Hochhaus- und niedrigen Vierteln, dichtem Forst und Lichtungen). **Trainer-Kopplung per Web Bluetooth** (FTMS Indoor Bike Data, ersatzweise Cycling Power): eigener Bildschirm im Menü, echte Leistung und Kadenz treiben das Fahrzeug, Tempo ×1. Läuft nur in Chrome, Edge, Opera (Desktop, Android); Firefox und Safari haben kein Web Bluetooth. Nur gegen einen simulierten Trainer getestet, nicht mit echtem Wahoo Kickr.
 - `public/labor/party/`: Smarttrainer-Party-Prototyp (Wunsch von Flo, 06.12.2026, 14:48). Startseite mit Menü, Konfiguration, simulierte Verbindung (Raum-Code, Freundesliste, Bots), gemeinsame Streckenwahl mit zwei Strecken in verschiedenen Biomen (Neon-Stadt, Märchenwald), Fahrzeugwahl mit Drehteller, gemeinsamer Start, automatisches Überholen, Windschatten, Rundenzähler, Rennen von 5 bis 10 Minuten, Aufgaben abhängig vom Rang (hinten mehr und stärkere, vorn nur schwache), HUD aus hängenden Schildern (Minikarte, Rangliste mit Zeitabständen, sichtbare Power-ups der anderen), detailliertere Comic-Fahrzeuge und Fahrer-Gehirn mit Kadenz-Kraft-Modell (Drehmoment = Leistung / Winkelgeschwindigkeit, 13 Gänge, W'-Haushalt) für simulierte Fahrer und spätere Bots. Nicht Teil des Spiels.
-- `public/labor/buggy.html`: Demo mit sechs Fahrzeugen (verschiedene Optik und Werte), Belohnungs-Logik (Sprint, Zone-4-Intervall, Kadenzband), Rundkurs mit festen Gebäuden, Rundenzeiten, gefedertem Fahrer und Auto-Demo. Liegt unter `/labor/buggy.html` auf der Pages-Seite. Nicht Teil des Spiels, nicht getestet auf echter Grafikkarte.
 
 ### Geändert
-- Die Startseite der Pages-Seite (Wunsch von Flo, 06.12.2026, 16:23: „bleib bitte da dabei") ist jetzt der Party-Prototyp (`public/index.html`, auch weiter unter `/labor/party/`). Das Spiel 0.3.0 liegt unter `/spiel.html`; Vite-Einstieg ist `spiel.html`, das alte `index.html` im Wurzelverzeichnis entfällt. Offen: ob das Spiel dauerhaft unter `/spiel.html` bleibt.
+- **Stage (Flo, 06.12.2026, 16:23 und 16:50):** Der Party-Prototyp ist die Startseite und die **einzige veröffentlichte Seite**: https://florianeqcollective.github.io/watt-fahrzeuge/ (`public/index.html`). Das ältere Spiel 0.3.0 (Einstieg `spiel.html`, Code in `src/`) wird weiter gebaut und getestet, aber nach dem Bau aus `dist` entfernt (Plugin in `vite.config.js`) und nicht mehr veröffentlicht. Das alte `index.html` im Wurzelverzeichnis entfällt.
 - ESLint ignoriert `public/labor/` (Wegwerf-Prototypen ohne Build, globales three.js).
+
+### Entfernt
+- `public/labor/buggy.html` (alte Demo mit sechs Fahrzeugen), nicht mehr veröffentlicht (Flo, 06.12.2026, 16:50: alles auf der Stage, der Rest entfällt).
 
 ### Behoben
 - Start-/Ziel-Tor und Startlinie standen um 90° gedreht und liegen jetzt quer zur Straße (Hinweis von Flo, 06.12.2026, 16:28).
-- Im Märchenwald ragten die Horizont-Hügel in die Strecke und wirkten wie grüne Wände; sie stehen jetzt außerhalb der Strecke (Hinweis von Flo, 06.12.2026, 16:30).
+- Im Märchenwald ragten die Horizont-Hügel in die Strecke, und eine Bodenfläche am Rand lag über der Kamera und wirkte wie grüne Wände; Gelände folgt jetzt weich der Streckenhöhe und reicht bis in den Nebel (Hinweise von Flo, 06.12.2026, 16:30 und 16:36).
 
 ### Bekannt
-- Party-Prototyp: nicht mit echtem Trainer (Bluetooth/FTMS) getestet, keine Bildrate auf echter Grafikkarte gemessen (QR-03), Lobby nur simuliert (kein Server), Bots erfüllen Aufgaben fast fehlerfrei, Fahrzeugwerte nur grob abgestimmt (Stauchung der Werte ist ein Vorschlag von Claude). Steigungswerte (5 % und 9 % Maximum, Wirkfaktor auf das Tempo) sind Vorschläge von Claude.
+- Party-Prototyp: nicht mit echtem Trainer (Bluetooth/FTMS) getestet, keine Bildrate auf echter Grafikkarte gemessen (QR-03), Lobby nur simuliert (kein Server), Bots erfüllen Aufgaben fast fehlerfrei, Fahrzeugwerte nur grob abgestimmt (Stauchung der Werte ist ein Vorschlag von Claude). Steigungswerte (6 % und 10 % Maximum, Wirkfaktor auf das Tempo) und Streckenlänge sind Vorschläge von Claude.
 - Aufgaben abhängig vom Rang und Fahrzeugwerte stehen im Spannungsverhältnis zum Fair-Modus (ADR-0003, FR-04); Entscheidung offen.
 
 ### Dokumentation
