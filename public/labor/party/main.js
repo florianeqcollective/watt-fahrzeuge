@@ -139,6 +139,8 @@ async function sendReport(kind) { const r = await tel.finish(kind); if (r) toast
 // ---------- Rennen ----------
 let race = null, netBind = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
 const ctl = { mode: 'trainer', manual: false, r: 0.85, sprint: false };
+let startHold = false; // Trainer-Modus: Countdown startet erst, wenn auf dem Trainer getreten wird (über START_W) oder eine andere Steuerung gewählt wird
+const START_W = 30;
 // Steuerung: 'trainer' (Standard: Leistung kommt vom Smarttrainer), 'keys' (Pfeiltasten) oder 'auto' (Auto-Fahrer). Umgestellt wird nur bewusst.
 const MODES = { trainer: 'Trainer', keys: 'Tasten', auto: 'Auto-Fahrer' };
 function applyInput() {
@@ -157,14 +159,17 @@ function toggleFull() { const d = document; if (!d.fullscreenElement) (d.documen
   lab(); document.addEventListener('fullscreenchange', lab); }
 function noTrainer() {
   let d = document.getElementById('wfNoTr');
-  const show = !!race && ctl.mode === 'trainer' && !trainer.connected;
+  const show = !!race && ctl.mode === 'trainer' && (!trainer.connected || startHold);
   if (!show) { if (d) d.style.display = 'none'; return; }
   if (!d) { d = document.createElement('div'); d.id = 'wfNoTr'; d.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:61;background:rgba(16,10,44,.92);border:2px solid #48e8ff;border-radius:14px;padding:12px 16px;color:#fff;font:600 14px system-ui;text-align:center;max-width:min(520px,90vw)';
-    d.innerHTML = '<div style="font-weight:800;color:#48e8ff;margin-bottom:6px">Kein Trainer verbunden</div><div id="wfNoTrS" style="color:#c8c0ee;font-size:12px;margin-bottom:8px"></div><button class="btn small cy" id="wfNoTrC">Trainer koppeln</button> <button class="btn small" id="wfNoTrK">Mit Tasten fahren</button> <button class="btn small" id="wfNoTrA">Auto-Fahrer</button>';
+    d.innerHTML = '<div id="wfNoTrH" style="font-weight:800;color:#48e8ff;margin-bottom:6px"></div><div id="wfNoTrS" style="color:#c8c0ee;font-size:12px;margin-bottom:8px"></div><button class="btn small cy" id="wfNoTrC">Trainer koppeln</button> <button class="btn small" id="wfNoTrK">Mit Tasten fahren</button> <button class="btn small" id="wfNoTrA">Auto-Fahrer</button>';
     document.body.appendChild(d);
     document.getElementById('wfNoTrC').onclick = async () => { await trainer.connect(); noTrainer(); };
     document.getElementById('wfNoTrK').onclick = () => setMode('keys'); document.getElementById('wfNoTrA').onclick = () => setMode('auto'); }
-  d.style.display = 'block'; document.getElementById('wfNoTrS').textContent = trainer.status || '';
+  d.style.display = 'block'; const con = trainer.connected;
+  document.getElementById('wfNoTrH').textContent = con ? 'Tritt in die Pedale, dann startet das Rennen' : 'Kein Trainer verbunden';
+  document.getElementById('wfNoTrS').textContent = con ? 'Trainer: ' + trainer.name + ' · jetzt ' + Math.round(trainer.read().watts) + ' W (Start ab ' + START_W + ' W)' : (trainer.status || '');
+  document.getElementById('wfNoTrC').style.display = con ? 'none' : '';
 }
 trainer.on(() => noTrainer());
 const keys = new Set(); const tmpA = { x: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0 };
@@ -188,6 +193,7 @@ function startRace(lobby, ti) {
   race.grid(); netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
   ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
+  startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
   hud.setTrack(track); hud.setAll(race); hud.onPick = k => race.accept(player, k); hud.show(true);
   const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : ctl.mode === 'trainer' ? 'Trainer gewählt' : 'Demo') + (lobby.online ? ' · Online, ' + lobby.members.length + ' Fahrer · ' : ' · simulierte Mitfahrer · ') + laps + ' Runden</span>';
   music.play(def.biome);
@@ -247,7 +253,9 @@ function frame(ts) {
     const trLock = ctl.mode === 'trainer' && trainer.connected;
     if (!trLock && (keys.has('ArrowUp') || keys.has('w'))) { if (ctl.mode !== 'keys') setMode('keys'); ctl.r = clamp(ctl.r + 0.5 * dt, 0.3, 2); }
     if (!trLock && (keys.has('ArrowDown') || keys.has('s'))) { if (ctl.mode !== 'keys') setMode('keys'); ctl.r = clamp(ctl.r - 0.5 * dt, 0.3, 2); }
-    acc += dt * (trLock ? 1 : speedMul); let n = 0;
+    // Startwarten: erst losrechnen, wenn getreten wird oder auf Tasten/Auto umgestellt wurde
+    if (startHold) { if (ctl.mode !== 'trainer' || (trainer.connected && trainer.read().watts > START_W)) { startHold = false; noTrainer(); } else { acc = 0; noTrainer(); } }
+    if (!startHold) acc += dt * (trLock ? 1 : speedMul); let n = 0;
     while (acc >= STEP && n < 8) { applyInput(); race.step(STEP); acc -= STEP; n++; }
     if (acc > STEP * 8) acc = 0;
     if (netBind) netBind.tick(performance.now());
