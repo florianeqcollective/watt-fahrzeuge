@@ -130,7 +130,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.sprint = false; });
 
 function pose(r, rig, dt, v) {
-  const a = race.track.at(r.s, tmpA); const lv = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat;
+  const a = race.track.at(r.s, tmpA); const lv0 = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat; r.lvS = (r.lvS || 0) + (lv0 - (r.lvS || 0)) * Math.min(1, dt * 5); const lv = r.lvS; // geglättet, sonst zittert die Fahrtrichtung
   const x = a.x + a.lx * r.lat, z = a.z + a.lz * r.lat;
   // Sprung: in der Luft eigene Höhe und Neigung, beim Platsch unter Wasser; ferne Fahrer fliegen auf einer geschätzten Parabel
   const J = race.track.jump; let y = a.y || 0, pitch = Math.atan(a.g || 0);

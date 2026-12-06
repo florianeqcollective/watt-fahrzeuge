@@ -31,6 +31,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - `public/labor/buggy.html` (alte Demo mit sechs Fahrzeugen), nicht mehr veröffentlicht (Flo, 06.12.2026, 16:50: alles auf der Stage, der Rest entfällt).
 
 ### Behoben
+- Zittern der Fahrzeuge am Start, wenn sie dicht beieinander fahren (Hinweis Kevin, 06.12.2026): Die weiche Trennung schob pro Rechenschritt bis 1 m zur Seite, die Ausweichseite sprang ständig zwischen links, rechts und Mitte, und die Fahrtrichtung folgte dem unruhigen Seitenversatz. Jetzt: Trennung pro Sekunde begrenzt, Ausweichseite mit Gedächtnis (bleibt, solange derselbe Vordermann im Weg ist, plus 0,8 s), gedämpfte Seitenbewegung, geglättete Fahrtrichtung. Gemessen in den ersten 8 s eines Rennens mit 8 Fahrern: Seitenrichtungswechsel von bis zu 221 auf höchstens 4 je 300 Bilder, größter Seitensprung von 0,9 m auf 0,08 m; Überholen funktioniert weiter.
 - Yas Marina im Spiel: Das aus Sinuswellen erzeugte Höhenprofil sank bis 7,8 m unter den Meeresspiegel, Teile der Strecke standen unter Wasser (Hinweis Kevin, 06.12.2026). Yas hat jetzt ein festes, fast flaches Profil wie im Entwurf (0,3 bis 2,4 m, höchstens 1,6 % Steigung).
 - Yas-Marina-Entwurf (`public/labor/strecken-yas/`): Die Start/Ziel-Brücke stand am Ausgang der letzten Kurve statt auf der Geraden (Hinweis Kevin, 06.12.2026); Start und Ziel liegen jetzt mitten auf der Start-Ziel-Geraden, im Spiel ebenso.
 - Start-/Ziel-Tor und Startlinie standen um 90° gedreht und liegen jetzt quer zur Straße (Hinweis von Flo, 06.12.2026, 16:28).
