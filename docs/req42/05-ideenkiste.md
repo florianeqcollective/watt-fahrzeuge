@@ -38,9 +38,16 @@ Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung gekl
 - **Tutorial:** Pflicht beim ersten Start, jederzeit wiederholbar?
 
 ## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
-Quelle: Flo, 06.12.2026, 13:50. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Der Inhalt liegt Claude nicht vor, die Seite ist für Claude gesperrt. Was hier steht, gibt nur wieder, was Flo dazu gesagt hat.
+Quelle: Flo, 06.12.2026, 13:50 und 13:58. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
 
 **Richtung (Flo):** Der Stil der Fahrzeuge und ihr Verhalten in dem Beitrag gefällt ihm sehr. Das Spiel orientiert sich nur daran und baut es **nicht nach**: eigene Fahrzeuge, eigene Gestaltung.
+
+**Stilmerkmale aus den Standbildern (Beobachtung Claude, zur Orientierung):**
+- Gezeichnete, leicht comichafte 3D-Optik mit dunklen Konturen statt Fotorealismus; das passt zur Cyberpunk-Comic-Richtung des Spiels.
+- Offenes, zusammengebasteltes Gefährt mit dicken Reifen und sichtbar gefederten Rädern, die Fahrerfigur sitzt sichtbar im Fahrzeug.
+- Boost mit Flammen am Heck, Lichtstreifen an der Seite und leuchtenden Partikeln; eine kleine Anzeige oben links mit Geschwindigkeit und Boost-Hinweis.
+- Große, einfache Fläche als Bühne, Tag und Nacht mit Laternen und Sternenhimmel. Die Kamera hängt dicht hinter oder neben dem Fahrzeug, das Fahrzeug steht im Mittelpunkt (nicht die Strecke).
+- Nicht übernehmen: die konkrete Fahrzeugform, Figur, Farben, Anbauteile und alles, was als Marke oder Name des Dritten zu sehen ist.
 
 **Ideen (Flo, noch nicht entschieden):**
 - Beim Schalten schaltet auch der Fahrer im Fahrzeug sichtbar mit („witzig").
@@ -49,6 +56,7 @@ Quelle: Flo, 06.12.2026, 13:50. Flo verweist auf einen Reddit-Beitrag eines Drit
 **Einordnung (Vorschlag Claude, nicht entschieden):**
 - Betrifft Darstellung und Gefühl (`src/render/vehicles.js`), nicht die Spielregeln. Die Fahrphysik in `src/core` bleibt davon unberührt; Federung wäre reine Optik.
 - Der Fahrer im Fahrzeug braucht ein Signal vom Spielkern, wann geschaltet wird. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden.
+- Das Boost-Gefühl (Flammen, Lichtstreifen) passt zu den Bonus-Toren (Sprint = Nitro), ist aber reine Optik.
 - Wichtig: kein Nachbau von Figuren, Fahrzeugen oder Gestaltung des Beitrags. Eigene Entwürfe.
 
 **Offene Fragen:**
