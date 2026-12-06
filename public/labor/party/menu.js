@@ -126,15 +126,15 @@ export class Menu {
 <div class="grid g2">${TRACKS.map((t, i) => `<div class="card tcard" data-i="${i}"><canvas></canvas><div class="votes"></div><div class="in"><h3>${t.name}</h3><div class="muted">${t.blurb}</div></div></div>`).join('')}</div>
 <div class="row" style="margin-top:16px"><button class="btn main" id="nextV" disabled>Weiter zur Fahrzeugwahl →</button><span class="muted" id="tRes">Gib deine Stimme ab.</span></div></div>`;
     const cards = el.querySelectorAll('.tcard');
-    cards.forEach((c, i) => drawPath(c.querySelector('canvas'), TRACKS[i], i ? '#5fb046' : '#2fd5ff'));
+    const TCOL = ['#2fd5ff', '#5fb046', '#ff8a3a', '#ff2e9a']; cards.forEach((c, i) => drawPath(c.querySelector('canvas'), TRACKS[i], TCOL[i % TCOL.length]));
     const render = () => {
-      const cnt = [0, 0]; L.members.forEach(m => { if (m.vote != null) cnt[m.vote]++; });
+      const cnt = TRACKS.map(() => 0); L.members.forEach(m => { if (m.vote != null) cnt[m.vote]++; });
       cards.forEach((c, i) => { c.querySelector('.votes').innerHTML = L.members.filter(m => m.vote === i).map(m => `<i style="background:${m.color}" title="${esc(m.name)}"></i>`).join(''); c.classList.toggle('sel', L.members[0].vote === i); });
       const all = L.members.every(m => m.vote != null);
-      if (L.members[0].vote != null) { const win = cnt[0] === cnt[1] ? L.members[0].vote : cnt[0] > cnt[1] ? 0 : 1; this.trackIdx = win; $('#tRes', el).textContent = (all ? 'Entscheidung: ' : 'Vorläufig: ') + TRACKS[win].name; $('#nextV', el).disabled = false; }
+      if (L.members[0].vote != null) { const top = Math.max(...cnt), win = cnt[L.members[0].vote] === top ? L.members[0].vote : cnt.indexOf(top); this.trackIdx = win; $('#tRes', el).textContent = (all ? 'Entscheidung: ' : 'Vorläufig: ') + TRACKS[win].name; $('#nextV', el).disabled = false; }
     };
     cards.forEach((c, i) => c.onclick = () => { L.members[0].vote = i; render(); });
-    L.members.forEach((m, k) => { if (k) this.later(() => { m.vote = Math.random() < 0.55 ? (L.members[0].vote != null ? L.members[0].vote : Math.floor(Math.random() * 2)) : Math.floor(Math.random() * 2); render(); }, 700 + k * 450); });
+    L.members.forEach((m, k) => { if (k) this.later(() => { m.vote = Math.random() < 0.55 ? (L.members[0].vote != null ? L.members[0].vote : Math.floor(Math.random() * TRACKS.length)) : Math.floor(Math.random() * TRACKS.length); render(); }, 700 + k * 450); });
     $('#bk', el).onclick = () => this.go('connect'); $('#nextV', el).onclick = () => this.go('vehicle');
   }
 

@@ -78,7 +78,7 @@ const yawAt = i => Math.atan2(-TAN[i].x, -TAN[i].z);
 const H = new Float32Array(N), G = new Float32Array(N);
 for (let i = 0; i < N; i++) { const f = i / N, dh = fwdDist(i, CI[C_HOTEL]) * DS; H[i] = 0.3 + 0.55 * (1 - Math.cos(f * Math.PI * 2 * 3)) / 2 + 1.6 * Math.exp(-(((dh - 160) / 90) ** 2)); }
 for (let i = 0; i < N; i++) G[i] = (H[(i + 1) % N] - H[(i + N - 1) % N]) / (2 * DS);
-const Z0 = CI[0], S0 = Z0 * DS;
+const Z0 = (CI[0] + Math.round(fwdDist(CI[0], CI[1]) / 2)) % N, S0 = Z0 * DS; // Start/Ziel mitten auf der Geraden, nicht in der Kurve davor
 
 function at(s, o) {
   const f = (((s / DS) % N) + N) % N, i = Math.floor(f), j = (i + 1) % N, t = f - i;

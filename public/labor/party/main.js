@@ -78,7 +78,7 @@ function startRace(lobby, ti) {
   stopRace();
   const track = getTrack(ti), def = track.def;
   const night = S.night == null ? def.defaultNight : S.night;
-  track.theme(night, { scene, hemi, sun }); scene.add(track.group);
+  track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
   race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6 });
   lobby.members.forEach((m, i) => {

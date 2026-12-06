@@ -1,5 +1,7 @@
-// Zwei Rundkurse in verschiedenen Biomen: Neon-Stadt und Märchenwald. Alles fest platziert, nichts taucht auf oder verschwindet.
+// Rundkurse in verschiedenen Biomen: Neon-Stadt, Märchenwald, Yas Marina, Shanghai. Alles fest platziert, nichts taucht auf oder verschwindet.
 import { toon, glowy, inked, M, glowTex, gradientMap, INK, clamp } from './vehicles.js';
+import { yasScenery, shanghaiScenery, shanghaiHeights } from './scenery.js';
+const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery };
 const T = THREE;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -14,8 +16,18 @@ export const TRACKS = [
   { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Lange Runde: Boulevard, Schikane, Haarnadel, Hochhaus-Schlucht und Hügel (bis 6 % Steigung).', scale: 1.45, road: 7, defaultNight: true, lapRef: 132, elev: { a: [9, 5, 3.2, 1.6, 1.0], ph: [0.6, 2.1, 4.0, 1.2, 5.1], g: 0.06 },
     ctrl: [[0, 0], [70, -8], [150, -30], [215, -80], [250, -150], [310, -175], [370, -140], [380, -70], [335, -20], [345, 50], [400, 100], [395, 175], [330, 215], [255, 195], [215, 140], [150, 120], [105, 165], [110, 235], [60, 280], [-20, 270], [-60, 215], [-40, 150], [-95, 115], [-160, 140], [-215, 110], [-205, 40], [-150, 5], [-165, -60], [-110, -105], [-55, -80], [-30, -35]] },
   { id: 'forest', name: 'Märchenwald', biome: 'forest', blurb: 'Lange Runde: Lichtung, Serpentinen, enge Waldstücke und echte Anstiege (bis 10 %).', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 132, elev: { a: [20, 8, 4.5, 2.2, 1.2], ph: [1.9, 0.4, 3.1, 5.0, 2.2], g: 0.10 },
-    ctrl: [[0, 0], [80, 15], [160, 0], [230, -50], [300, -60], [350, -120], [330, -190], [260, -215], [230, -280], [270, -350], [200, -400], [120, -380], [90, -320], [30, -300], [-30, -330], [-100, -300], [-120, -230], [-60, -190], [-100, -140], [-180, -150], [-250, -100], [-240, -30], [-170, 10], [-190, 80], [-130, 130], [-60, 100], [-30, 50]] }
+    ctrl: [[0, 0], [80, 15], [160, 0], [230, -50], [300, -60], [350, -120], [330, -190], [260, -215], [230, -280], [270, -350], [200, -400], [120, -380], [90, -320], [30, -300], [-30, -330], [-100, -300], [-120, -230], [-60, -190], [-100, -140], [-180, -150], [-250, -100], [-240, -30], [-170, 10], [-190, 80], [-130, 130], [-60, 100], [-30, 50]] },
+  // Frei nach dem Yas-Marina-Circuit (Labor-Entwurf strecken-yas), nicht maßstabsgetreu, auf 3,15 km skaliert. marks: Kontrollpunkte der markanten Stellen.
+  { id: 'yas', name: 'Yas Marina', biome: 'yas', blurb: 'Abendrennen am Golf: lange Gerade neben der Achterbahn, Haarnadel, Hafenschleife unter dem Hotel mit Leuchtgitter, Meer und Jachten. Fast flach.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132,
+    elev: { a: [1.2, 0.6, 0.3], ph: [0.4, 2.0, 4.1], g: 0.015 }, marks: { hair: 7, back0: 8, back1: 11, chi: 18, hotel: 22 },
+    ctrl: [[175, 0], [100, 0], [20, 10], [0, 80], [30, 140], [0, 200], [-50, 260], [-40, 320], [10, 332], [250, 322], [500, 310], [700, 300], [780, 290], [850, 262], [875, 200], [850, 150], [760, 140], [620, 150], [540, 125], [490, 150], [452, 110], [445, 40], [420, -25], [360, -45], [315, -15], [250, 0]] },
+  // Frei nach Shanghai (Labor-Entwurf Huangpu-Grand-Tour): Westufer mit alten Fassaden, zwei Brücken über den Huangpu, Ostufer mit der Skyline von Pudong. river: Flussband in x (Entwurfs-Einheiten).
+  { id: 'shanghai', name: 'Shanghai bei Nacht', biome: 'shanghai', blurb: 'Promenade am Huangpu, über die Schrägseilbrücke nach Pudong zwischen die Wolkenkratzer und über die zweite Brücke zurück (Rampen bis 5 %).', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132,
+    river: [-70, 30], heights: shanghaiHeights,
+    ctrl: [[-125, 20], [-120, -60], [-130, -200], [-60, -280], [60, -280], [140, -220], [120, -140], [200, -100], [240, -20], [180, 40], [220, 120], [160, 200], [60, 260], [-40, 290], [-120, 250], [-130, 100]] }
 ];
+// Strecken mit lapLen: Maßstab so, dass eine Runde diese Länge hat
+TRACKS.forEach(d => { if (d.lapLen) d.scale = d.lapLen / new T.CatmullRomCurve3(d.ctrl.map(p => V(p[0], 0, p[1])), true, 'catmullrom', 0.5).getLength(); });
 
 function instanced(geo, mat, mats, colors, ink) {
   const m = new T.InstancedMesh(geo, mat, mats.length);
@@ -40,7 +52,8 @@ export function buildTrack(def) {
   const KS = sm(KAP, Math.abs), KSG = sm(KAP, x => x);
   // Höhenprofil: Summe weniger Sinuswellen (geschlossen), auf die gewünschte Maximalsteigung skaliert, Start bei Höhe 0
   const HS = new Float32Array(N), GS = new Float32Array(N);
-  { const e = def.elev; for (let i = 0; i < N; i++) { let h = 0; for (let k = 0; k < e.a.length; k++) h += e.a[k] * Math.sin(2 * Math.PI * (k + 1) * i / N + e.ph[k]); HS[i] = h; }
+  if (def.heights) { const H = def.heights(def, PTS, N, LEN0 / N); for (let i = 0; i < N; i++) HS[i] = H[i]; for (let i = 0; i < N; i++) GS[i] = (HS[(i + 1) % N] - HS[(i + N - 1) % N]) / (2 * LEN0 / N); }
+  else { const e = def.elev; for (let i = 0; i < N; i++) { let h = 0; for (let k = 0; k < e.a.length; k++) h += e.a[k] * Math.sin(2 * Math.PI * (k + 1) * i / N + e.ph[k]); HS[i] = h; }
     const g0 = new Float32Array(N); let gm = 0; for (let i = 0; i < N; i++) { g0[i] = (HS[(i + 1) % N] - HS[(i + N - 1) % N]) / (2 * DS); gm = Math.max(gm, Math.abs(g0[i])); }
     const f = e.g / gm, h0 = HS[0] * f; for (let i = 0; i < N; i++) { HS[i] = HS[i] * f - h0; GS[i] = g0[i] * f; } }
   let hMin = 1e9, hMax = -1e9, gMax = 0; for (let i = 0; i < N; i++) { hMin = Math.min(hMin, HS[i]); hMax = Math.max(hMax, HS[i]); gMax = Math.max(gMax, Math.abs(GS[i])); }
@@ -73,23 +86,31 @@ export function buildTrack(def) {
   const dsd = { side: T.DoubleSide };
   const basics = []; // Materialien, die nachts abgedunkelt werden
   const basic = (o) => { const m = new T.MeshBasicMaterial(Object.assign({}, o, dsd)); basics.push(m); return m; };
-  const forest = def.biome === 'forest';
+  const forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai';
 
   // Straße, Randstreifen
-  const roadTex = forest
+  const roadTex = (yas || sha)
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = yas ? '#3a3644' : '#25223a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 160; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(w * 0.25, 0, w * 0.1, h); x.fillRect(w * 0.65, 0, w * 0.1, h); x.fillStyle = '#f6efe6'; x.fillRect(3, 0, 3, h); x.fillRect(w - 6, 0, 3, h); if (sha) { x.fillRect(w / 2 - 2, 0, 4, h * 0.45); } })
+    : forest
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#9a7548'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(70,45,20,.35)'; x.fillRect(w * 0.22, 0, w * 0.14, h); x.fillRect(w * 0.64, 0, w * 0.14, h);
       for (let i = 0; i < 140; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,230,180,.18)' : 'rgba(60,40,20,.25)'; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
       x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
-  const curbTex = forest
+  const curbTex = (yas || sha)
+    ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#f6efe6'; x.fillRect(0, 0, w, h); x.fillStyle = yas ? '#e8233a' : '#ff2e9a'; x.fillRect(0, 0, w, h / 2); })
+    : forest
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#6b4423'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#e8a23a'; x.fillRect(0, h / 2, w, h / 2); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, h / 2 - 2, w, 3); x.fillRect(0, h - 2, w, 3); })
     : ctex(32, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#ff2e9a'; x.fillRect(0, h / 2, w, h / 2); });
   ribbon(-ROAD, ROAD, 0.03, 16, basic({ map: roadTex }));
   ribbon(ROAD, ROAD + 1.1, 0.05, 2, basic({ map: curbTex }));
   ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, basic({ map: curbTex }));
   // Boden
-  const groundTex = forest
+  const groundTex = yas
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#c9a46a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,240,200,.25)' : 'rgba(120,80,40,.18)'; x.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); } }, 1800 / 10, 1800 / 10)
+    : sha ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#2a2638'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3a3550'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.fillStyle = 'rgba(255,255,255,.03)'; for (let i = 0; i < 80; i++) x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }, 1800 / 6, 1800 / 6)
+    : forest
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#4f9a3a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { x.fillStyle = Math.random() < .5 ? '#5fb046' : '#3f8530'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
       for (let i = 0; i < 14; i++) { x.fillStyle = ['#ffe36a', '#ff9ad2', '#ffffff'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, 1800 / 14, 1800 / 14)
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#14102b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2fd5ff'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.strokeStyle = 'rgba(255,46,154,.3)'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke(); }, 1800 / 8, 1800 / 8);
@@ -99,6 +120,8 @@ export function buildTrack(def) {
   const sub = []; for (let i = 0; i < N; i += 2) sub.push(PTS[i]);
   const dist2Track = (x, z) => { let m = 1e9; for (const p of sub) { const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; } return Math.sqrt(m); };
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; PTS.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
+  // eigene Landschaft (Yas Marina, Shanghai): schneidet Wasser ins Gelände und setzt danach ihre Objekte
+  const M0 = 520, land = SCENERY[def.biome] ? SCENERY[def.biome]({ def, group, PTS, TAN, LEFT, HS, N, DS, ROAD, KS, dist2Track, ground: { x0: bx0 - M0, x1: bx1 + M0, z0: bz0 - M0, z1: bz1 + M0 } }) : null;
 
   // Gelände: Höhe folgt der Strecke (nächster Punkt), läuft nach außen flach aus
   const hFar = (hMin + hMax) / 2 - 0.3; // Gelände läuft sanft auf die mittlere Streckenhöhe aus (keine Wände neben tiefen Streckenstücken)
@@ -107,15 +130,16 @@ export function buildTrack(def) {
   function groundH(x, z) {
     // gewichtetes Mittel der Streckenhöhen (nahe Punkte zählen stark): keine Sprünge zwischen Streckenabschnitten, an der Straße exakt Streckenhöhe
     let m = 1e18, sw = 0, sh = 0; for (const i of SI) { const p = PTS[i], d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; const w = 1 / (d * d * d + 1); sw += w; sh += w * HS[i]; }
-    const w = sstep(ROAD + 10, ROAD + 220, Math.sqrt(m)); return (sh / sw - 0.3) * (1 - w) + hFar * w;
+    const w = sstep(ROAD + 10, ROAD + 220, Math.sqrt(m)), h = (sh / sw - 0.3) * (1 - w) + hFar * w; return land ? land.groundMod(x, z, h) : h;
   }
   {
-    const M0 = 520, cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, wx = bx1 - bx0 + 2 * M0, wz = bz1 - bz0 + 2 * M0, nx = Math.ceil(wx / 7), nz = Math.ceil(wz / 7);
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, wx = bx1 - bx0 + 2 * M0, wz = bz1 - bz0 + 2 * M0, nx = Math.ceil(wx / 7), nz = Math.ceil(wz / 7);
     const g = new T.PlaneGeometry(wx, wz, nx, nz).rotateX(-Math.PI / 2); const pa = g.attributes.position, ua = g.attributes.uv;
     for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, groundH(x, z), z); ua.setXY(i, (x - 60) / 1800 + 0.5, 0.5 - (z + 40) / 1800); }
     g.computeVertexNormals(); const gm = new T.Mesh(g, groundMat); gm.frustumCulled = false; group.add(gm);
-    const far = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), groundMat); far.position.set(60, hMin - 6, -40); group.add(far);
+    const far = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), groundMat); far.position.set(60, hMin - 6, -40); if (!land) group.add(far);
   }
+  if (land) land.build(groundH);
 
   // Start/Ziel-Torbogen
   {
@@ -157,7 +181,7 @@ export function buildTrack(def) {
   const zn = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.0105 + 1.3) * Math.sin(z * 0.0127 + 2.1) + 0.25 * Math.sin((x + z) * 0.021);
   const glowing = []; // Materialien, die nachts leuchten (Pilze, Fenster)
   let towerMat = null, cloudGroup = null;
-  if (!forest) {
+  if (def.biome === 'city') {
     // Hochhäuser
     const winTex = ctex(64, 128, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = 0; c < 6; c++) { if (Math.random() < .45) { x.fillStyle = Math.random() < .2 ? '#ff2e9a' : '#48e8ff'; x.fillRect(c * 10 + 3, r * 8 + 2, 6, 4); } } }, 2, 3);
     towerMat = new T.MeshToonMaterial({ color: 0x201a45, gradientMap, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 1 });
@@ -165,7 +189,7 @@ export function buildTrack(def) {
     for (let i = 0; i < N; i += 7) [-1, 1].forEach(s => { const l = LEFT[i], p = PTS[i]; const o = (ROAD + 16 + hash(i, s) * 48) * s; const x = p.x + l.x * o, z = p.z + l.z * o; if (dist2Track(x, z) > ROAD + 14 && spots.every(q => Math.hypot(q[0] - x, q[1] - z) > 24)) spots.push([x, z]); });
     for (let k = 0; k < 360; k++) { const x = bx0 - 120 + hash(k, 1) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 2) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 16 && spots.every(q => Math.hypot(q[0] - x, q[1] - z) > 26)) spots.push([x, z]); }
     spots.forEach((q, i) => { const hh = (10 + hash(i, 5) * 52) * (0.35 + 1.1 * clamp(zn(q[0], q[1]), 0, 1)), w = 12 + hash(i, 6) * 16, d = 12 + hash(i, 7) * 16; const t = new T.Mesh(new T.BoxGeometry(w, hh, d), towerMat); t.position.set(q[0], hh / 2 + groundH(q[0], q[1]) - 1, q[1]); t.rotation.y = hash(i, 9) * 0.6; group.add(t); });
-  } else {
+  } else if (forest) {
     // Wald: Bäume, Felsen, Pilze (alles mit Instanzen, Konturen als zweite Instanz)
     const treePos = [], taken = new Map(); const cell = 5;
     const free = (x, z) => { const kx = Math.floor(x / cell), kz = Math.floor(z / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const v = taken.get((kx + a) + ',' + (kz + b)); if (v && v.some(q => Math.hypot(q[0] - x, q[1] - z) < 5.5)) return false; } return true; };
@@ -232,12 +256,15 @@ export function buildTrack(def) {
     if (cloudGroup) cloudGroup.visible = !n;
     basics.forEach(m => m.color.set(n ? 0x7a7aa8 : 0xffffff));
     poleMat.color.set(n ? 0xffe9a8 : 0xd8d0c0); posts.forEach(p => { p.userData.glow.visible = n; });
+    if (land) land.theme(n, ctx);
+    if (ctx.camera) { ctx.camera.far = land ? land.far : 900; ctx.camera.updateProjectionMatrix(); }
   }
   function update(px, pz, t, dt, py) {
     stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
     const pa = ffGeo.attributes.position;
     for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
     pa.needsUpdate = true;
+    if (land) land.update(px, pz, t, dt);
   }
   // Minikarte: Umrisse auf 0..1
   let mx0 = 1e9, mx1 = -1e9, mz0 = 1e9, mz1 = -1e9; PTS.forEach(p => { mx0 = Math.min(mx0, p.x); mx1 = Math.max(mx1, p.x); mz0 = Math.min(mz0, p.z); mz1 = Math.max(mz1, p.z); });
