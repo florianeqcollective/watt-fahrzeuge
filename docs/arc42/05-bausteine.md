@@ -53,3 +53,24 @@ flowchart TB
 | `input/*` | Trainer- oder Tastatureingabe | core/bluetooth-parsers |
 
 **Regel:** `core` kennt weder `render`, `ui` noch `input`. Pfeile zeigen nur nach unten.
+
+## Online-Raum (Party-Prototyp, ADR-0010)
+```mermaid
+flowchart LR
+  subgraph Browser[public/labor/party]
+    online[net/online.js: Bildschirm Raum und Lobby]
+    bind[net/race-bind.js: Positionen senden und eintragen]
+    client[net/client.js: WebSocket, Nachrichten]
+    proto[net/protocol.js: Nachrichten, MAX_PLAYERS]
+    race[race.js: Racer mit remote-Flag]
+  end
+  subgraph Server[server/]
+    worker[src/worker.js: Worker und Durable Object]
+    room[src/room.js: Raumlogik ohne Cloudflare]
+  end
+  online --> client
+  bind --> client & race
+  client --> proto
+  client <-->|WebSocket| worker --> room
+```
+Der Raum-Server rechnet kein Rennen. Ferne Fahrer (`remote`) übernehmen Strecke, Spur und Tempo aus den Meldungen. Der Server nimmt höchstens `MAX_PLAYERS` (Testphase 4) auf.
