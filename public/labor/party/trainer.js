@@ -40,13 +40,17 @@ export class Trainer {
     if (r.power !== undefined) this.power = Math.max(0, r.power); if (r.cadence !== undefined) this.cadence = Math.max(0, r.cadence);
     if (this.count <= 5 || this.count % 10 === 0 || gap > 2000) this.log('Paket ' + this.count + ': ' + (r.power !== undefined ? r.power + ' W' : 'keine Leistung') + ', ' + (r.cadence !== undefined ? Math.round(r.cadence) + ' rpm' : 'keine Kadenz') + ', Abstand ' + gap + ' ms');
   }
-  // Testmodus wie Zwift/MyWhoosh: Control Point abonnieren (Indications) und "Request Control" (0x00) senden; schreibt nur die Anmeldung, keinen Widerstand
+  // Testmodus wie Zwift/MyWhoosh: Control Point abonnieren (Indications), "Request Control" (0x00) senden und danach den Widerstand senken (Zielwiderstand 0, Gefälle -3 %)
   async requestControl(s) {
     try {
       const cp = await s.getCharacteristic(FTMS_CONTROL);
       cp.addEventListener('characteristicvaluechanged', e => { const v = new Uint8Array(e.target.value.buffer); this.log('Control Point Antwort: ' + Array.from(v).map(b => b.toString(16).padStart(2, '0')).join(' ') + (v[0] === 0x80 ? (v[2] === 1 ? ' (Erfolg)' : ' (Ergebnis ' + v[2] + ')') : '')); });
       await cp.startNotifications(); this.log('Control Point abonniert');
-      await cp.writeValueWithResponse(new Uint8Array([0x00])); this.log('Request Control gesendet');
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      await cp.writeValueWithResponse(new Uint8Array([0x00])); this.log('Request Control gesendet'); await wait(300);
+      // Widerstand senken, damit man per Hand drehen kann: erst Zielwiderstand 0 (0x04), dann zusätzlich Simulation mit leichtem Gefälle -3 % (0x11)
+      await cp.writeValueWithResponse(new Uint8Array([0x04, 0x00])); this.log('Zielwiderstand 0 gesendet'); await wait(300);
+      await cp.writeValueWithResponse(new Uint8Array([0x11, 0x00, 0x00, 0x04, 0xfe, 0x00, 0x00])); this.log('Simulation Gefälle -3 % gesendet (Widerstand niedrig)');
     } catch (e) { this.log('Steuerung anfordern fehlgeschlagen: ' + String((e && e.message) || e)); }
   }
   async viaFtms(server, ctl) { const s = await server.getPrimaryService(FTMS); if (ctl) await this.requestControl(s); const c = await s.getCharacteristic(INDOOR_BIKE_DATA); c.addEventListener('characteristicvaluechanged', e => this.onData(parseIndoorBikeData(e.target.value))); await c.startNotifications(); this.log('FTMS Indoor Bike Data abonniert'); return ctl ? 'FTMS mit Steuerung' : 'FTMS'; }
@@ -70,7 +74,7 @@ export class Trainer {
     this.busy = false; this.connected = false;
     this.set('Getrennt (nach ' + this.count + ' Paketen). ' + (this.lastError ? 'Letzter Fehler: ' + this.lastError + '. ' : '') + 'Ursache oft: eine andere App oder ein Gerät (Wahoo-App, Zwift, Handy) hält die Verbindung. Alle schließen, Trainer kurz vom Strom nehmen, neu koppeln.');
   }
-  // prefer: 'ftms' (Standard), 'cps' (Cycling Power zuerst) oder 'ctl' (FTMS mit Steuerungsanfrage, Test)
+  // prefer: 'ftms' (Standard), 'cps' (Cycling Power zuerst) oder 'ctl' (FTMS mit Steuerung und niedrigem Widerstand, Test)
   async connect(prefer) {
     if (prefer) this.prefer = prefer;
     this.gen++; this.busy = false; this.connected = false; // laufende Wiederverbindung abbrechen
