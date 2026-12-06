@@ -1,1 +1,1 @@
-Stand 06.12.2026, 17:30: Trainer-Testmodus mit Widerstand (Zielwiderstand 0, Gefaelle -3 %).
+Stand 06.12.2026, 18:20: Rennbericht mit automatischem Upload (Google-Tabelle), ausfuehrliches Log.
