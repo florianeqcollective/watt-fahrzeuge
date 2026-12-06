@@ -47,4 +47,6 @@ Regeln beim Einsortieren:
 Faustregel: Was das Spiel baut oder prüft, gehört nach `watt-fahrzeuge`; Markt, Geld, Strategie und Recherche nach `produktlabor`. Ziele und Rahmenentscheidungen stehen nur an einer Stelle (`produktlabor/docs/fahrzeugspiel/roadmap.md`), das Spiel-Repo verweist darauf und enthält nur, was für die Entwicklung gilt.
 
 ## Wo liegt die Darstellung im Code?
-Für Arbeit an Optik und Bedienung: `src/render/` (Szene, Farben in `theme.js`), `src/ui/` (Anzeige im Rennen, Menü), `src/styles.css`, `index.html`, `src/main.js`. Spielregeln und Fairness liegen in `src/core/` und werden nur mit Test geändert.
+Für Arbeit an Optik und Bedienung: `src/render/` (Szene, Farben in `theme.js`), `src/ui/` (Anzeige im Rennen, Menü), `src/styles.css`, `spiel.html`, `src/main.js`. Spielregeln und Fairness liegen in `src/core/` und werden nur mit Test geändert.
+
+Die Startseite der Pages-Seite (`public/index.html`) ist der Party-Prototyp unter `public/labor/party/`. Das eigentliche Spiel (Version 0.3.0) liegt unter `/spiel.html`.
