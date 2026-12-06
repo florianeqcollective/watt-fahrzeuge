@@ -35,11 +35,7 @@ export class Brain {
     if (ctx.manualR != null) rT = ctx.manualR;
     else {
       rT = T.pace;
-      // Kurven: vor engen Kurven rollen, danach antreten
-      const coast = ctx.kAhead > 0.016 && v > 13;
-      if (coast) rT = Math.min(rT, 0.5 + Math.max(0, 0.05 - (ctx.kAhead - 0.016) * 6)); else if (this.prevCoast) this.afterCorner = 5.5;
-      this.prevCoast = coast;
-      if (this.afterCorner > 0) { this.afterCorner -= dt; rT = Math.max(rT, T.pace + 0.2 * Math.min(1, this.afterCorner / 2)); }
+      // Kurven: kein Rollenlassen mehr, die Leistung bleibt auch in Kurven (Kevin, 06.12.2026: kein automatisches Bremsen, Tempo folgt den Watt)
       // Aufgaben: gezielt erfüllen
       const g = ctx.goal;
       if (g) {

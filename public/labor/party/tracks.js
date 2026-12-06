@@ -22,8 +22,8 @@ export const TRACKS = [
     heights: yasHeights, marks: { hair: 7, back0: 8, back1: 11, chi: 18, hotel: 22 },
     ctrl: [[175, 0], [100, 0], [20, 10], [0, 80], [30, 140], [0, 200], [-50, 260], [-40, 320], [10, 332], [250, 322], [500, 310], [700, 300], [780, 290], [850, 262], [875, 200], [850, 150], [760, 140], [620, 150], [540, 125], [490, 150], [452, 110], [445, 40], [420, -25], [360, -45], [315, -15], [250, 0]] },
   // Frei nach Shanghai (Labor-Entwurf Huangpu-Grand-Tour): Westufer mit alten Fassaden, zwei Brücken über den Huangpu, Ostufer mit der Skyline von Pudong. river: Flussband in x (Entwurfs-Einheiten).
-  { id: 'shanghai', name: 'Shanghai bei Nacht', biome: 'shanghai', blurb: 'Promenade am Huangpu, über die Schrägseilbrücke nach Pudong zwischen die Wolkenkratzer und über die zweite Brücke zurück (Rampen bis 5 %).', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132,
-    river: [-70, 30], heights: shanghaiHeights,
+  { id: 'shanghai', name: 'Shanghai bei Nacht', biome: 'shanghai', blurb: 'Promenade am Huangpu, Turbo-Schanze über die Lücke in der Schrägseilbrücke nach Pudong (Sprungweite je nach Watt im Anlauf), Wolkenkratzer, zweite Brücke zurück.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132,
+    river: [-70, 30], heights: shanghaiHeights, jump: true,
     ctrl: [[-125, 20], [-120, -60], [-130, -200], [-60, -280], [60, -280], [140, -220], [120, -140], [200, -100], [240, -20], [180, 40], [220, 120], [160, 200], [60, 260], [-40, 290], [-120, 250], [-130, 100]] }
 ];
 // Strecken mit lapLen: Maßstab so, dass eine Runde diese Länge hat
@@ -52,7 +52,8 @@ export function buildTrack(def) {
   const KS = sm(KAP, Math.abs), KSG = sm(KAP, x => x);
   // Höhenprofil: Summe weniger Sinuswellen (geschlossen), auf die gewünschte Maximalsteigung skaliert, Start bei Höhe 0
   const HS = new Float32Array(N), GS = new Float32Array(N);
-  if (def.heights) { const H = def.heights(def, PTS, N, LEN0 / N); for (let i = 0; i < N; i++) HS[i] = H[i]; for (let i = 0; i < N; i++) GS[i] = (HS[(i + 1) % N] - HS[(i + N - 1) % N]) / (2 * LEN0 / N); }
+  let JUMP = null; const GAPF = new Uint8Array(N); // Sprung: Lücke in der Fahrbahn
+  if (def.heights) { const H = def.heights(def, PTS, N, LEN0 / N); if (H.jump) { JUMP = H.jump; for (let k = JUMP.g0 + 1; k !== JUMP.g1; k = (k + 1) % N) GAPF[k] = 1; } for (let i = 0; i < N; i++) HS[i] = H[i]; for (let i = 0; i < N; i++) GS[i] = (HS[(i + 1) % N] - HS[(i + N - 1) % N]) / (2 * LEN0 / N); }
   else { const e = def.elev; for (let i = 0; i < N; i++) { let h = 0; for (let k = 0; k < e.a.length; k++) h += e.a[k] * Math.sin(2 * Math.PI * (k + 1) * i / N + e.ph[k]); HS[i] = h; }
     const g0 = new Float32Array(N); let gm = 0; for (let i = 0; i < N; i++) { g0[i] = (HS[(i + 1) % N] - HS[(i + N - 1) % N]) / (2 * DS); gm = Math.max(gm, Math.abs(g0[i])); }
     const f = e.g / gm, h0 = HS[0] * f; for (let i = 0; i < N; i++) { HS[i] = HS[i] * f - h0; GS[i] = g0[i] * f; } }
@@ -78,7 +79,7 @@ export function buildTrack(def) {
       const k = i % N, p = PTS[k], l = LEFT[k];
       pos.push(p.x + l.x * off0, y + HS[k], p.z + l.z * off0, p.x + l.x * off1, y + HS[k], p.z + l.z * off1);
       uv.push(0, i * DS / vScale, 1, i * DS / vScale);
-      if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      if (i < N && !GAPF[k] && !GAPF[(k + 1) % N]) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
@@ -121,7 +122,7 @@ export function buildTrack(def) {
   const dist2Track = (x, z) => { let m = 1e9; for (const p of sub) { const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; } return Math.sqrt(m); };
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; PTS.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
   // eigene Landschaft (Yas Marina, Shanghai): schneidet Wasser ins Gelände und setzt danach ihre Objekte
-  const M0 = 520, land = SCENERY[def.biome] ? SCENERY[def.biome]({ def, group, PTS, TAN, LEFT, HS, N, DS, ROAD, KS, dist2Track, ground: { x0: bx0 - M0, x1: bx1 + M0, z0: bz0 - M0, z1: bz1 + M0 } }) : null;
+  const M0 = 520, land = SCENERY[def.biome] ? SCENERY[def.biome]({ def, group, jump: JUMP, gap: GAPF, PTS, TAN, LEFT, HS, N, DS, ROAD, KS, dist2Track, ground: { x0: bx0 - M0, x1: bx1 + M0, z0: bz0 - M0, z1: bz1 + M0 } }) : null;
 
   // Gelände: Höhe folgt der Strecke (nächster Punkt), läuft nach außen flach aus
   const hFar = (hMin + hMax) / 2 - 0.3; // Gelände läuft sanft auf die mittlere Streckenhöhe aus (keine Wände neben tiefen Streckenstücken)
@@ -161,6 +162,7 @@ export function buildTrack(def) {
   const bumps = [];
   [0.17, 0.42, 0.68, 0.88].forEach(f => {
     let i = Math.floor(N * f); for (let k = 0; k < 40 && KS[(i + k) % N] > 0.004; k++) i = (i + 1) % N;
+    if (JUMP && Math.abs(((i - JUMP.g0 + N + N / 2) % N) - N / 2) * DS < 320) return; // keine Bodenwelle im Sprung-Anlauf
     const p = PTS[i], t = TAN[i]; const m = new T.Mesh(bumpGeo, bumpMat); m.scale.set(1, BUMP_H, BUMP_R); m.position.set(p.x, HS[i], p.z); m.rotation.y = Math.atan2(t.x, t.z); group.add(m);
     bumps.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, s: i * DS });
   });
@@ -169,6 +171,7 @@ export function buildTrack(def) {
   // Lichter am Rand
   const poleMat = new T.MeshBasicMaterial({ color: 0xffe9a8 }); const posts = [];
   for (let i = 0; i < N; i += forest ? 20 : 14) {
+    if (GAPF[i]) continue;
     const s = (i / 14 | 0) % 2 ? 1 : -1; const p = PTS[i], l = LEFT[i];
     const g = new T.Group(); g.position.set(p.x + l.x * (ROAD + 3.2) * s, (forest ? 2.4 : 3.5) + HS[i], p.z + l.z * (ROAD + 3.2) * s);
     g.add(new T.Mesh(new T.CylinderGeometry(0.1, 0.14, forest ? 4.8 : 7, 6), forest ? toon(0x6b4423) : M.dark));
@@ -277,5 +280,5 @@ export function buildTrack(def) {
     const s0 = mini(PTS[0].x, PTS[0].z, w, h, pad); ctx.fillStyle = '#fff'; ctx.fillRect(s0[0] - 2, s0[1] - 6, 4, 12);
   }
   let minClear = 1e9; for (let i = 0; i < N; i += 3) for (let j = i + 1; j < N; j += 3) { const di = Math.min(j - i, N - (j - i)); if (di < N / 12) continue; minClear = Math.min(minClear, Math.hypot(PTS[i].x - PTS[j].x, PTS[i].z - PTS[j].z)); }
-  return { def, group, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, jump: JUMP, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

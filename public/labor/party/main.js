@@ -11,6 +11,9 @@ import { installTrainerScreen } from './trainer-screen.js';
 import { Telemetry } from './telemetry.js';
 import { installOnline } from './net/online.js';
 import { bindRace } from './net/race-bind.js';
+import { arcHeight } from './jump.js';
+import { Music } from './music.js';
+const music = new Music();
 const T = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -93,18 +96,20 @@ function startRace(lobby, ti) {
   ctl.manual = S.drive === 'manual'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   hud.setTrack(track); hud.setAll(race); hud.onPick = k => race.accept(player, k); hud.show(true);
   const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : 'Demo') + (lobby.online ? ' · Online, ' + lobby.members.length + ' Fahrer · ' : ' · simulierte Mitfahrer · ') + laps + ' Runden</span>';
+  music.play(def.biome);
   buildCtl(); tel.start(race, player, S, trainer, def.name); toast('Testphase: Am Rennende geht ein Rennbericht (Watt, Kadenz, Verlauf, Trainer-Log, Name) automatisch an die Entwickler.');
   cam.init = false; cam.y0 = 0; cdShown = 99; finishedShown = false; paused = false; acc = 0; last = performance.now(); running = true; speedMul = 1;
   requestAnimationFrame(frame);
 }
 function stopRace() {
+  music.stop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
 }
 function buildCtl() {
   const c = document.getElementById('ctl'); c.style.top = 'calc(240px*var(--u))';
-  c.innerHTML = '<button class="btn small" id="kMode"></button><button class="btn small" id="kUp">Leistung +</button><button class="btn small" id="kDn">Leistung −</button><button class="btn small pink" id="kSp">Sprint (halten)</button><button class="btn small cy" id="kSpd">Tempo ×1</button><button class="btn small" id="kEnd">Beenden</button>';
+  c.innerHTML = '<button class="btn small" id="kMode"></button><button class="btn small" id="kUp">Leistung +</button><button class="btn small" id="kDn">Leistung −</button><button class="btn small pink" id="kSp">Sprint (halten)</button><button class="btn small cy" id="kSpd">Tempo ×1</button><button class="btn small" id="kMus"></button><button class="btn small" id="kEnd">Beenden</button>';
   const mode = () => { document.getElementById('kMode').textContent = ctl.manual ? 'Auto-Fahrer einschalten' : 'Selbst fahren (Tasten)'; };
   mode();
   document.getElementById('kMode').onclick = () => { ctl.manual = !ctl.manual; ctl.r = Math.max(0.5, player.brain.r || 0.85); mode(); };
@@ -112,12 +117,14 @@ function buildCtl() {
   document.getElementById('kUp').onclick = () => nudge(0.08); document.getElementById('kDn').onclick = () => nudge(-0.08);
   const sp = document.getElementById('kSp'); sp.onpointerdown = () => ctl.sprint = true; sp.onpointerup = sp.onpointerleave = () => ctl.sprint = false;
   document.getElementById('kSpd').onclick = e => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1; e.target.textContent = 'Tempo ×' + speedMul; };
+  const mus = () => { document.getElementById('kMus').textContent = music.on ? 'Musik: an (M)' : 'Musik: aus (M)'; }; mus(); buildCtl.mus = mus;
+  document.getElementById('kMus').onclick = () => { music.toggle(); mus(); };
   document.getElementById('kEnd').onclick = () => { stopRace(); menu.go('start'); };
-  document.getElementById('help').textContent = '↑/↓ Leistung · Leertaste Sprint · A Auto · 1/2/3 Aufgabe wählen';
+  document.getElementById('help').textContent = '↑/↓ Leistung · Leertaste Sprint · A Auto · 1/2/3 Aufgabe wählen · M Musik';
 }
 addEventListener('keydown', e => {
   if (!race || !player) return; const k = e.key;
-  if (k === ' ') { ctl.sprint = true; e.preventDefault(); } else if (k === 'a' || k === 'A') { ctl.manual = false; } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused;
+  if (k === ' ') { ctl.sprint = true; e.preventDefault(); } else if (k === 'a' || k === 'A') { ctl.manual = false; } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
   keys.add(k);
 });
 addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.sprint = false; });
@@ -125,7 +132,12 @@ addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.spri
 function pose(r, rig, dt, v) {
   const a = race.track.at(r.s, tmpA); const lv = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat;
   const x = a.x + a.lx * r.lat, z = a.z + a.lz * r.lat;
-  rig.root.position.set(x, a.y || 0, z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.x = Math.atan(a.g || 0);
+  // Sprung: in der Luft eigene Höhe und Neigung, beim Platsch unter Wasser; ferne Fahrer fliegen auf einer geschätzten Parabel
+  const J = race.track.jump; let y = a.y || 0, pitch = Math.atan(a.g || 0);
+  if (r.air) { y = r.y; pitch = clamp(Math.atan2(r.vy, Math.max(r.v, 1)), -0.6, 0.5); }
+  else if (r.splash > 0 && J) y = J.water - 3;
+  else if (J && r.remote) { const lp = ((r.s % race.track.LEN) + race.track.LEN) % race.track.LEN, u = lp - J.s0; if (u > 0 && u < J.gap + 20) y = race.track.HS[J.g0] + arcHeight(Math.max(r.v, J.vNeed), J.lip, u); }
+  rig.root.position.set(x, y, z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.x = pitch;
   const sp = Math.max(r.v, 3), vx = a.tx * sp + a.lx * lv * -1, vz = a.tz * sp + a.lz * lv * -1;
   rig.root.rotation.y = Math.atan2(-vx, -vz);
 }
@@ -144,13 +156,13 @@ function frame(ts) {
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
   }
-  tel.tick(dt);
+  tel.tick(dt); music.setSpeed(player.v);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
     const rig = rigs[r.id]; pose(r, rig, dt, r.v);
     const dx = rig.root.position.x - camera.position.x, dz = rig.root.position.z - camera.position.z; const near = r.isPlayer || dx * dx + dz * dz < 70 * 70;
-    rig.root.visible = dx * dx + dz * dz < 260 * 260;
+    rig.root.visible = dx * dx + dz * dz < 260 * 260 && !(r.splash > 0);
     if (rig.root.visible) rig.update({ v: r.v, ax: r.ax, alat: r.alat, steer: r.steer, boost: r.fx.boost > 0, shield: r.fx.shield > 0, shieldT: r.fx.shield, sog: r.drafting > 0.35 }, dt, near);
     if (r.isPlayer) hacc = rig.hacc;
   }

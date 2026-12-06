@@ -2,6 +2,7 @@
 import { VEH } from './vehicles.js';
 import { Brain } from './bots.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
+import { takeoffSpeed, APPROACH, G } from './jump.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const STEP = 1 / 60;
@@ -16,6 +17,7 @@ export class Racer {
     this.fx = { boost: 0, shield: 0, sog: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]) * 0.6; this.cool = 0;
     this.stats = { overtakes: 0, goals: 0, fails: 0, draftT: 0 }; this.ftp = this.brain.ftp; this.manualR = null; this.last = this.brain.out;
     this.gT = 0; this.lastRank = 1; this.real = null; this.grade = 0; this.remote = !!o.remote; this.net = null;
+    this.air = false; this.y = 0; this.vy = 0; this.splash = 0; this.jr = 0; this.jt = 0; this.jumps = []; // Sprung: Flug, Platsch, Leistungs-Schnitt im Anlauf
   }
 }
 
@@ -46,8 +48,10 @@ export class Race {
     for (const r of this.R) {
       if (r.finished) { r.v = Math.max(0, r.v - 8 * dt); r.s += r.v * dt; continue; }
       if (r.remote) { this.remoteMove(r, dt); this.progress(r); continue; }
-      const veh = r.veh;
-      const topE = 1 + (veh.top - 1) * 0.45, handE = 1 + (veh.hand - 1) * 0.6, accE = 1 + (veh.acc - 1) * 0.6;
+      const veh = r.veh, J = tr.jump, lapPos = s => ((s % tr.LEN) + tr.LEN) % tr.LEN;
+      // Platsch: kurz warten, dann hinter der Lücke weiter (kostet Zeit)
+      if (J && r.splash > 0) { r.splash -= dt; r.v = 0; r.ax = 0; if (r.splash <= 0) { const lp = lapPos(r.s); r.s += (J.s1 + 25 - lp + tr.LEN) % tr.LEN; r.v = 10; r.air = false; } this.progress(r); continue; }
+      const topE = 1 + (veh.top - 1) * 0.45, accE = 1 + (veh.acc - 1) * 0.6;
       // Aufgaben
       this.goals(r, dt, rk);
       // Antrieb
@@ -67,14 +71,18 @@ export class Race {
       let vt = (6 + 22 * Math.pow(clamp(effR, 0, 2.4) * 0.9, 0.7)) * topE * (o.watts < 5 ? 0.0 : 1);
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
-      const aa = tr.at(r.s + r.v * 0.25, tmpAt); const kk = Math.abs(aa.ks);
+      const aa = tr.at(r.s + r.v * 0.25, tmpAt);
       // Steigung: bergauf langsamer, bergab schneller; Schwere leiden bergauf mehr, der Gipfelstürmer weniger
-      const gk = 3.4 * (1 + (veh.mass - 1) * 0.3) * (veh.id === 'gipfel' ? 0.75 : 1); vt *= clamp(1 - gk * aa.g, 0.5, 1.4); r.grade = aa.g; const hand = handE * r.type.skill; const vc = kk > 1e-4 ? Math.sqrt(9 * hand / kk) : 99;
-      vt = Math.min(vt, vc * (r.fx.boost > 0 ? 1.06 : 1));
+      const gk = 3.4 * (1 + (veh.mass - 1) * 0.3) * (veh.id === 'gipfel' ? 0.75 : 1); vt *= clamp(1 - gk * aa.g, 0.5, 1.4); r.grade = aa.g;
+      // Kein Kurvenlimit: Das Tempo folgt nur Leistung (Anteil der FTP), Windschatten, Effekten und Steigung (Kevin, 06.12.2026)
+      // Turbo-Anlauf vor der Schanze: Absprungtempo nur aus dem Schnitt des FTP-Anteils im Anlauf (fair für alle FTP)
+      let toJump = 0; if (J && !r.air) { toJump = (J.s0 - lapPos(r.s) + tr.LEN) % tr.LEN; if (toJump > 0 && toJump < APPROACH) { r.jr += o.r * dt; r.jt += dt; vt = takeoffSpeed(J.vNeed, r.jr / Math.max(0.1, r.jt)); } else if (r.jt) { r.jr = 0; r.jt = 0; } }
       if (this.t < 0.4) vt = 0;
-      const a = clamp((vt - r.v) * 1.25 * accE, -9, 4.8 * accE);
-      r.ax = a; r.v = Math.max(0, r.v + a * dt);
+      const a = clamp((vt - r.v) * (toJump > 0 && toJump < APPROACH ? 1.8 : 1.25) * accE, -9, (toJump > 0 && toJump < APPROACH ? 8 : 4.8) * accE);
+      const lp0 = lapPos(r.s);
+      if (r.air) r.ax = 0; else { r.ax = a; r.v = Math.max(0, r.v + a * dt); } // in der Luft bleibt das Tempo
       r.s += r.v * dt;
+      if (J) this.flight(r, dt, lp0, lapPos(r.s));
       // Spur-Zeit alle 10 m
       const k = Math.floor(r.s / 10); while (r.trace.length <= k) r.trace.push(this.t);
       // Effekt-Timer
@@ -97,6 +105,17 @@ export class Race {
     const lap = Math.floor(Math.max(0, r.s) / tr.LEN) + 1;
     if (lap > r.lap && lap <= this.laps) { r.lap = lap; if (r.isPlayer) this.emit('Runde ' + lap + ' von ' + this.laps, 'lap', r); }
     if (r.s >= this.total) { r.finished = true; r.finishT = this.t - (r.s - this.total) / Math.max(r.v, 1); this.finishOrder.push(r); r.place = this.finishOrder.length; r.points = POINTS[Math.min(POINTS.length - 1, r.place - 1)]; this.emit(r.name + ' im Ziel (Platz ' + r.place + ')', 'finish', r); }
+  }
+  // Sprung über die Lücke: Abflug an der Kante mit ihrer Steigung, Wurfparabel, Landung oder Platsch ins Wasser
+  flight(r, dt, lp0, lp1) {
+    const tr = this.track, J = tr.jump;
+    if (!r.air && lp0 < J.s0 && lp1 >= J.s0 && lp1 - lp0 < 50) { r.air = true; r.y = tr.HS[J.g0]; r.vy = r.v * J.lip; r.jumpS0 = r.s - (lp1 - J.s0); r.jumpRel = r.jt ? r.jr / r.jt : r.last.r; }
+    if (!r.air) return;
+    r.vy -= G * dt; r.y += r.vy * dt;
+    const inGap = lp1 > J.s0 && lp1 < J.s1, road = inGap ? -1e9 : tr.at(r.s, tmpAt).y;
+    const short = !inGap && r.y < road - 1.0; // unter der Landekante angekommen: zu kurz, ab in den Fluss
+    if (r.y <= road && !short) { r.air = false; r.y = road; const d = r.s - r.jumpS0; r.jumps.push(d); if (r.isPlayer) this.emit('Sprung über den Huangpu: ' + d.toFixed(1).replace('.', ',') + ' m (Anlauf ' + Math.round(r.jumpRel * 100) + ' % FTP)', 'jump', r); }
+    else if (short || (inGap && r.y < J.water)) { r.air = false; r.splash = 1.6; r.v = 0; this.emit(r.isPlayer ? 'Platsch! Zu wenig Schwung im Anlauf (' + Math.round(r.jumpRel * 100) + ' % FTP)' : r.name + ' fällt in den Huangpu', 'fail', r); }
   }
   // Ferner Fahrer (Online): keine eigene Physik, Position kommt vom Netz (r.net = { s, lat, v, age }), dazwischen Hochrechnung und weiches Nachziehen
   remoteMove(r, dt) {
@@ -169,7 +188,7 @@ export class Race {
     }
     // Weiche Kollision: überlappende Fahrer werden getrennt, der hintere nimmt Tempo raus
     for (let i = 0; i < this.R.length; i++) for (let j = i + 1; j < this.R.length; j++) {
-      const a = this.R[i], b = this.R[j]; if (a.finished || b.finished || a.remote || b.remote) continue;
+      const a = this.R[i], b = this.R[j]; if (a.finished || b.finished || a.remote || b.remote || a.air || b.air || a.splash > 0 || b.splash > 0) continue;
       const ds = a.s - b.s, dl = a.lat - b.lat;
       if (Math.abs(ds) < 4.2 && Math.abs(dl) < 2.0) {
         const back = ds < 0 ? a : b, front = ds < 0 ? b : a;

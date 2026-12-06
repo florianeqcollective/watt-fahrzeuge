@@ -15,11 +15,11 @@ const lam = c => new T.MeshLambertMaterial({ color: c });
 // gemeinsame Werkzeuge: Bänder und Wände entlang der Strecke, Leuchtpunkte, Fassaden
 function tools(env, seed) {
   const { PTS, LEFT, TAN, HS, N, DS, group } = env, rnd = rng(seed), pick = a => a[Math.floor(rnd() * a.length)];
-  const wrap = k => ((k % N) + N) % N;
+  const wrap = k => ((k % N) + N) % N, gap = env.gap || new Uint8Array(N), open = k => !gap[wrap(k)] && !gap[wrap(k + 1)];
   function strip(fnPos, mat, from, to, vScale) {
     if (from == null) { from = 0; to = N; }
     const pos = [], uv = [], idx = []; let n = 0;
-    for (let k = from; k <= to; k++) { const i = wrap(k), q = fnPos(i); pos.push(...q[0], ...q[1]); uv.push(0, k * DS / vScale, 1, k * DS / vScale); if (k < to) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
+    for (let k = from; k <= to; k++) { const i = wrap(k), q = fnPos(i); pos.push(...q[0], ...q[1]); uv.push(0, k * DS / vScale, 1, k * DS / vScale); if (k < to && open(k)) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
   }
@@ -28,7 +28,7 @@ function tools(env, seed) {
   function wall(off, y0, y1, mat, from, to, uScale) {
     if (from == null) { from = 0; to = N; }
     const pos = [], uv = [], idx = []; let n = 0;
-    for (let k = from; k <= to; k++) { const i = wrap(k), p = PTS[i], l = LEFT[i]; pos.push(p.x + l.x * off, HS[i] + y0, p.z + l.z * off, p.x + l.x * off, HS[i] + y1, p.z + l.z * off); const u = k * DS / (uScale || 4); uv.push(u, 0, u, 1); if (k < to) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
+    for (let k = from; k <= to; k++) { const i = wrap(k), p = PTS[i], l = LEFT[i]; pos.push(p.x + l.x * off, HS[i] + y0, p.z + l.z * off, p.x + l.x * off, HS[i] + y1, p.z + l.z * off); const u = k * DS / (uScale || 4); uv.push(u, 0, u, 1); if (k < to && open(k)) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
   }
@@ -56,7 +56,7 @@ function tools(env, seed) {
     const m = new T.Mesh(new T.SphereGeometry(2800, 32, 16), new T.MeshBasicMaterial({ map: night, side: T.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; group.add(m);
     return { mesh: m, set(n) { m.material.map = n ? night : day; m.material.needsUpdate = true; } };
   }
-  return { rnd, pick, wrap, ribbon, wall, glow, glows, facBox, facMats, yawAt, idxNear, skyDome, bounds: { bx0, bx1, bz0, bz1, cx: (bx0 + bx1) / 2, cz: (bz0 + bz1) / 2 } };
+  return { rnd, pick, wrap, gap, strip, ribbon, wall, glow, glows, facBox, facMats, yawAt, idxNear, skyDome, bounds: { bx0, bx1, bz0, bz1, cx: (bx0 + bx1) / 2, cz: (bz0 + bz1) / 2 } };
 }
 
 // Palmen als Instanzen: Stamm mit Ringen und leichter Neigung, gefiederte Wedel, die sich nach außen biegen und herabhängen, Kokosnüsse
@@ -287,11 +287,23 @@ export function shanghaiHeights(def, PTS, N, DS) {
   const dist = (i, r) => { let best = 1e9; for (const off of [-N, 0, N]) { const x0 = r[0] + off, x1 = r[1] + off; best = Math.min(best, i < x0 ? (x0 - i) * DS : i > x1 ? (i - x1) * DS : 0); } return best; };
   const H = new Float32Array(N);
   for (let i = 0; i < N; i++) { let h = 0; runs.forEach(r => { const d = dist(i, r); h = Math.max(h, d <= 0 ? 1 : d >= 290 ? 0 : 1 - sstep(0, 1, d / 290)); }); H[i] = 9 * h + 0.6 * Math.sin(i / N * Math.PI * 6); }
+  // Sprung: Lücke von 60 m mitten in der Nordbrücke, davor eine Schanze (6 m auf 35 m), danach eine Landerampe (3 m auf 50 m)
+  if (def.jump && runs.length) {
+    const meanZ = r => { let s = 0; for (let k = r[0]; k <= r[1]; k++) s += PTS[k % N].z; return s / (r[1] - r[0] + 1); };
+    const north = runs.slice().sort((a, b) => meanZ(a) - meanZ(b))[0];
+    let mid = north[0], best = 1e9; for (let k = north[0]; k <= north[1]; k++) { const d = Math.abs(PTS[k % N].x - (R0 + R1) / 2); if (d < best) { best = d; mid = k; } }
+    const GAP = 60, KICK = 35, UP = 6, LAND = 50, DOWN = 3, w = k => ((k % N) + N) % N;
+    const g0 = mid - Math.round(GAP / 2 / DS), g1 = mid + Math.round(GAP / 2 / DS), k0 = g0 - Math.round(KICK / DS), l1 = g1 + Math.round(LAND / DS);
+    for (let k = k0; k <= g0; k++) { const u = (k - k0) / (g0 - k0); H[w(k)] += UP * u * u; }
+    for (let k = g1; k <= l1; k++) { const u = (k - g1) / (l1 - g1); H[w(k)] += DOWN * (1 - u) * (1 - u); }
+    const gap = (g1 - g0) * DS, lip = 2 * UP / ((g0 - k0) * DS), dh = H[w(g0)] - H[w(g1)];
+    H.jump = { g0: w(g0), g1: w(g1), k0: w(k0), s0: w(g0) * DS, s1: w(g1) * DS, gap, lip, dh, water: -2.5, vNeed: Math.sqrt(9.81 * gap * gap / (2 * (dh + lip * gap))) };
+  }
   return H;
 }
 export function shanghaiScenery(env) {
   const { PTS, LEFT, TAN, HS, N, DS, ROAD, group, dist2Track, def } = env;
-  const K = tools(env, 7), { rnd, pick, ribbon, wall, glow, facBox, yawAt, bounds } = K;
+  const K = tools(env, 7), { rnd, pick, strip, ribbon, wall, glow, facBox, yawAt, bounds } = K;
   const { bx0, bx1, bz0, bz1, cx: CX, cz: CZ } = bounds;
   const R0 = def.river[0] * def.scale, R1 = def.river[1] * def.scale, RC = (R0 + R1) / 2, WATER = -2.5, BED = -9;
   const inRiver = x => x > R0 && x < R1;
@@ -316,7 +328,7 @@ export function shanghaiScenery(env) {
     const BAR = ROAD + 1.6;
     runs.forEach(([a, b]) => { ribbon(-BAR, BAR, -1.4, 10, deckM, a, b); [BAR, -BAR].forEach(o => { wall(o, -1.4, 1.0, fasc, a, b); wall(o * 1.003, -0.9, -0.6, led, a, b); wall(o, 1.0, 1.12, new T.MeshBasicMaterial({ color: 0x2fd5ff }), a, b); }); });
     const pil = lam(0x9490ac);
-    for (let i = 0; i < N; i += Math.round(28 / DS)) { if (HS[i] < 2.2) continue; const base = inRiver(PTS[i].x) ? BED : groundH(PTS[i].x, PTS[i].z), top = HS[i] - 1.4, h = top - base; if (h < 1) continue;
+    for (let i = 0; i < N; i += Math.round(28 / DS)) { if (HS[i] < 2.2 || K.gap[i]) continue; const base = inRiver(PTS[i].x) ? BED : groundH(PTS[i].x, PTS[i].z), top = HS[i] - 1.4, h = top - base; if (h < 1) continue;
       const c = new T.Mesh(new T.BoxGeometry(2.4, h, 2.4), pil); c.position.set(PTS[i].x, base + h / 2, PTS[i].z); c.rotation.y = yawAt(i); group.add(c); }
     const crossings = []; for (let i = 0; i < N; i++) { const j = (i + 1) % N; if (inRiver(PTS[i].x) !== inRiver(PTS[j].x)) crossings.push(i); }
     // Mittelpunkte der Querungen: Nord = kleinere z
@@ -331,6 +343,25 @@ export function shanghaiScenery(env) {
         const cg = new T.BufferGeometry(); cg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); group.add(new T.LineSegments(cg, cable)); glow(0xff3b3b, 8, p.x, top + 2, p.z, true); }); }
     if (mids.length > 1) { const i = mids[mids.length - 1], p = PTS[i], arcM = new T.MeshBasicMaterial({ color: 0xff2e9a }); neonMats.push(arcM);
       [BAR + 0.5, -BAR - 0.5].forEach(o => { const arc = new T.Mesh(new T.TorusGeometry(70, 0.9, 6, 48, Math.PI), arcM); arc.scale.y = 0.32; arc.position.set(p.x + LEFT[i].x * o, HS[i] + 1, p.z + LEFT[i].z * o); arc.rotation.y = yawAt(i) + Math.PI / 2; group.add(arc); }); }
+
+    // Sprung: Turbo-Pfeile im Anlauf, Warnstreifen an der Schanze, leuchtende Kante und Landemarke, Schild über der Fahrbahn
+    const J = env.jump;
+    if (J) {
+      const turbo = ctex(128, 128, (x, w, h) => { x.strokeStyle = '#2fd5ff'; x.lineWidth = 12; x.shadowColor = '#2fd5ff'; x.shadowBlur = 14; for (const y of [40, 92]) { x.beginPath(); x.moveTo(18, y + 26); x.lineTo(64, y - 10); x.lineTo(110, y + 26); x.stroke(); } });
+      const stripe = ctex(64, 64, (x, w, h) => { for (let k = -2; k < 6; k++) { x.fillStyle = k % 2 ? '#111018' : '#ffcf2a'; x.beginPath(); x.moveTo(k * 16, 0); x.lineTo(k * 16 + 16, 0); x.lineTo(k * 16 + 16 - 64, h); x.lineTo(k * 16 - 64, h); x.fill(); } });
+      const turboM = new T.MeshBasicMaterial({ map: turbo, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+      const a0 = J.g0 - Math.round(260 / DS);
+      // rückwärts gezählt, damit die Pfeile in Fahrtrichtung zeigen
+      strip(i => { const p = PTS[i], l = LEFT[i]; return [[p.x - l.x * (ROAD - 1), HS[i] + 0.06, p.z - l.z * (ROAD - 1)], [p.x + l.x * (ROAD - 1), HS[i] + 0.06, p.z + l.z * (ROAD - 1)]]; }, turboM, a0, J.g0, -8);
+      [BAR, -BAR].forEach(o => wall(o, -1.4, 1.0, flat({ map: stripe }), J.k0, J.g0, 4));
+      const edge = (i, col) => { const m = new T.Mesh(new T.BoxGeometry(2 * BAR + 1, 0.5, 0.7), new T.MeshBasicMaterial({ color: col })); m.position.set(PTS[i].x, HS[i] + 0.2, PTS[i].z); m.rotation.y = yawAt(i); group.add(m); neonMats.push(m.material);
+        const face = new T.Mesh(new T.PlaneGeometry(2 * BAR, 4), flat({ map: stripe })); face.position.set(PTS[i].x, HS[i] - 1.8, PTS[i].z); face.rotation.y = yawAt(i); group.add(face); glow(col, 16, PTS[i].x, HS[i] + 1, PTS[i].z, true); };
+      edge(J.g0, 0xff2e9a); edge(J.g1, 0x2fd5ff);
+      const gi = K.wrap(J.g0 - Math.round(140 / DS)), gp = PTS[gi], gl = LEFT[gi];
+      [BAR + 0.6, -BAR - 0.6].forEach(o => { const c = new T.Mesh(new T.BoxGeometry(0.8, 9, 0.8), lam(0x2a2450)); c.position.set(gp.x + gl.x * o, HS[gi] + 4.5, gp.z + gl.z * o); group.add(c); });
+      const sign = new T.Mesh(new T.PlaneGeometry(2 * BAR + 1, 2.6), new T.MeshBasicMaterial({ side: T.DoubleSide, map: ctex(1024, 128, (c, W, Hh) => { c.fillStyle = '#120c34'; c.fillRect(0, 0, W, Hh); c.font = 'bold 60px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2fd5ff'; c.shadowColor = '#2fd5ff'; c.shadowBlur = 18; c.fillText('TURBO-SCHANZE · TRITT REIN!', W / 2, Hh / 2 + 2); }) }));
+      sign.position.set(gp.x, HS[gi] + 8.6, gp.z); sign.rotation.y = yawAt(gi); group.add(sign);
+    }
 
     // Pudong (Ostufer): Hochhäuser und vier markante Türme
     const east = R1 + 40;
