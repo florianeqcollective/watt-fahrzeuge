@@ -11,9 +11,9 @@ function ctex(w, h, fn, rx, ry) {
 }
 
 export const TRACKS = [
-  { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Hochhäuser, Neon, lange Geraden und weite Kurven.', scale: 1.75, road: 7, defaultNight: true, lapRef: 66,
+  { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Hochhäuser, Neon, lange Geraden, sanfte Hügel (bis 5 % Steigung).', scale: 1.75, road: 7, defaultNight: true, lapRef: 66, elev: { a: [6, 2.6, 1.1], ph: [0.6, 2.1, 4.0], g: 0.05 },
     ctrl: [[0, 0], [60, -20], [130, -70], [190, -60], [225, -5], [205, 55], [145, 85], [85, 70], [40, 115], [-30, 135], [-95, 105], [-115, 40], [-85, -10], [-40, -28]] },
-  { id: 'forest', name: 'Märchenwald', biome: 'forest', blurb: 'Dichter Wald, Pilze und Wurzeln, engere Kurven.', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 66,
+  { id: 'forest', name: 'Märchenwald', biome: 'forest', blurb: 'Dichter Wald, Pilze, Wurzeln, engere Kurven und echte Anstiege (bis 9 %).', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 66, elev: { a: [13, 4.5, 1.8], ph: [1.9, 0.4, 3.1], g: 0.09 },
     ctrl: [[0, 0], [70, 10], [140, -10], [200, -60], [240, -130], [210, -200], [130, -230], [60, -190], [20, -130], [-40, -100], [-110, -130], [-170, -80], [-150, 0], [-90, 40], [-40, 20]] }
 ];
 
@@ -38,7 +38,13 @@ export function buildTrack(def) {
   for (let i = 0; i < N; i++) KAP.push(wrapA(head[(i + 1) % N] - head[i]) / DS);
   const sm = (arr, f) => arr.map((_, i) => { let s = 0; for (let k = -5; k <= 5; k++) s += f(arr[(i + k + N) % N]); return s / 11; });
   const KS = sm(KAP, Math.abs), KSG = sm(KAP, x => x);
-  const T0 = { x: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0 };
+  // Höhenprofil: Summe weniger Sinuswellen (geschlossen), auf die gewünschte Maximalsteigung skaliert, Start bei Höhe 0
+  const HS = new Float32Array(N), GS = new Float32Array(N);
+  { const e = def.elev; for (let i = 0; i < N; i++) { let h = 0; for (let k = 0; k < e.a.length; k++) h += e.a[k] * Math.sin(2 * Math.PI * (k + 1) * i / N + e.ph[k]); HS[i] = h; }
+    const g0 = new Float32Array(N); let gm = 0; for (let i = 0; i < N; i++) { g0[i] = (HS[(i + 1) % N] - HS[(i + N - 1) % N]) / (2 * DS); gm = Math.max(gm, Math.abs(g0[i])); }
+    const f = e.g / gm, h0 = HS[0] * f; for (let i = 0; i < N; i++) { HS[i] = HS[i] * f - h0; GS[i] = g0[i] * f; } }
+  let hMin = 1e9, hMax = -1e9, gMax = 0; for (let i = 0; i < N; i++) { hMin = Math.min(hMin, HS[i]); hMax = Math.max(hMax, HS[i]); gMax = Math.max(gMax, Math.abs(GS[i])); }
+  const T0 = { x: 0, y: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0, g: 0 };
 
   // Position, Richtung und Krümmung bei Strecken-Distanz s (mit Umlauf)
   function at(s, o) {
@@ -48,6 +54,7 @@ export function buildTrack(def) {
     o.x = a.x + (b.x - a.x) * t; o.z = a.z + (b.z - a.z) * t;
     let tx = TAN[i].x + (TAN[j].x - TAN[i].x) * t, tz = TAN[i].z + (TAN[j].z - TAN[i].z) * t; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
     o.tx = tx; o.tz = tz; o.lx = tz; o.lz = -tx; o.yaw = Math.atan2(-tx, -tz); o.ks = KSG[i] + (KSG[j] - KSG[i]) * t;
+    o.y = HS[i] + (HS[j] - HS[i]) * t; o.g = GS[i] + (GS[j] - GS[i]) * t;
     return o;
   }
   const kmaxAhead = (s, dist) => { const i0 = Math.floor((((s / DS) % N) + N) % N), cnt = Math.max(2, Math.floor(dist / DS)); let m = 0; for (let k = 0; k < cnt; k += 2) m = Math.max(m, KS[(i0 + k) % N]); return m; };
@@ -56,7 +63,7 @@ export function buildTrack(def) {
     const pos = [], uv = [], idx = [];
     for (let i = 0; i <= N; i++) {
       const k = i % N, p = PTS[k], l = LEFT[k];
-      pos.push(p.x + l.x * off0, y, p.z + l.z * off0, p.x + l.x * off1, y, p.z + l.z * off1);
+      pos.push(p.x + l.x * off0, y + HS[k], p.z + l.z * off0, p.x + l.x * off1, y + HS[k], p.z + l.z * off1);
       uv.push(0, i * DS / vScale, 1, i * DS / vScale);
       if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
@@ -86,19 +93,34 @@ export function buildTrack(def) {
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#4f9a3a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { x.fillStyle = Math.random() < .5 ? '#5fb046' : '#3f8530'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
       for (let i = 0; i < 14; i++) { x.fillStyle = ['#ffe36a', '#ff9ad2', '#ffffff'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, 1800 / 14, 1800 / 14)
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#14102b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2fd5ff'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.strokeStyle = 'rgba(255,46,154,.3)'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke(); }, 1800 / 8, 1800 / 8);
-  const ground = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), basic({ map: groundTex })); ground.position.set(60, 0, -40); group.add(ground);
+  const groundMat = basic({ map: groundTex });
 
   // Nähe zur Strecke (für Platzierung der Dinge)
   const sub = []; for (let i = 0; i < N; i += 2) sub.push(PTS[i]);
   const dist2Track = (x, z) => { let m = 1e9; for (const p of sub) { const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; } return Math.sqrt(m); };
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; PTS.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
 
-  // Start/Ziel-Torbogen
+  // Gelände: Höhe folgt der Strecke (nächster Punkt), läuft nach außen flach aus
+  const SI = []; for (let i = 0; i < N; i += 2) SI.push(i);
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function groundH(x, z) {
+    let m = 1e18, mi = 0; for (const i of SI) { const p = PTS[i], d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) { m = d; mi = i; } }
+    const w = sstep(ROAD + 6, ROAD + 80, Math.sqrt(m)); return (HS[mi] - 0.3) * (1 - w);
+  }
+  {
+    const M0 = 110, cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, wx = bx1 - bx0 + 2 * M0, wz = bz1 - bz0 + 2 * M0, nx = Math.ceil(wx / 5), nz = Math.ceil(wz / 5);
+    const g = new T.PlaneGeometry(wx, wz, nx, nz).rotateX(-Math.PI / 2); const pa = g.attributes.position, ua = g.attributes.uv;
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, groundH(x, z), z); ua.setXY(i, (x - 60) / 1800 + 0.5, 0.5 - (z + 40) / 1800); }
+    g.computeVertexNormals(); const gm = new T.Mesh(g, groundMat); gm.frustumCulled = false; group.add(gm);
+    const far = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), groundMat); far.position.set(60, -0.25, -40); group.add(far);
+  }
+
+  // Start/Ziel-Torbogen (quer zur Straße)
   {
     const p = PTS[0], t = TAN[0], yaw = Math.atan2(t.x, t.z);
     const sl = new T.Mesh(new T.PlaneGeometry(ROAD * 2, 1.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: ctex(64, 16, x => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#07030f'; x.fillRect(i * 8, j * 8, 8, 8); } }) }));
-    sl.position.set(p.x, 0.07, p.z); sl.rotation.y = yaw + Math.PI / 2; group.add(sl);
-    const arch = new T.Group(); arch.position.set(p.x, 0, p.z); arch.rotation.y = yaw + Math.PI / 2;
+    sl.position.set(p.x, 0.07, p.z); sl.rotation.y = yaw; group.add(sl);
+    const arch = new T.Group(); arch.position.set(p.x, 0, p.z); arch.rotation.y = yaw;
     const W = ROAD + 2.2, pm = toon(0x39414f);
     [-1, 1].forEach(s => { const c = new T.Mesh(new T.CylinderGeometry(0.5, 0.6, 9, 8), pm); c.position.set(s * W, 4.5, 0); inked(arch, c, 0.08); });
     const bannerTex = ctex(256, 64, (x, w, h) => { x.fillStyle = '#07030f'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd21f'; x.font = '900 40px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('START · ZIEL', w / 2, h / 2 + 2); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#fff' : '#ff2e9a'; x.fillRect(i * 16, 0, 16, 6); x.fillRect(i * 16, h - 6, 16, 6); } });
@@ -113,7 +135,7 @@ export function buildTrack(def) {
   const bumps = [];
   [0.17, 0.42, 0.68, 0.88].forEach(f => {
     let i = Math.floor(N * f); for (let k = 0; k < 40 && KS[(i + k) % N] > 0.004; k++) i = (i + 1) % N;
-    const p = PTS[i], t = TAN[i]; const m = new T.Mesh(bumpGeo, bumpMat); m.scale.set(1, BUMP_H, BUMP_R); m.position.set(p.x, 0, p.z); m.rotation.y = Math.atan2(t.x, t.z); group.add(m);
+    const p = PTS[i], t = TAN[i]; const m = new T.Mesh(bumpGeo, bumpMat); m.scale.set(1, BUMP_H, BUMP_R); m.position.set(p.x, HS[i], p.z); m.rotation.y = Math.atan2(t.x, t.z); group.add(m);
     bumps.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, s: i * DS });
   });
   const bumpAt = (wx, wz) => { let h = 0; for (const b of bumps) { const dx = wx - b.x, dz = wz - b.z; const d = dx * b.tx + dz * b.tz; const lat = Math.abs(dx * (-b.tz) + dz * b.tx); if (lat < ROAD && Math.abs(d) < BUMP_R) h = Math.max(h, BUMP_H * Math.sqrt(1 - (d / BUMP_R) * (d / BUMP_R))); } return h; };
@@ -122,7 +144,7 @@ export function buildTrack(def) {
   const poleMat = new T.MeshBasicMaterial({ color: 0xffe9a8 }); const posts = [];
   for (let i = 0; i < N; i += forest ? 20 : 14) {
     const s = (i / 14 | 0) % 2 ? 1 : -1; const p = PTS[i], l = LEFT[i];
-    const g = new T.Group(); g.position.set(p.x + l.x * (ROAD + 3.2) * s, forest ? 2.4 : 3.5, p.z + l.z * (ROAD + 3.2) * s);
+    const g = new T.Group(); g.position.set(p.x + l.x * (ROAD + 3.2) * s, (forest ? 2.4 : 3.5) + HS[i], p.z + l.z * (ROAD + 3.2) * s);
     g.add(new T.Mesh(new T.CylinderGeometry(0.1, 0.14, forest ? 4.8 : 7, 6), forest ? toon(0x6b4423) : M.dark));
     const h = new T.Mesh(new T.SphereGeometry(0.4, 10, 8), poleMat); h.position.y = forest ? 2.6 : 3.7; g.add(h);
     const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: forest ? 0xffb050 : 0xffd27a, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); gl.scale.set(forest ? 7 : 9, forest ? 7 : 9, 1); gl.position.y = forest ? 2.6 : 3.7; g.add(gl);
@@ -138,7 +160,7 @@ export function buildTrack(def) {
     const spots = [];
     for (let i = 0; i < N; i += 7) [-1, 1].forEach(s => { const l = LEFT[i], p = PTS[i]; const o = (ROAD + 16 + hash(i, s) * 48) * s; const x = p.x + l.x * o, z = p.z + l.z * o; if (dist2Track(x, z) > ROAD + 14 && spots.every(q => Math.hypot(q[0] - x, q[1] - z) > 24)) spots.push([x, z]); });
     for (let k = 0; k < 360; k++) { const x = bx0 - 120 + hash(k, 1) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 2) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 16 && spots.every(q => Math.hypot(q[0] - x, q[1] - z) > 26)) spots.push([x, z]); }
-    spots.forEach((q, i) => { const hh = 10 + hash(i, 5) * 52, w = 12 + hash(i, 6) * 16, d = 12 + hash(i, 7) * 16; const t = new T.Mesh(new T.BoxGeometry(w, hh, d), towerMat); t.position.set(q[0], hh / 2, q[1]); t.rotation.y = hash(i, 9) * 0.6; group.add(t); });
+    spots.forEach((q, i) => { const hh = 10 + hash(i, 5) * 52, w = 12 + hash(i, 6) * 16, d = 12 + hash(i, 7) * 16; const t = new T.Mesh(new T.BoxGeometry(w, hh, d), towerMat); t.position.set(q[0], hh / 2 + groundH(q[0], q[1]) - 1, q[1]); t.rotation.y = hash(i, 9) * 0.6; group.add(t); });
   } else {
     // Wald: Bäume, Felsen, Pilze (alles mit Instanzen, Konturen als zweite Instanz)
     const treePos = [], taken = new Map(); const cell = 5;
@@ -148,14 +170,13 @@ export function buildTrack(def) {
     for (let k = 0; k < 6000 && treePos.length < 1250; k++) { const x = bx0 - 160 + hash(k, 11) * (bx1 - bx0 + 320), z = bz0 - 160 + hash(k, 12) * (bz1 - bz0 + 320); if (dist2Track(x, z) > ROAD + 6 && free(x, z)) { take(x, z); treePos.push([x, z]); } }
     const mPine = [], mBroad = [], cPine = [], cBroad = []; const dummy = new T.Object3D(); const inkP = [], inkB = [];
     treePos.forEach((q, i) => {
-      const sc = 0.8 + hash(i, 21) * 0.9; dummy.position.set(q[0], 0, q[1]); dummy.rotation.set(0, hash(i, 22) * 6.28, 0); dummy.scale.set(sc, sc * (0.9 + hash(i, 23) * 0.4), sc); dummy.updateMatrix();
+      const sc = 0.8 + hash(i, 21) * 0.9; dummy.position.set(q[0], groundH(q[0], q[1]) - 0.2, q[1]); dummy.rotation.set(0, hash(i, 22) * 6.28, 0); dummy.scale.set(sc, sc * (0.9 + hash(i, 23) * 0.4), sc); dummy.updateMatrix();
       const m = dummy.matrix.clone(); dummy.scale.multiplyScalar(1.07); dummy.updateMatrix(); const mi = dummy.matrix.clone();
       const col = new T.Color().setHSL(0.27 + hash(i, 24) * 0.08, 0.55, 0.28 + hash(i, 25) * 0.14);
       if (hash(i, 26) < 0.68) { mPine.push(m); inkP.push(mi); cPine.push(col); } else { mBroad.push(m); inkB.push(mi); cBroad.push(new T.Color().setHSL(0.22 + hash(i, 24) * 0.1, 0.6, 0.33 + hash(i, 25) * 0.14)); }
     });
     const trunkG = new T.CylinderGeometry(0.5, 0.75, 3.4, 7).translate(0, 1.7, 0);
     const trunkMat = toon(0x6b4423);
-    const white = [new T.Color(1, 1, 1)];
     const trunkP = instanced(trunkG, trunkMat, mPine), trunkB = instanced(trunkG, trunkMat, mBroad);
     group.add(trunkP, trunkB);
     const greenMat = new T.MeshToonMaterial({ color: 0xffffff, gradientMap });
@@ -166,11 +187,11 @@ export function buildTrack(def) {
     const canopy = new T.IcosahedronGeometry(3.2, 1).scale(1, 0.9, 1).translate(0, 6.2, 0);
     group.add(instanced(canopy, greenMat, mBroad, cBroad)); group.add(instanced(canopy, INK, inkB));
     // Felsen
-    const rockM = [], rockI = []; for (let k = 0; k < 200 && rockM.length < 110; k++) { const x = bx0 - 120 + hash(k, 31) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 32) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 3) { const sc = 0.8 + hash(k, 33) * 2.2; dummy.position.set(x, sc * 0.4, z); dummy.rotation.set(hash(k, 34), hash(k, 35) * 6, 0); dummy.scale.set(sc, sc * 0.7, sc); dummy.updateMatrix(); rockM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.08); dummy.updateMatrix(); rockI.push(dummy.matrix.clone()); } }
+    const rockM = [], rockI = []; for (let k = 0; k < 200 && rockM.length < 110; k++) { const x = bx0 - 120 + hash(k, 31) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 32) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 3) { const sc = 0.8 + hash(k, 33) * 2.2; dummy.position.set(x, sc * 0.4 + groundH(x, z), z); dummy.rotation.set(hash(k, 34), hash(k, 35) * 6, 0); dummy.scale.set(sc, sc * 0.7, sc); dummy.updateMatrix(); rockM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.08); dummy.updateMatrix(); rockI.push(dummy.matrix.clone()); } }
     const rg = new T.DodecahedronGeometry(1.2, 0); group.add(instanced(rg, toon(0x8c93a8), rockM), instanced(rg, INK, rockI));
     // Leuchtpilze am Rand: Hut und Stiel
     const mushM = [], mushI = [], mushC = [];
-    for (let i = 3; i < N; i += 9) { const s = hash(i, 41) < 0.5 ? 1 : -1, l = LEFT[i], p = PTS[i]; const o = (ROAD + 2.6 + hash(i, 42) * 5) * s; const sc = 1.1 + hash(i, 43) * 1.8; dummy.position.set(p.x + l.x * o, 0, p.z + l.z * o); dummy.rotation.set(0, hash(i, 44) * 6, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); mushM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.07); dummy.updateMatrix(); mushI.push(dummy.matrix.clone()); mushC.push(new T.Color().setHSL(hash(i, 45) < 0.5 ? 0.0 : 0.82, 0.8, 0.5)); }
+    for (let i = 3; i < N; i += 9) { const s = hash(i, 41) < 0.5 ? 1 : -1, l = LEFT[i], p = PTS[i]; const o = (ROAD + 2.6 + hash(i, 42) * 5) * s; const sc = 1.1 + hash(i, 43) * 1.8; dummy.position.set(p.x + l.x * o, groundH(p.x + l.x * o, p.z + l.z * o), p.z + l.z * o); dummy.rotation.set(0, hash(i, 44) * 6, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); mushM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.07); dummy.updateMatrix(); mushI.push(dummy.matrix.clone()); mushC.push(new T.Color().setHSL(hash(i, 45) < 0.5 ? 0.0 : 0.82, 0.8, 0.5)); }
     const capMat = new T.MeshToonMaterial({ color: 0xffffff, gradientMap, emissive: 0x552211, emissiveIntensity: 0.4 }); glowing.push({ m: capMat, day: 0.15, night: 1.4 });
     const stem = new T.CylinderGeometry(0.28, 0.38, 1.1, 8).translate(0, 0.55, 0), cap = new T.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.0, 0);
     const stemMat = toon(0xf3ead8);
@@ -208,8 +229,8 @@ export function buildTrack(def) {
     basics.forEach(m => m.color.set(n ? 0x7a7aa8 : 0xffffff));
     poleMat.color.set(n ? 0xffe9a8 : 0xd8d0c0); posts.forEach(p => { p.userData.glow.visible = n; });
   }
-  function update(px, pz, t, dt) {
-    stars.position.set(px, 0, pz);
+  function update(px, pz, t, dt, py) {
+    stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
     const pa = ffGeo.attributes.position;
     for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
     pa.needsUpdate = true;
@@ -225,5 +246,5 @@ export function buildTrack(def) {
     const s0 = mini(PTS[0].x, PTS[0].z, w, h, pad); ctx.fillStyle = '#fff'; ctx.fillRect(s0[0] - 2, s0[1] - 6, 4, 12);
   }
   let minClear = 1e9; for (let i = 0; i < N; i += 3) for (let j = i + 1; j < N; j += 3) { const di = Math.min(j - i, N - (j - i)); if (di < N / 12) continue; minClear = Math.min(minClear, Math.hypot(PTS[i].x - PTS[j].x, PTS[i].z - PTS[j].z)); }
-  return { def, group, N, LEN, DS, ROAD, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

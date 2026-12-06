@@ -1,5 +1,5 @@
 // Fahrer-Gehirn: erzeugt realistische Leistung, Kadenz, Drehmoment und Schaltvorgänge.
-// Gleicher Code für Bots und den Auto-Fahrer des Spielers; später kann hier ein echtes Smart-Trainer-Signal (FTMS) eingehängt werden.
+// Gleicher Code für Bots und den Auto-Fahrer des Spielers; mit echtem Trainer kommen Leistung und Kadenz vom Gerät (ctx.real).
 import { GEARS } from './config.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -18,9 +18,18 @@ export class Brain {
   }
   // Wunschgang für Wunschkadenz bei Geschwindigkeit v
   gearFor(v, cad) { let best = 0, e = 1e9; for (let i = 0; i < GEARS.length; i++) { const c = v * 60 / GEARS[i]; const d = Math.abs(c - cad); if (d < e) { e = d; best = i; } } return best; }
-  // ctx: { v, kAhead, goal (aktive Aufgabe oder null), rank01, behind (s hinter Gruppe), start (bool), manualR, sprintNow }
+  // ctx: { v, kAhead, goal (aktive Aufgabe oder null), rank01, behind (s hinter Gruppe), start (bool), manualR, real }
   update(dt, ctx) {
     const T = this.t, v = ctx.v, o = this.out; o.shifted = false;
+    // Echter Trainer: Leistung und Kadenz kommen vom Gerät, das Modell rechnet nur Drehmoment und W'-Haushalt
+    if (ctx.real) {
+      const w = Math.max(0, ctx.real.watts), over = w - this.ftp;
+      if (over > 0) this.wbal = Math.max(0, this.wbal - over * dt); else this.wbal = Math.min(this.wp, this.wbal + (-over) * dt * 0.18);
+      this.watts += (w - this.watts) * Math.min(1, dt * 8); this.cad += (ctx.real.cad - this.cad) * Math.min(1, dt * 8); this.r = this.watts / this.ftp;
+      const om = Math.max(this.cad, 20) * Math.PI / 30; this.torque = this.watts / om;
+      o.watts = this.watts; o.cad = this.cad; o.torque = this.torque; o.r = this.r; o.gear = 0; o.wbal = this.wbal / this.wp; o.force = this.torque / 0.1725;
+      return o;
+    }
     // 1) Zielleistung (Anteil der FTP)
     let rT;
     if (ctx.manualR != null) rT = ctx.manualR;

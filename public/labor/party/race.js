@@ -5,6 +5,7 @@ import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } fr
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const STEP = 1 / 60;
+const tmpAt = { x: 0, y: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0, g: 0 };
 
 export class Racer {
   constructor(o) {
@@ -14,7 +15,7 @@ export class Racer {
     this.ax = 0; this.alat = 0; this.steer = 0; this.rank = 1; this.drafting = 0; this.trace = [];
     this.fx = { boost: 0, shield: 0, sog: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]) * 0.6; this.cool = 0;
     this.stats = { overtakes: 0, goals: 0, fails: 0, draftT: 0 }; this.ftp = this.brain.ftp; this.manualR = null; this.last = this.brain.out;
-    this.gT = 0; this.lastRank = 1;
+    this.gT = 0; this.lastRank = 1; this.real = null; this.grade = 0;
   }
 }
 
@@ -51,7 +52,7 @@ export class Race {
       // Antrieb
       const kA = tr.kmaxAhead(r.s, Math.max(30, r.v * 2.6));
       const startPhase = this.t < 4.5;
-      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: r.goal, rank01: r.p01, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR });
+      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: r.goal, rank01: r.p01, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
       r.last = o;
       let rr = o.r;
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
@@ -65,7 +66,9 @@ export class Race {
       let vt = (6 + 22 * Math.pow(clamp(effR, 0, 2.4) * 0.9, 0.7)) * topE * (o.watts < 5 ? 0.0 : 1);
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
-      const kk = Math.abs(tr.at(r.s + r.v * 0.25).ks); const hand = handE * r.type.skill; const vc = kk > 1e-4 ? Math.sqrt(9 * hand / kk) : 99;
+      const aa = tr.at(r.s + r.v * 0.25, tmpAt); const kk = Math.abs(aa.ks);
+      // Steigung: bergauf langsamer, bergab schneller; Schwere leiden bergauf mehr, der Gipfelstürmer weniger
+      const gk = 3.4 * (1 + (veh.mass - 1) * 0.3) * (veh.id === 'gipfel' ? 0.75 : 1); vt *= clamp(1 - gk * aa.g, 0.5, 1.4); r.grade = aa.g; const hand = handE * r.type.skill; const vc = kk > 1e-4 ? Math.sqrt(9 * hand / kk) : 99;
       vt = Math.min(vt, vc * (r.fx.boost > 0 ? 1.06 : 1));
       if (this.t < 0.4) vt = 0;
       const a = clamp((vt - r.v) * 1.25 * accE, -9, 4.8 * accE);
