@@ -12,7 +12,7 @@ Die Stage liegt auf GitHub Pages und ist statisch (ADR-0006). Echte Mitfahrer br
 - Der Server kennt **keine Wattwerte**, nur Name, Farbe, Fahrzeug, Bereit und die Positionsmeldungen.
 - **Trennung:** Netz (`public/labor/party/net/`), Spiellogik (`race.js` mit „fernen Fahrern“) und Darstellung bleiben getrennt. Nachrichten und Grenzen stehen in `net/protocol.js` (Kopie für den Server in `server/src/`, ein Test hält beide gleich). Wird später die Eingabetechnik gewechselt (ANT+, Issue #8), bleiben Server und Protokoll bestehen.
 - Der Online-Knopf erscheint nur, wenn eine Server-Adresse bekannt ist (`SERVER_URL` oder `?server=…`). Bis dahin ist die Funktion aus.
-- Veröffentlichung über GitHub Actions (Vorlage `server/deploy-workflow.yml`; sie gehört nach `.github/workflows/server.yml`, dorthin darf die KI-Anbindung nicht schreiben, die KI legt sie über den Browser an). Zugangsdaten nur als Repo-Geheimnisse, nie im Code.
+- Veröffentlichung per `wrangler deploy` mit kurzlebigem Token (nur für den Lauf, nie im Repo, danach widerrufen); automatische Veröffentlichung per GitHub Actions (Vorlage `server/deploy-workflow.yml`) bleibt Option. Adresse: `wss://watt-fahrzeuge-raeume.florian-41f.workers.dev` (06.12.2026, 19:50). Das Cloudflare-Dashboard kann keine Durable-Object-Klasse anlegen, deshalb der Weg über wrangler.
 
 ## Folgen
 - Neue Betriebsstelle (Cloudflare-Konto). Das Gratis-Limit gilt pro Tag; bei vielen Spielern ist der bezahlte Tarif nötig.
