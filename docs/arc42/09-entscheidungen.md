@@ -1,0 +1,12 @@
+# 9 Architekturentscheidungen
+
+Jede Entscheidung steht als eigene Datei im Verzeichnis [adr](../adr/README.md).
+
+| ADR | Entscheidung |
+|---|---|
+| [0001](../adr/0001-browser-vite-three.md) | Browser, Vanilla JS, Vite, Three.js r128 |
+| [0002](../adr/0002-fair-modus-und-boni.md) | Fair-Modus und Bonus-Tore |
+| [0003](../adr/0003-fahrer-vor-fahrzeug.md) | Fahrertyp und Taktik zählen mehr als das Fahrzeug |
+| [0004](../adr/0004-testfahrer-und-balance-tests.md) | Testfahrer und Balance-Tests |
+| [0005](../adr/0005-github-ki-agnostisch.md) | Alles über GitHub, KI-unabhängig |
+| [0006](../adr/0006-hosting-github-pages.md) | Hosting auf GitHub Pages |

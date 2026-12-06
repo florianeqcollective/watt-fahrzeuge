@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Watt-Fahrzeuge</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+
+  <header id="toolbar">
+    <b class="logo">WATT<span>FAHRZEUGE</span></b>
+    <span id="status">Quelle: Simulator</span>
+    <span class="spacer"></span>
+    <button id="t-cam" title="Kamera wechseln (C)">Kamera</button>
+    <span id="t-speed" class="group">
+      <button data-ts="1" class="on">×1</button><button data-ts="4">×4</button><button data-ts="16">×16</button><button data-ts="64">×64</button>
+    </span>
+    <button id="t-menu" title="Zurück zum Menü (Esc)">Menü</button>
+  </header>
+
+  <section id="sim">
+    <label>Leistung <input id="sim-p" type="range" min="0" max="1500" step="5" value="0" /><b id="sim-pv">0 W</b></label>
+    <label>Kadenz <input id="sim-c" type="range" min="0" max="140" step="1" value="0" /><b id="sim-cv">0 rpm</b></label>
+    <small>Simulator: ↑/↓ oder W/S Leistung · ←/→ Kadenz · Leertaste Sprint (+400 W)</small>
+  </section>
+
+  <main id="menu">
+    <div class="z1">
+      <div class="z1bar"><i id="z1-fill"></i><span class="z1band"></span></div>
+      <p id="z1-text">Tritt locker (Zone 1), um das Menü zu aktivieren</p>
+    </div>
+    <h2>Challenge wählen <small>(5 bis 10 Minuten)</small></h2>
+    <div id="cards"></div>
+    <div class="row">
+      <span id="vehicles" class="group"></span>
+      <label>FTP <input id="ftp" type="number" min="80" max="600" value="200" /> W</label>
+      <label>Gewicht <input id="mass" type="number" min="40" max="140" value="75" /> kg</label>
+      <label>Modus
+        <select id="mode"><option value="fair">Fair (alle gleich stark)</option><option value="real">Realistisch</option></select>
+      </label>
+      <label class="chk"><input id="z1req" type="checkbox" checked /> Z1-Pflicht</label>
+    </div>
+    <div class="row">
+      <button id="b-start" class="big">Rennen starten</button>
+      <button id="b-demo" class="big alt">Demo: 5 Testfahrer</button>
+      <button id="b-bt">Trainer verbinden (Bluetooth)</button>
+      <button id="b-simdrv">Demo-Fahrer (Simulator)</button>
+    </div>
+    <p class="hint">Fair-Modus: Deine Leistung zählt relativ zu deiner FTP. Gewinnen kannst du durch Pacing, Sprints (Nitro), hohe Kadenz (Windschatten) und kraftvolles Treten am Berg (Kraft).</p>
+  </main>
+
+  <section id="result" hidden>
+    <h2 id="r-title">Ziel!</h2>
+    <ol id="r-list"></ol>
+    <div class="row"><button id="r-again" class="big">Nochmal</button><button id="r-menu" class="big alt">Menü</button></div>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

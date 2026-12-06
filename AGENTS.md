@@ -1,0 +1,44 @@
+# AGENTS.md: Regeln für KI-Werkzeuge (und Menschen)
+
+Diese Datei gilt für jedes KI-Werkzeug (Claude, Copilot, Codex, Cursor, Gemini usw.). Wer mit einer KI an einem Issue oder PR arbeitet, gibt ihr diese Datei als Kontext.
+
+## Projekt in drei Sätzen
+Browser-Spiel für Smarttrainer (Watt und Kadenz treiben Fahrzeuge). Reine Spiellogik liegt in `src/core` und ist ohne Browser testbar; Darstellung (Three.js, Canvas, DOM) liegt in `src/render`, `src/ui`, `src/input`. Vorrang haben Fairness (jeder soll gewinnen können) und Fahrertyp vor Fahrzeug (siehe ADR-0002 und ADR-0003).
+
+## Befehle
+```bash
+npm ci              # einmalig
+npm run check       # Lint + Tests + Build, MUSS vor jedem PR grün sein
+npm run docs:check  # Doku-Links und Anforderungs-IDs
+npm run balance     # Balance-Tabelle der Testfahrer (bei Änderungen an riders/bots/challenges prüfen)
+npm run dev         # lokal ansehen
+```
+
+## Definition of Done (jede Änderung)
+1. `npm run check` und `npm run docs:check` sind grün.
+2. **Tests** für neue oder geänderte Logik in `tests/` (Spiellogik gehört nach `src/core`, nicht in Render/UI).
+3. **Doku aktualisiert:** betroffene Dateien in `docs/req42` (Anforderung, Status, Test-Verweis), `docs/arc42` (Bausteine, Konzepte, Entscheidungen), neue ADR bei Architekturentscheidungen, `CHANGELOG.md`. Die CI lehnt PRs ab, die `src/` ändern, aber keine Doku anfassen. Ausnahme nur mit Begründung im PR (`Docs: nicht nötig, weil …`).
+4. Kleine, fokussierte PRs. Ein PR löst genau ein Issue.
+5. Conventional Commits auf Deutsch oder Englisch (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).
+
+## Regeln für den Code
+- `src/core` hat keine Abhängigkeit von `window`, `document` oder Three.js. Zufall nur über `makeRng(seed)` (reproduzierbare Tests).
+- Alle Schwellen für Bonus-Tore sind relativ zur FTP (Fairness). Keine absoluten Wattwerte in Spielregeln.
+- Physik-, Fahrer- oder Streckenwerte nur ändern, wenn `npm test` (insb. `tests/balance.test.js`) grün bleibt. Neue Werte begründen (ADR oder Kommentar).
+- Three.js ist auf r128 festgeschrieben (ADR-0001). Kein Upgrade ohne eigenen PR.
+- Keine Zugangsdaten, Tokens oder personenbezogenen Daten ins Repo. Leistungsdaten sind Gesundheitsdaten im Sinne des Datenschutzes: nichts davon an Dritte senden.
+- Sprache der Oberfläche und Doku: Deutsch. Code-Bezeichner: Englisch.
+
+## Wo finde ich was?
+| Ich will … | Datei |
+|---|---|
+| verstehen, was das Produkt soll | `docs/req42/00-vision-ziele.md` |
+| wissen, was gebaut sein soll | `docs/req42/03-backlog.md` |
+| die Architektur sehen | `docs/arc42/` |
+| wissen, warum etwas so ist | `docs/adr/` |
+| Spielregeln ändern | `src/core/challenges.js`, `src/core/race.js`, `src/core/bots.js` |
+| Testfahrer anpassen | `src/core/riders.js` (danach `npm run balance`) |
+| Optik ändern | `src/render/` und `src/ui/hud.js`, Farben in `src/render/theme.js` |
+
+## Ehrlichkeit
+Was nicht getestet wurde, wird im PR so benannt (z. B. „nicht mit echtem Trainer getestet"). Keine erfundenen Messwerte in der Doku.

@@ -1,0 +1,12 @@
+# Architekturentscheidungen (ADR)
+
+Eine Datei pro Entscheidung, Format nach Michael Nygard (Kontext, Entscheidung, Folgen). Neue Entscheidung: Datei `NNNN-kurztitel.md` anlegen, hier und in [arc42 Kapitel 9](../arc42/09-entscheidungen.md) eintragen. Status: vorgeschlagen, angenommen, ersetzt.
+
+| ADR | Titel | Status |
+|---|---|---|
+| [0001](0001-browser-vite-three.md) | Browser, Vanilla JS, Vite, Three.js r128 | angenommen |
+| [0002](0002-fair-modus-und-boni.md) | Fair-Modus und Bonus-Tore | angenommen |
+| [0003](0003-fahrer-vor-fahrzeug.md) | Fahrertyp und Taktik zählen mehr als das Fahrzeug | angenommen |
+| [0004](0004-testfahrer-und-balance-tests.md) | Testfahrer und Balance-Tests | angenommen |
+| [0005](0005-github-ki-agnostisch.md) | Alles über GitHub, KI-unabhängig | angenommen |
+| [0006](0006-hosting-github-pages.md) | Hosting auf GitHub Pages | angenommen |
