@@ -4,7 +4,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 ### Hinzugefügt
+- `public/labor/party/`: Smarttrainer-Party-Prototyp (Wunsch von Flo, 06.12.2026, 14:48). Startseite mit Menü, Konfiguration, simulierte Verbindung (Raum-Code, Freundesliste, Bots), gemeinsame Streckenwahl mit zwei Strecken in verschiedenen Biomen (Neon-Stadt, Märchenwald), Fahrzeugwahl mit Drehteller, gemeinsamer Start, automatisches Überholen, Windschatten, Rundenzähler, Rennen von 5 bis 10 Minuten, Aufgaben abhängig vom Rang (hinten mehr und stärkere, vorn nur schwache), HUD aus hängenden Schildern (Minikarte, Rangliste mit Zeitabständen, sichtbare Power-ups der anderen), detailliertere Comic-Fahrzeuge und Fahrer-Gehirn mit Kadenz-Kraft-Modell (Drehmoment = Leistung / Winkelgeschwindigkeit, 13 Gänge, W'-Haushalt) für simulierte Fahrer und spätere Bots. Liegt unter `/labor/party/` auf der Pages-Seite. Nicht Teil des Spiels.
 - `public/labor/buggy.html`: Demo mit sechs Fahrzeugen (verschiedene Optik und Werte), Belohnungs-Logik (Sprint, Zone-4-Intervall, Kadenzband), Rundkurs mit festen Gebäuden, Rundenzeiten, gefedertem Fahrer und Auto-Demo. Liegt unter `/labor/buggy.html` auf der Pages-Seite. Nicht Teil des Spiels, nicht getestet auf echter Grafikkarte.
+
+### Geändert
+- ESLint ignoriert `public/labor/` (Wegwerf-Prototypen ohne Build, globales three.js).
+
+### Bekannt
+- Party-Prototyp: nicht mit echtem Trainer (Bluetooth/FTMS) getestet, keine Bildrate auf echter Grafikkarte gemessen (QR-03), Lobby nur simuliert (kein Server), Bots erfüllen Aufgaben fast fehlerfrei, Fahrzeugwerte nur grob abgestimmt (Stauchung der Werte ist ein Vorschlag von Claude).
+- Aufgaben abhängig vom Rang und Fahrzeugwerte stehen im Spannungsverhältnis zum Fair-Modus (ADR-0003, FR-04); Entscheidung offen.
 
 ### Dokumentation
 - Produktvision erweitert um die Party-Sitzung (Endlosfolge von Challenges, gemeinsame Sitzung, Sprachchat, Punkte, Tutorial) und den eigenständigen Spielcharakter.
