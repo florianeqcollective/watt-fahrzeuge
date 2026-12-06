@@ -2,6 +2,9 @@
 
 Diese Datei gilt für jedes KI-Werkzeug (Claude, Copilot, Codex, Cursor, Gemini usw.). Wer mit einer KI an einem Issue oder PR arbeitet, gibt ihr diese Datei als Kontext.
 
+## Rolle der KI
+Beide Gründer nutzen Claude als Bedienoberfläche. Die KI im Hintergrund sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Details: [docs/zusammenarbeit.md](docs/zusammenarbeit.md) und [docs/prozess.md](docs/prozess.md). Vor jeder Arbeit aktuellen Stand holen, nie Force-Push, alles Entschiedene ins Repo.
+
 ## Projekt in drei Sätzen
 Browser-Spiel für Smarttrainer (Watt und Kadenz treiben Fahrzeuge). Reine Spiellogik liegt in `src/core` und ist ohne Browser testbar; Darstellung (Three.js, Canvas, DOM) liegt in `src/render`, `src/ui`, `src/input`. Vorrang haben Fairness (jeder soll gewinnen können) und Fahrertyp vor Fahrzeug (siehe ADR-0002 und ADR-0003).
 
@@ -38,7 +41,8 @@ npm run dev         # lokal ansehen
 | wissen, warum etwas so ist | `docs/adr/` |
 | Spielregeln ändern | `src/core/challenges.js`, `src/core/race.js`, `src/core/bots.js` |
 | Testfahrer anpassen | `src/core/riders.js` (danach `npm run balance`) |
-| Optik ändern | `src/render/` und `src/ui/hud.js`, Farben in `src/render/theme.js` |
+| Optik ändern | `src/render/` und `src/ui/hud.js`, Farben in `src/render/theme.js`; Überblick in `docs/zusammenarbeit.md` |
+| den Prozess kennen | `docs/prozess.md` (Prototypphase: direkt auf `main`, CI ist das Tor) |
 
 ## Ehrlichkeit
 Was nicht getestet wurde, wird im PR so benannt (z. B. „nicht mit echtem Trainer getestet"). Keine erfundenen Messwerte in der Doku.
