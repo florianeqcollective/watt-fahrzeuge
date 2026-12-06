@@ -13,5 +13,5 @@ In diesem Repo stehen nur die **Produktanforderungen**: Was das Spiel können mu
 ## Produktentscheidungen, die den Entwurf bestimmen
 - Erst ohne Schnittstellen testen (Simulator), Trainer später.
 - 3D, Cyberpunk mit leichtem Comic-Look.
-- Fairness vor Beinkraft: Leistung zählt relativ zur FTP, Bonus-Tore für Sprints und Kadenz ([ADR-0002](../adr/0002-fair-modus.md) falls vorhanden, sonst [arc42 Kapitel 9](../arc42/09-entscheidungen.md)).
+- Fairness vor Beinkraft: Leistung zählt relativ zur FTP, Bonus-Tore für Sprints und Kadenz ([ADR-0002](../adr/0002-fair-modus-und-boni.md)).
 - Alles in GitHub, jede Person und jede KI kann mitarbeiten ([Zusammenarbeit](../zusammenarbeit.md)).
