@@ -8,6 +8,7 @@ import { Hud } from './ui.js';
 import { Menu } from './menu.js';
 import { Trainer } from './trainer.js';
 import { installTrainerScreen } from './trainer-screen.js';
+import { Telemetry } from './telemetry.js';
 const T = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -59,6 +60,11 @@ const api = {
 };
 const menu = new Menu(document.getElementById('menus'), S, api);
 const trainer = new Trainer(); installTrainerScreen(menu, trainer, S);
+const tel = new Telemetry();
+// kleine Meldung unten links (Hinweis auf den Rennbericht, Bestätigung nach dem Senden)
+function toast(t) { let d = document.getElementById('wfToast'); if (!d) { d = document.createElement('div'); d.id = 'wfToast'; d.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:99;padding:8px 12px;border-radius:10px;background:rgba(20,12,60,.85);color:#fff;font:600 13px system-ui;pointer-events:none;transition:opacity .4s'; document.body.appendChild(d); } d.textContent = t; d.style.opacity = 1; clearTimeout(d._t); d._t = setTimeout(() => { d.style.opacity = 0; }, 6000); }
+addEventListener('pagehide', () => tel.flush());
+async function sendReport(kind) { const r = await tel.finish(kind); if (r) toast(r.sent ? 'Rennbericht abgeschickt ✓' : 'Rennbericht nicht gesendet (aus oder keine Verbindung)'); }
 
 // ---------- Rennen ----------
 let race = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
@@ -85,12 +91,13 @@ function startRace(lobby, ti) {
   ctl.manual = S.drive === 'manual'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   hud.setTrack(track); hud.setAll(race); hud.onPick = k => race.accept(player, k); hud.show(true);
   const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : 'Demo') + ' · simulierte Mitfahrer · ' + laps + ' Runden</span>';
-  buildCtl();
+  buildCtl(); tel.start(race, player, S, trainer, def.name); toast('Testphase: Am Rennende geht ein Rennbericht (Watt, Kadenz, Verlauf, Trainer-Log, Name) automatisch an die Entwickler.');
   cam.init = false; cam.y0 = 0; cdShown = 99; finishedShown = false; paused = false; acc = 0; last = performance.now(); running = true; speedMul = 1;
   requestAnimationFrame(frame);
 }
 function stopRace() {
   running = false; if (!race) return;
+  if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
 }
 function buildCtl() {
@@ -132,8 +139,9 @@ function frame(ts) {
     if (acc > STEP * 8) acc = 0;
     // Countdown
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
-    if (race.done && !race.over) { race.over = true; menu.go('results', race); }
+    if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
   }
+  tel.tick(dt);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
@@ -167,7 +175,7 @@ function frame(ts) {
 menu.go('start');
 // Test- und Entwicklungszugriff
 window.__party = {
-  S, menu, api, hud, trainer, renderer, scene, camera,
+  S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
   step(n) { for (let i = 0; i < n && race; i++) { const tr = trainer.connected; player.real = tr ? trainer.read() : null; player.manualR = tr ? null : ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !tr && !ctl.manual; race.step(STEP); } },
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
