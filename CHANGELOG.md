@@ -28,6 +28,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - `public/labor/buggy.html` (alte Demo mit sechs Fahrzeugen), nicht mehr veröffentlicht (Flo, 06.12.2026, 16:50: alles auf der Stage, der Rest entfällt).
 
 ### Behoben
+- Yas Marina im Spiel: Das aus Sinuswellen erzeugte Höhenprofil sank bis 7,8 m unter den Meeresspiegel, Teile der Strecke standen unter Wasser (Hinweis Kevin, 06.12.2026). Yas hat jetzt ein festes, fast flaches Profil wie im Entwurf (0,3 bis 2,4 m, höchstens 1,6 % Steigung).
 - Yas-Marina-Entwurf (`public/labor/strecken-yas/`): Die Start/Ziel-Brücke stand am Ausgang der letzten Kurve statt auf der Geraden (Hinweis Kevin, 06.12.2026); Start und Ziel liegen jetzt mitten auf der Start-Ziel-Geraden, im Spiel ebenso.
 - Start-/Ziel-Tor und Startlinie standen um 90° gedreht und liegen jetzt quer zur Straße (Hinweis von Flo, 06.12.2026, 16:28).
 - Im Märchenwald ragten die Horizont-Hügel in die Strecke, und eine Bodenfläche am Rand lag über der Kamera und wirkte wie grüne Wände; Gelände folgt jetzt weich der Streckenhöhe und reicht bis in den Nebel (Hinweise von Flo, 06.12.2026, 16:30 und 16:36).

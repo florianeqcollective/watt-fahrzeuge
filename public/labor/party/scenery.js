@@ -108,6 +108,13 @@ function yacht(len, pick) {
   return g;
 }
 
+// Yas Marina ist fast flach: feste Höhen 0,3 bis gut 2 m (immer über dem Wasser bei -0,7 m), sanfte Wellen, kleiner Buckel vor dem Hotel
+export function yasHeights(def, PTS, N, DS) {
+  const hc = def.ctrl[def.marks.hotel]; let hi = 0, m = 1e18; for (let i = 0; i < N; i++) { const d = (PTS[i].x - hc[0] * def.scale) ** 2 + (PTS[i].z - hc[1] * def.scale) ** 2; if (d < m) { m = d; hi = i; } }
+  const H = new Float32Array(N); for (let i = 0; i < N; i++) { const f = i / N, dh = (((hi - i) % N + N) % N) * DS; H[i] = 0.3 + 0.55 * (1 - Math.cos(f * Math.PI * 2 * 3)) / 2 + 1.6 * Math.exp(-(((dh - 160) / 90) ** 2)); }
+  return H;
+}
+
 // ======================================================================
 // Yas Marina: Abendrennen am Golf, Freizeitpark mit rotem Dach und Achterbahn, Hafen, Meer, Hotel mit Leuchtgitter über der Strecke
 // ======================================================================
