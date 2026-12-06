@@ -1,30 +1,13 @@
-# PR-Warteschlange
+# Backlog und Abarbeiten durch die KI
 
-Stand 06.12.2026. Auftrag von Flo, 06.12.2026, 16:39: „wir brauchen ein PR-System. Nicht, dass du immer wieder auf Zuruf losrennst, sondern dass wir alles, was zu tun ist, in sauberen PRs vorliegen haben und du quasi „unendlich“ abarbeiten kannst, wenn Tokens frei sind.“
+Stand 06.12.2026. Auftrag von Flo, 06.12.2026, 16:39 (PR-System, abarbeiten, wenn Tokens frei sind), vereinfacht am 06.12.2026, 16:46: „mir geht es nur darum, dass wir ein Backlog haben an Dingen, die noch angegangen werden müssen. Dann können wir unsere KIs dadrauf los lassen. Die machen dann alles selber: entwickeln, testen, mergen, veröffentlichen. Das Backlog befüllen wir beide.“
 
-Die Ausgestaltung unten ist ein **Vorschlag von Claude**. Flo hat sie noch nicht bestätigt.
+## Regel
+- **Das Backlog sind die offenen Issues** in `florianeqcollective/watt-fahrzeuge` (Link: https://github.com/florianeqcollective/watt-fahrzeuge/issues). Beide Gründer befüllen es, jeweils über ihre Claude-Instanz („leg das ins Backlog“). Ein Issue besteht aus Titel, Ziel in ein bis drei Sätzen und der Abnahme (woran man erkennt, dass es fertig ist).
+- **Jede KI nimmt sich eine Aufgabe**, weist sie sich zu (Assignee), entwickelt, testet, führt zusammen, sobald die CI grün ist, und schließt das Issue. Die Pages-Seite veröffentlicht automatisch nach dem Merge.
+- **Reihenfolge:** die älteste freie Aufgabe zuerst. Wer eine Aufgabe zugewiesen hat, ist dafür zuständig; die andere KI nimmt eine andere.
+- **Unklar oder entscheidungsbedürftig:** nicht raten. Die KI schreibt eine Frage ins Issue und nimmt die nächste Aufgabe. Entscheidungen der Gründer stehen mit Datum und Uhrzeit im Issue.
+- **Weiter wie bisher:** Doku, Changelog und Backlog (req42) im selben Zug nachziehen, Ungetestetes und Vorschläge der KI als solche benennen (siehe `AGENTS.md`, `docs/prozess.md`). Ein roter CI-Lauf wird sofort behoben.
 
-## Idee
-Jede Aufgabe ist ein GitHub-Issue (Vorlage „Aufgabe“, Label `warteschlange`). Eine KI nimmt sich die oberste freie Aufgabe, setzt sie auf einem eigenen Branch um und öffnet dafür genau einen PR (Vorlage in `.github/PULL_REQUEST_TEMPLATE.md`). Gründer und Claude als Bedienoberfläche füllen die Warteschlange; das Abarbeiten läuft ohne Zuruf.
-
-## Ablauf
-1. **Einreihen:** Eingabe eines Gründers wird nach den Ebenen aus [zusammenarbeit.md](zusammenarbeit.md) einsortiert. Ebene 2 bis 4 (Produkt, Entscheidung, Umsetzung) werden Aufgaben-Issues; Strategie bleibt in `produktlabor`.
-2. **Schneiden:** Eine Aufgabe ist Größe S oder M. Größe L wird in Teilaufgaben zerlegt.
-3. **Reihenfolge:** Label `prio-1` (zuerst), `prio-2`, `prio-3`; innerhalb gleicher Prio die älteste zuerst. Aufgaben mit offener Entscheidung (Feld „Braucht es eine Entscheidung?“ = Ja) tragen `entscheidung-offen` und werden **nicht** abgearbeitet, bis ein Gründer entschieden hat; der Beschluss wird im Issue mit Datum und Uhrzeit festgehalten.
-4. **Abarbeiten:** Branch `ki/<issue-nr>-<kurzname>`, Conventional Commits, PR mit „Closes #nr“. Ein Issue, ein PR. CI (lint, test, build, docs:check) ist das Tor.
-5. **Zusammenführen:** Kein Review-Zwang (ADR-0007). Grüner PR ohne offene Entscheidung darf von der KI selbst zusammengeführt werden; Ausnahmen (Gründer-Sicht nötig, z. B. große Optikänderung) tragen das Label `abnahme-gruender` und bleiben offen.
-6. **Nachziehen:** Changelog, Backlog, ADR und diese Datei werden im selben PR aktualisiert.
-
-## Regeln für das Abarbeiten ohne Zuruf
-- Nur Aufgaben ohne `entscheidung-offen`; nie mehr als ein PR gleichzeitig pro KI-Instanz.
-- Nichts erfinden: Ungetestetes und Vorschläge der KI stehen als solche im PR.
-- Stoppen, wenn CI rot bleibt oder die Abnahme nicht prüfbar ist; dann Kommentar im Issue statt Raten.
-- Pro Lauf kurzer Bericht an die Gründer: welche PRs, was ist offen.
-
-## Labels (anzulegen)
-`warteschlange`, `prio-1`, `prio-2`, `prio-3`, `entscheidung-offen`, `abnahme-gruender`, `in-arbeit`.
-
-## Offen (Entscheidung der Gründer)
-- Soll die KI grüne PRs selbst zusammenführen oder warten Gründer bei jedem PR?
-- Branch-Schutz weiter aus (ADR-0007) oder für die Warteschlange einschalten?
-- Soll ein geplanter Lauf die Warteschlange regelmäßig abarbeiten (Zeitplan, Token-Budget)?
+## Offen
+- Soll ein geplanter Lauf die Aufgaben automatisch abarbeiten (Zeitplan, Budget), oder starten die Gründer es selbst?

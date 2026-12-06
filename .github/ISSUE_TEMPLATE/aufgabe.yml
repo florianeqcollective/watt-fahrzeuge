@@ -1,38 +1,18 @@
-name: Aufgabe (Warteschlange)
-description: Eine abarbeitbare Aufgabe für Claude oder eine andere KI. Wird zu genau einem PR.
-title: "[Aufgabe] "
-labels: ["warteschlange"]
+name: Aufgabe
+description: Eine Aufgabe für das Backlog. Die KI arbeitet sie ab.
+title: ""
 body:
   - type: textarea
     id: ziel
     attributes:
       label: Ziel
-      description: Was soll am Ende anders sein? Ein bis drei Sätze, in Gründer-Sprache.
+      description: Was soll am Ende anders sein? Ein bis drei Sätze.
     validations:
       required: true
-  - type: textarea
-    id: quelle
-    attributes:
-      label: Quelle
-      description: Wer hat es wann gesagt (Datum, Uhrzeit, Person) oder welche Backlog-ID/ADR/Ideenkiste?
   - type: textarea
     id: abnahme
     attributes:
       label: Abnahme
-      description: Woran erkennt man, dass es fertig ist? Prüfbare Punkte (Liste).
-    validations:
-      required: true
-  - type: dropdown
-    id: groesse
-    attributes:
-      label: Größe
-      options: ["S (unter 1 Stunde)", "M (einige Stunden)", "L (in Teilaufgaben zerlegen)"]
-    validations:
-      required: true
-  - type: dropdown
-    id: entscheidung
-    attributes:
-      label: Braucht es eine Entscheidung der Gründer?
-      options: ["Nein, kann direkt umgesetzt werden", "Ja, vorher klären (dann nicht abarbeiten)"]
+      description: Woran erkennt man, dass es fertig ist?
     validations:
       required: true
