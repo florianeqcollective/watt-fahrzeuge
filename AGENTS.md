@@ -3,12 +3,19 @@
 Diese Datei gilt für jedes KI-Werkzeug (Claude, Copilot, Codex, Cursor, Gemini usw.). Wer mit einer KI an einem Issue oder PR arbeitet, gibt ihr diese Datei als Kontext.
 
 ## Rolle der KI
-Beide Gründer nutzen Claude als Bedienoberfläche. Die KI im Hintergrund sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Details: [docs/zusammenarbeit.md](docs/zusammenarbeit.md) und [docs/prozess.md](docs/prozess.md). Vor jeder Arbeit aktuellen Stand holen, nie Force-Push, alles Entschiedene ins Repo.
+Beide Gründer nutzen Claude als Bedienoberfläche. Die KI im Hintergrund sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Details: [docs/zusammenarbeit.md](docs/zusammenarbeit.md) und [docs/prozess.md](docs/prozess.md). Vor jeder Arbeit aktuellen Stand holen, nie Force-Push, alles Entschiedene ins Repo. **Doku, Changelog und Roadmap werden im selben Zug wie die Änderung nachgezogen, nie auf später verschoben** (Flo, 06.12.2026, 20:10).
 
 ## Branches (Beschluss Flo, 06.12.2026, 19:06)
 - **Gearbeitet wird in Branches** (`feature/<thema>`, `fix/<thema>`, `docs/<thema>`), zusammengeführt wird per Pull Request, sobald die CI grün ist. Kein Review nötig; wer den Branch gebaut hat, darf selbst zusammenführen. Zwei Gründer und zwei KI-Instanzen arbeiten parallel, darum nie zwei Branches in derselben Datei ohne Absprache (Kommentar im Issue).
 - Direkt auf `main` nur Kleinigkeiten ohne Wirkung auf das Spiel (Doku, Tippfehler, Stand-Stempel). Die Stage zeigt `main`; unfertige Funktionen kommen hinter einen Schalter.
 - Vor dem Zusammenführen `main` in den Branch holen, wenn gleiche Dateien berührt wurden. Gemergte Branches löschen. Einzelheiten: [docs/prozess.md](docs/prozess.md).
+
+## Versionsnummer (Beschluss Flo, 06.12.2026, 20:18)
+- Die Stage zeigt ihre Version im Menü. Quelle ist **`public/labor/party/version.js`** (`VERSION`), Schema **Major.Minor.Fix**.
+- **Major (erste Stelle) nur hochzählen, wenn Flo es ausdrücklich anfordert.** Bis dahin bleibt sie 0. Kein anderer und keine KI zählt sie von sich aus hoch.
+- **Minor** (zweite Stelle) bei jeder neuen Funktion, die auf der Stage sichtbar wird; Fix wird dabei auf 0 gesetzt. **Fix** (dritte Stelle) bei Korrekturen und kleinen Änderungen an der Stage.
+- Wer auf `main` zusammenführt, zählt vorher in seinem Branch hoch (nach dem Holen von `main`, damit zwei Branches nicht dieselbe Nummer vergeben) und trägt sie im Changelog ein. Reine Doku-Änderungen zählen nicht.
+- `package.json` (0.3.0) gehört zum älteren Spiel in `src/` und zählt nicht mit. Details: [docs/prozess.md](docs/prozess.md).
 
 ## Backlog (Beschluss Flo, 06.12.2026, 16:46, 16:48 und 16:54)
 - Das **Backlog sind die offenen Issues** dieses Repos. Beide Gründer befüllen es („leg das ins Backlog“: Issue mit Titel, Ziel, Abnahme anlegen).
@@ -36,6 +43,7 @@ npm run dev         # lokal ansehen
 3. **Doku aktualisiert:** betroffene Dateien in `docs/req42` (Anforderung, Status, Test-Verweis), `docs/arc42` (Bausteine, Konzepte, Entscheidungen), neue ADR bei Architekturentscheidungen, `CHANGELOG.md`. Die CI lehnt PRs ab, die `src/` ändern, aber keine Doku anfassen. Ausnahme nur mit Begründung im PR (`Docs: nicht nötig, weil …`).
 4. Kleine, fokussierte PRs. Ein PR löst genau ein Issue.
 5. Conventional Commits auf Deutsch oder Englisch (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).
+6. Bei Änderungen an der Stage die Versionsnummer in `public/labor/party/version.js` nach der Regel oben hochzählen.
 
 ## Regeln für den Code
 - `src/core` hat keine Abhängigkeit von `window`, `document` oder Three.js. Zufall nur über `makeRng(seed)` (reproduzierbare Tests).
@@ -56,6 +64,7 @@ npm run dev         # lokal ansehen
 | Spielregeln ändern | `src/core/challenges.js`, `src/core/race.js`, `src/core/bots.js` |
 | Testfahrer anpassen | `src/core/riders.js` (danach `npm run balance`) |
 | Optik ändern | `src/render/` und `src/ui/hud.js`, Farben in `src/render/theme.js`; Überblick in `docs/zusammenarbeit.md` |
+| die Version der Stage ändern | `public/labor/party/version.js` (Regel: Abschnitt Versionsnummer) |
 | den Prozess kennen | `docs/prozess.md` (Prototypphase: Branches, Merge bei grüner CI, kein Review) |
 
 ## Ehrlichkeit

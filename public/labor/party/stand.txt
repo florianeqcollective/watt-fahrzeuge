@@ -1,1 +1,1 @@
-Stand 06.12.2026, 19:50: Online-Raum (bis 4 Fahrer) mit Raum-Server auf Cloudflare verbunden, Knopf im Menue sichtbar.
+Stand 06.12.2026, 20:30: Version 0.4.0, Versionsnummer im Menue sichtbar.

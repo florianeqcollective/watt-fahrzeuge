@@ -4,6 +4,7 @@ import { NetClient, makeCode, serverUrl } from './client.js';
 import { MAX_PLAYERS } from './protocol.js';
 import { VEH } from '../vehicles.js';
 import { TRACKS } from '../tracks.js';
+import { VERSION } from '../version.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -65,6 +66,9 @@ ${host ? `<label class="muted">Strecke <select id="tk">${TRACKS.map((t, i) => `<
     orig(el);
     // Spielname (Flo, 06.12.2026, 20:06: WHATZZZ UP?); menu.js trägt noch den alten Arbeitstitel im Logo.
     const logo = el.querySelector('h1.logo'); if (logo && logo.firstChild) logo.firstChild.textContent = 'WHATZZZ UP?';
+    // Versionsnummer (Flo, 06.12.2026, 20:18): Major.Minor.Fix aus version.js, immer sichtbar.
+    const ver = document.createElement('div'); ver.id = 'mVersion'; ver.className = 'muted'; ver.style.cssText = 'margin-top:14px;font-size:12px;opacity:.7'; ver.textContent = 'Version ' + VERSION;
+    (el.querySelector('.wrap') || el).appendChild(ver);
     if (!serverUrl()) return;
     // Der alte, simulierte Freunde-Dialog entfällt, sobald es den echten Online-Raum gibt (Flo, 06.12.2026, 19:58).
     const alt = el.querySelector('#mFriends'); if (alt) alt.remove();

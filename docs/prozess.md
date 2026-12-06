@@ -1,6 +1,6 @@
 # Entwicklungsprozess (Prototypphase)
 
-Stand 06.12.2026, 19:06. Grundlage: [ADR-0007](adr/0007-prototypphase-ohne-review-zwang.md). Dieser Prozess ist bewusst schlank und trotzdem nachweisbar.
+Stand 06.12.2026, 20:30. Grundlage: [ADR-0007](adr/0007-prototypphase-ohne-review-zwang.md). Dieser Prozess ist bewusst schlank und trotzdem nachweisbar.
 
 ## Grundsatz
 Geschwindigkeit vor Review, aber **gearbeitet wird in Branches** (Beschluss Flo, 06.12.2026, 19:06), weil zwei Personen parallel arbeiten und `main` die Stage ist.
@@ -22,13 +22,18 @@ Geschwindigkeit vor Review, aber **gearbeitet wird in Branches** (Beschluss Flo,
 | Ziele nur an einer Stelle | Geschäfts- und Projektziele nur in `produktlabor/docs/fahrzeugspiel/roadmap.md`; dieses Repo enthält nur Produktanforderungen |
 | Architektur aktuell | `docs/arc42/` und neue ADR bei Entscheidungen mit Folgen |
 | Tests für Logik | `tests/`, CI-Lauf bei jedem Push und jedem PR |
-| Doku mit jeder Codeänderung | CI-Job `docs-guard` bei PRs, bei direkten Pushes Selbstverpflichtung laut Definition of Done |
+| Doku mit jeder Codeänderung | CI-Job `docs-guard` bei PRs, bei direkten Pushes Selbstverpflichtung laut Definition of Done; Changelog und Roadmap im selben Zug (Flo, 06.12.2026, 20:10) |
 | Änderungsverlauf | Git-Historie, Conventional Commits, `CHANGELOG.md` |
+| Version der Stage | `public/labor/party/version.js`, im Menü sichtbar, Test `tests/version.test.js` |
 | Commit-Bezug | Commit-Nachricht nennt die Anforderungs-ID, z. B. `feat(core): Kraft-Tor (FR-06)` |
 | Keine Geheimnisse im Repo | Regel in AGENTS.md; `SECURITY.md` |
 
-## Releases
-SemVer. Nach grüner CI auf `main` ein Tag `vX.Y.Z` setzen. Der Changelog-Abschnitt trägt Datum und nennt bekannte Mängel. Vor jedem Release: `npm audit` ansehen und das Ergebnis im Changelog festhalten.
+## Releases und Versionsnummer
+SemVer, Schema **Major.Minor.Fix** (Beschluss Flo, 06.12.2026, 20:18).
+- **Major** nur auf ausdrückliche Anforderung von Flo. Bis dahin bleibt die erste Stelle 0 (der Test prüft das).
+- **Minor** bei jeder neuen, sichtbaren Funktion der Stage (Fix wird 0). **Fix** bei Korrekturen und kleinen Änderungen. Reine Doku-Änderungen zählen nicht.
+- Die Nummer der **Stage** steht in `public/labor/party/version.js` und im Menü. Wer auf `main` zusammenführt, zählt vorher im Branch hoch (nach dem Holen von `main`) und trägt sie im Changelog ein. Erste Stage-Nummer: 0.4.0 (Vorschlag von Claude, weil seit dem Spiel 0.3.0 viele Funktionen dazukamen; nicht von Flo vorgegeben).
+- `package.json` (0.3.0) gehört zum älteren Spiel in `src/` und zählt nicht mit. Der Tag `vX.Y.Z` und der Changelog-Abschnitt (Datum, bekannte Mängel) werden gesetzt, wenn Flo ein Release anfordert; vorher `npm audit` ansehen und das Ergebnis im Changelog festhalten.
 
 ## Abhängigkeiten
 Dependabot prüft wöchentlich. **Major-Updates sind gesperrt** (Konfiguration in `.github/dependabot.yml`), Minor- und Patch-Updates kommen als PR. Ein Major-Update ist ein eigener Auftrag mit Begründung (bei Three.js zusätzlich ADR-0001).
