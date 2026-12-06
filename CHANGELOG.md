@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 ## [Unveröffentlicht]
 ### Dokumentation
 - Ideenkiste angelegt (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
+- Verweis auf eine fremde Website entfernt: Das Repo ist eigenständig und hat keine Verbindung zu anderen Projekten.
 
 ## [0.3.0] - 2026-12-06
 ### Hinzugefügt
@@ -25,4 +26,4 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Bluetooth-Anbindung ist weiterhin nicht mit einem echten Trainer getestet.
 
 ## [0.2.0] und früher
-Prototypen als einzelne HTML-Datei auf eq-collective.de (nicht mehr gepflegt).
+Frühe Prototypen als einzelne HTML-Datei (nicht mehr gepflegt, nicht Teil dieses Repos).
