@@ -1,0 +1,229 @@
+// Zwei Rundkurse in verschiedenen Biomen: Neon-Stadt und Märchenwald. Alles fest platziert, nichts taucht auf oder verschwindet.
+import { toon, glowy, inked, M, glowTex, gradientMap, INK, clamp } from './vehicles.js';
+const T = THREE;
+const V = (x, y, z) => new T.Vector3(x, y, z);
+const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+
+function ctex(w, h, fn, rx, ry) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (rx) t.repeat.set(rx, ry || rx); return t;
+}
+
+export const TRACKS = [
+  { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Hochhäuser, Neon, lange Geraden und weite Kurven.', scale: 1.75, road: 7, defaultNight: true, lapRef: 66,
+    ctrl: [[0, 0], [60, -20], [130, -70], [190, -60], [225, -5], [205, 55], [145, 85], [85, 70], [40, 115], [-30, 135], [-95, 105], [-115, 40], [-85, -10], [-40, -28]] },
+  { id: 'forest', name: 'Märchenwald', biome: 'forest', blurb: 'Dichter Wald, Pilze und Wurzeln, engere Kurven.', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 66,
+    ctrl: [[0, 0], [70, 10], [140, -10], [200, -60], [240, -130], [210, -200], [130, -230], [60, -190], [20, -130], [-40, -100], [-110, -130], [-170, -80], [-150, 0], [-90, 40], [-40, 20]] }
+];
+
+function instanced(geo, mat, mats, colors, ink) {
+  const m = new T.InstancedMesh(geo, mat, mats.length);
+  mats.forEach((mx, i) => m.setMatrixAt(i, mx));
+  if (colors) { colors.forEach((c, i) => m.setColorAt(i, c)); m.instanceColor.needsUpdate = true; }
+  m.instanceMatrix.needsUpdate = true; m.frustumCulled = false;
+  return m;
+}
+
+export function buildTrack(def) {
+  const ROAD = def.road, group = new T.Group();
+  const pts = def.ctrl.map(p => V(p[0] * def.scale, 0, p[1] * def.scale));
+  const curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+  const LEN0 = curve.getLength(), N = Math.round(LEN0 / 3.5);
+  const PTS = curve.getSpacedPoints(N).slice(0, N);
+  const TAN = [], LEFT = [], KAP = [];
+  for (let i = 0; i < N; i++) { const a = PTS[(i + N - 1) % N], b = PTS[(i + 1) % N]; const t = b.clone().sub(a).normalize(); TAN.push(t); LEFT.push(V(t.z, 0, -t.x)); }
+  const LEN = LEN0, DS = LEN / N;
+  const head = TAN.map(t => Math.atan2(-t.x, -t.z));
+  for (let i = 0; i < N; i++) KAP.push(wrapA(head[(i + 1) % N] - head[i]) / DS);
+  const sm = (arr, f) => arr.map((_, i) => { let s = 0; for (let k = -5; k <= 5; k++) s += f(arr[(i + k + N) % N]); return s / 11; });
+  const KS = sm(KAP, Math.abs), KSG = sm(KAP, x => x);
+  const T0 = { x: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0 };
+
+  // Position, Richtung und Krümmung bei Strecken-Distanz s (mit Umlauf)
+  function at(s, o) {
+    o = o || T0;
+    const f = (((s / DS) % N) + N) % N, i = Math.floor(f), j = (i + 1) % N, t = f - i;
+    const a = PTS[i], b = PTS[j];
+    o.x = a.x + (b.x - a.x) * t; o.z = a.z + (b.z - a.z) * t;
+    let tx = TAN[i].x + (TAN[j].x - TAN[i].x) * t, tz = TAN[i].z + (TAN[j].z - TAN[i].z) * t; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    o.tx = tx; o.tz = tz; o.lx = tz; o.lz = -tx; o.yaw = Math.atan2(-tx, -tz); o.ks = KSG[i] + (KSG[j] - KSG[i]) * t;
+    return o;
+  }
+  const kmaxAhead = (s, dist) => { const i0 = Math.floor((((s / DS) % N) + N) % N), cnt = Math.max(2, Math.floor(dist / DS)); let m = 0; for (let k = 0; k < cnt; k += 2) m = Math.max(m, KS[(i0 + k) % N]); return m; };
+
+  function ribbon(off0, off1, y, vScale, mat) {
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i % N, p = PTS[k], l = LEFT[k];
+      pos.push(p.x + l.x * off0, y, p.z + l.z * off0, p.x + l.x * off1, y, p.z + l.z * off1);
+      uv.push(0, i * DS / vScale, 1, i * DS / vScale);
+      if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
+  }
+  const dsd = { side: T.DoubleSide };
+  const basics = []; // Materialien, die nachts abgedunkelt werden
+  const basic = (o) => { const m = new T.MeshBasicMaterial(Object.assign({}, o, dsd)); basics.push(m); return m; };
+  const forest = def.biome === 'forest';
+
+  // Straße, Randstreifen
+  const roadTex = forest
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#9a7548'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(70,45,20,.35)'; x.fillRect(w * 0.22, 0, w * 0.14, h); x.fillRect(w * 0.64, 0, w * 0.14, h);
+      for (let i = 0; i < 140; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,230,180,.18)' : 'rgba(60,40,20,.25)'; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+      x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
+    : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
+  const curbTex = forest
+    ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#6b4423'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#e8a23a'; x.fillRect(0, h / 2, w, h / 2); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, h / 2 - 2, w, 3); x.fillRect(0, h - 2, w, 3); })
+    : ctex(32, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#ff2e9a'; x.fillRect(0, h / 2, w, h / 2); });
+  ribbon(-ROAD, ROAD, 0.03, 16, basic({ map: roadTex }));
+  ribbon(ROAD, ROAD + 1.1, 0.05, 2, basic({ map: curbTex }));
+  ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, basic({ map: curbTex }));
+  // Boden
+  const groundTex = forest
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#4f9a3a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { x.fillStyle = Math.random() < .5 ? '#5fb046' : '#3f8530'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
+      for (let i = 0; i < 14; i++) { x.fillStyle = ['#ffe36a', '#ff9ad2', '#ffffff'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, 1800 / 14, 1800 / 14)
+    : ctex(128, 128, (x, w, h) => { x.fillStyle = '#14102b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2fd5ff'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.strokeStyle = 'rgba(255,46,154,.3)'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke(); }, 1800 / 8, 1800 / 8);
+  const ground = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), basic({ map: groundTex })); ground.position.set(60, 0, -40); group.add(ground);
+
+  // Nähe zur Strecke (für Platzierung der Dinge)
+  const sub = []; for (let i = 0; i < N; i += 2) sub.push(PTS[i]);
+  const dist2Track = (x, z) => { let m = 1e9; for (const p of sub) { const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) m = d; } return Math.sqrt(m); };
+  let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; PTS.forEach(p => { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); });
+
+  // Start/Ziel-Torbogen
+  {
+    const p = PTS[0], t = TAN[0], yaw = Math.atan2(t.x, t.z);
+    const sl = new T.Mesh(new T.PlaneGeometry(ROAD * 2, 1.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: ctex(64, 16, x => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#07030f'; x.fillRect(i * 8, j * 8, 8, 8); } }) }));
+    sl.position.set(p.x, 0.07, p.z); sl.rotation.y = yaw + Math.PI / 2; group.add(sl);
+    const arch = new T.Group(); arch.position.set(p.x, 0, p.z); arch.rotation.y = yaw + Math.PI / 2;
+    const W = ROAD + 2.2, pm = toon(0x39414f);
+    [-1, 1].forEach(s => { const c = new T.Mesh(new T.CylinderGeometry(0.5, 0.6, 9, 8), pm); c.position.set(s * W, 4.5, 0); inked(arch, c, 0.08); });
+    const bannerTex = ctex(256, 64, (x, w, h) => { x.fillStyle = '#07030f'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd21f'; x.font = '900 40px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('START · ZIEL', w / 2, h / 2 + 2); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#fff' : '#ff2e9a'; x.fillRect(i * 16, 0, 16, 6); x.fillRect(i * 16, h - 6, 16, 6); } });
+    const bn = new T.Mesh(new T.BoxGeometry(W * 2 + 1.2, 2.2, 0.5), [toon(0x1a1730), toon(0x1a1730), toon(0x1a1730), toon(0x1a1730), new T.MeshBasicMaterial({ map: bannerTex }), new T.MeshBasicMaterial({ map: bannerTex })]);
+    bn.position.set(0, 8.4, 0); inked(arch, bn, 0.04); group.add(arch);
+  }
+
+  // Bodenwellen (Stadt: Gelb, Wald: Wurzeln)
+  const BUMP_H = 0.3, BUMP_R = 1.5;
+  const bumpGeo = new T.CylinderGeometry(1, 1, 2 * ROAD, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+  const bumpMat = forest ? toon(0x6b4423, { emissive: 0x1a0d04 }) : toon(0xffb21a, { emissive: 0x7a4a00 });
+  const bumps = [];
+  [0.17, 0.42, 0.68, 0.88].forEach(f => {
+    let i = Math.floor(N * f); for (let k = 0; k < 40 && KS[(i + k) % N] > 0.004; k++) i = (i + 1) % N;
+    const p = PTS[i], t = TAN[i]; const m = new T.Mesh(bumpGeo, bumpMat); m.scale.set(1, BUMP_H, BUMP_R); m.position.set(p.x, 0, p.z); m.rotation.y = Math.atan2(t.x, t.z); group.add(m);
+    bumps.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, s: i * DS });
+  });
+  const bumpAt = (wx, wz) => { let h = 0; for (const b of bumps) { const dx = wx - b.x, dz = wz - b.z; const d = dx * b.tx + dz * b.tz; const lat = Math.abs(dx * (-b.tz) + dz * b.tx); if (lat < ROAD && Math.abs(d) < BUMP_R) h = Math.max(h, BUMP_H * Math.sqrt(1 - (d / BUMP_R) * (d / BUMP_R))); } return h; };
+
+  // Lichter am Rand
+  const poleMat = new T.MeshBasicMaterial({ color: 0xffe9a8 }); const posts = [];
+  for (let i = 0; i < N; i += forest ? 20 : 14) {
+    const s = (i / 14 | 0) % 2 ? 1 : -1; const p = PTS[i], l = LEFT[i];
+    const g = new T.Group(); g.position.set(p.x + l.x * (ROAD + 3.2) * s, forest ? 2.4 : 3.5, p.z + l.z * (ROAD + 3.2) * s);
+    g.add(new T.Mesh(new T.CylinderGeometry(0.1, 0.14, forest ? 4.8 : 7, 6), forest ? toon(0x6b4423) : M.dark));
+    const h = new T.Mesh(new T.SphereGeometry(0.4, 10, 8), poleMat); h.position.y = forest ? 2.6 : 3.7; g.add(h);
+    const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: forest ? 0xffb050 : 0xffd27a, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); gl.scale.set(forest ? 7 : 9, forest ? 7 : 9, 1); gl.position.y = forest ? 2.6 : 3.7; g.add(gl);
+    g.userData.glow = gl; group.add(g); posts.push(g);
+  }
+
+  const glowing = []; // Materialien, die nachts leuchten (Pilze, Fenster)
+  let towerMat = null, cloudGroup = null;
+  if (!forest) {
+    // Hochhäuser
+    const winTex = ctex(64, 128, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = 0; c < 6; c++) { if (Math.random() < .45) { x.fillStyle = Math.random() < .2 ? '#ff2e9a' : '#48e8ff'; x.fillRect(c * 10 + 3, r * 8 + 2, 6, 4); } } }, 2, 3);
+    towerMat = new T.MeshToonMaterial({ color: 0x201a45, gradientMap, emissive: 0xffffff, emissiveMap: winTex, emissiveIntensity: 1 });
+    const spots = [];
+    for (let i = 0; i < N; i += 7) [-1, 1].forEach(s => { const l = LEFT[i], p = PTS[i]; const o = (ROAD + 16 + hash(i, s) * 48) * s; const x = p.x + l.x * o, z = p.z + l.z * o; if (dist2Track(x, z) > ROAD + 14 && spots.every(q => Math.hypot(q[0] - x, q[1] - z) > 24)) spots.push([x, z]); });
+    for (let k = 0; k < 360; k++) { const x = bx0 - 120 + hash(k, 1) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 2) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 16 && spots.every(q => Math.hypot(q[0] - x, q[1] - z) > 26)) spots.push([x, z]); }
+    spots.forEach((q, i) => { const hh = 10 + hash(i, 5) * 52, w = 12 + hash(i, 6) * 16, d = 12 + hash(i, 7) * 16; const t = new T.Mesh(new T.BoxGeometry(w, hh, d), towerMat); t.position.set(q[0], hh / 2, q[1]); t.rotation.y = hash(i, 9) * 0.6; group.add(t); });
+  } else {
+    // Wald: Bäume, Felsen, Pilze (alles mit Instanzen, Konturen als zweite Instanz)
+    const treePos = [], taken = new Map(); const cell = 5;
+    const free = (x, z) => { const kx = Math.floor(x / cell), kz = Math.floor(z / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const v = taken.get((kx + a) + ',' + (kz + b)); if (v && v.some(q => Math.hypot(q[0] - x, q[1] - z) < 5.5)) return false; } return true; };
+    const take = (x, z) => { const key = Math.floor(x / cell) + ',' + Math.floor(z / cell); if (!taken.has(key)) taken.set(key, []); taken.get(key).push([x, z]); };
+    for (let i = 0; i < N; i += 2) [-1, 1].forEach(s => { for (let k = 0; k < 2; k++) { const l = LEFT[i], p = PTS[i]; const o = (ROAD + 5 + hash(i, s * 3 + k) * 22) * s; const x = p.x + l.x * o, z = p.z + l.z * o; if (dist2Track(x, z) > ROAD + 4.5 && free(x, z)) { take(x, z); treePos.push([x, z]); } } });
+    for (let k = 0; k < 6000 && treePos.length < 1250; k++) { const x = bx0 - 160 + hash(k, 11) * (bx1 - bx0 + 320), z = bz0 - 160 + hash(k, 12) * (bz1 - bz0 + 320); if (dist2Track(x, z) > ROAD + 6 && free(x, z)) { take(x, z); treePos.push([x, z]); } }
+    const mPine = [], mBroad = [], cPine = [], cBroad = []; const dummy = new T.Object3D(); const inkP = [], inkB = [];
+    treePos.forEach((q, i) => {
+      const sc = 0.8 + hash(i, 21) * 0.9; dummy.position.set(q[0], 0, q[1]); dummy.rotation.set(0, hash(i, 22) * 6.28, 0); dummy.scale.set(sc, sc * (0.9 + hash(i, 23) * 0.4), sc); dummy.updateMatrix();
+      const m = dummy.matrix.clone(); dummy.scale.multiplyScalar(1.07); dummy.updateMatrix(); const mi = dummy.matrix.clone();
+      const col = new T.Color().setHSL(0.27 + hash(i, 24) * 0.08, 0.55, 0.28 + hash(i, 25) * 0.14);
+      if (hash(i, 26) < 0.68) { mPine.push(m); inkP.push(mi); cPine.push(col); } else { mBroad.push(m); inkB.push(mi); cBroad.push(new T.Color().setHSL(0.22 + hash(i, 24) * 0.1, 0.6, 0.33 + hash(i, 25) * 0.14)); }
+    });
+    const trunkG = new T.CylinderGeometry(0.5, 0.75, 3.4, 7).translate(0, 1.7, 0);
+    const trunkMat = toon(0x6b4423);
+    const white = [new T.Color(1, 1, 1)];
+    const trunkP = instanced(trunkG, trunkMat, mPine), trunkB = instanced(trunkG, trunkMat, mBroad);
+    group.add(trunkP, trunkB);
+    const greenMat = new T.MeshToonMaterial({ color: 0xffffff, gradientMap });
+    [[3.6, 4.2, 3.4], [2.9, 3.8, 6.0], [2.1, 3.4, 8.3]].forEach(c => {
+      const g = new T.ConeGeometry(c[0], c[1], 8).translate(0, c[2], 0);
+      group.add(instanced(g, greenMat, mPine, cPine)); group.add(instanced(g, INK, inkP));
+    });
+    const canopy = new T.IcosahedronGeometry(3.2, 1).scale(1, 0.9, 1).translate(0, 6.2, 0);
+    group.add(instanced(canopy, greenMat, mBroad, cBroad)); group.add(instanced(canopy, INK, inkB));
+    // Felsen
+    const rockM = [], rockI = []; for (let k = 0; k < 200 && rockM.length < 110; k++) { const x = bx0 - 120 + hash(k, 31) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 32) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 3) { const sc = 0.8 + hash(k, 33) * 2.2; dummy.position.set(x, sc * 0.4, z); dummy.rotation.set(hash(k, 34), hash(k, 35) * 6, 0); dummy.scale.set(sc, sc * 0.7, sc); dummy.updateMatrix(); rockM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.08); dummy.updateMatrix(); rockI.push(dummy.matrix.clone()); } }
+    const rg = new T.DodecahedronGeometry(1.2, 0); group.add(instanced(rg, toon(0x8c93a8), rockM), instanced(rg, INK, rockI));
+    // Leuchtpilze am Rand: Hut und Stiel
+    const mushM = [], mushI = [], mushC = [];
+    for (let i = 3; i < N; i += 9) { const s = hash(i, 41) < 0.5 ? 1 : -1, l = LEFT[i], p = PTS[i]; const o = (ROAD + 2.6 + hash(i, 42) * 5) * s; const sc = 1.1 + hash(i, 43) * 1.8; dummy.position.set(p.x + l.x * o, 0, p.z + l.z * o); dummy.rotation.set(0, hash(i, 44) * 6, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); mushM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.07); dummy.updateMatrix(); mushI.push(dummy.matrix.clone()); mushC.push(new T.Color().setHSL(hash(i, 45) < 0.5 ? 0.0 : 0.82, 0.8, 0.5)); }
+    const capMat = new T.MeshToonMaterial({ color: 0xffffff, gradientMap, emissive: 0x552211, emissiveIntensity: 0.4 }); glowing.push({ m: capMat, day: 0.15, night: 1.4 });
+    const stem = new T.CylinderGeometry(0.28, 0.38, 1.1, 8).translate(0, 0.55, 0), cap = new T.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.0, 0);
+    const stemMat = toon(0xf3ead8);
+    group.add(instanced(stem, stemMat, mushM), instanced(cap, capMat, mushM, mushC), instanced(cap, INK, mushI));
+    // Hügel am Horizont
+    const hillMat = new T.MeshToonMaterial({ color: 0x4a8a3a, gradientMap });
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + hash(k, 51), r = 520 + hash(k, 52) * 140; const h = new T.Mesh(new T.SphereGeometry(1, 14, 8), hillMat); const sc = 140 + hash(k, 53) * 120; h.scale.set(sc * 1.6, sc * 0.7, sc * 1.6); h.position.set(cx + Math.cos(a) * r, -10, cz + Math.sin(a) * r); group.add(h); }
+    // Wolken
+    cloudGroup = new T.Group(); const cm = new T.MeshToonMaterial({ color: 0xffffff, gradientMap });
+    for (let k = 0; k < 16; k++) { const g = new T.Group(); for (let j = 0; j < 4; j++) { const b = new T.Mesh(new T.SphereGeometry(1, 10, 8), cm); b.scale.set(14 + hash(k, j) * 8, 7 + hash(j, k) * 3, 10); b.position.set(j * 14 - 20, hash(k + j, 3) * 4, hash(j, k) * 4); g.add(b); } g.position.set(cx - 400 + hash(k, 61) * 800, 110 + hash(k, 62) * 50, cz - 400 + hash(k, 63) * 800); cloudGroup.add(g); }
+    group.add(cloudGroup);
+  }
+
+  // Sterne, Glühwürmchen
+  const stars = (() => { const g = new T.BufferGeometry(); const p = new Float32Array(700 * 3); for (let i = 0; i < 700; i++) { const u = Math.random() * Math.PI * 2, v = Math.random() * 1.3, r = 650; p[i * 3] = Math.cos(u) * Math.sin(v) * r; p[i * 3 + 1] = Math.cos(v) * r; p[i * 3 + 2] = Math.sin(u) * Math.sin(v) * r; } g.setAttribute('position', new T.BufferAttribute(p, 3)); return new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })); })();
+  group.add(stars);
+  const FF = 160, ffGeo = new T.BufferGeometry(), ffPos = new Float32Array(FF * 3);
+  for (let i = 0; i < FF; i++) { ffPos[i * 3] = (Math.random() - .5) * 90; ffPos[i * 3 + 1] = 0.5 + Math.random() * 7; ffPos[i * 3 + 2] = (Math.random() - .5) * 90; }
+  ffGeo.setAttribute('position', new T.BufferAttribute(ffPos, 3));
+  const ffMat = new T.PointsMaterial({ color: forest ? 0xffe98a : 0xc6ff9a, size: 0.5, map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+  const fireflies = new T.Points(ffGeo, ffMat); fireflies.frustumCulled = false; group.add(fireflies);
+
+  let night = def.defaultNight;
+  function theme(n, ctx) {
+    night = n; const sc = ctx.scene;
+    const sky = forest ? (n ? 0x0b1233 : 0x8fd8ff) : (n ? 0x120a30 : 0x8cc4f0);
+    sc.background = new T.Color(sky); sc.fog = new T.Fog(forest ? (n ? 0x0b1233 : 0xc4efff) : sky, n ? 70 : 120, n ? 360 : 480);
+    ctx.hemi.intensity = n ? 0.75 : 1.1; ctx.hemi.color.set(n ? 0x8aa0ff : 0xffffff); ctx.hemi.groundColor.set(forest ? (n ? 0x10301a : 0x5a8a3a) : (n ? 0x1a1030 : 0x7a6aa0));
+    ctx.sun.intensity = n ? 0.7 : 1.0; ctx.sun.color.set(n ? 0xb9a8ff : 0xfff2d6);
+    stars.visible = n; ffMat.opacity = n ? 0.9 : 0;
+    if (towerMat) { towerMat.emissiveIntensity = n ? 1 : 0; towerMat.color.set(n ? 0x201a45 : 0x6a5fa8); }
+    glowing.forEach(g => { g.m.emissiveIntensity = n ? g.night : g.day; });
+    if (cloudGroup) cloudGroup.visible = !n;
+    basics.forEach(m => m.color.set(n ? 0x7a7aa8 : 0xffffff));
+    poleMat.color.set(n ? 0xffe9a8 : 0xd8d0c0); posts.forEach(p => { p.userData.glow.visible = n; });
+  }
+  function update(px, pz, t, dt) {
+    stars.position.set(px, 0, pz);
+    const pa = ffGeo.attributes.position;
+    for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
+    pa.needsUpdate = true;
+  }
+  // Minikarte: Umrisse auf 0..1
+  let mx0 = 1e9, mx1 = -1e9, mz0 = 1e9, mz1 = -1e9; PTS.forEach(p => { mx0 = Math.min(mx0, p.x); mx1 = Math.max(mx1, p.x); mz0 = Math.min(mz0, p.z); mz1 = Math.max(mz1, p.z); });
+  const mscale = Math.max(mx1 - mx0, mz1 - mz0);
+  const mini = (x, z, w, h, pad) => [pad + (x - mx0) / mscale * (w - 2 * pad) + ((w - 2 * pad) - (mx1 - mx0) / mscale * (w - 2 * pad)) / 2, pad + (z - mz0) / mscale * (h - 2 * pad) + ((h - 2 * pad) - (mz1 - mz0) / mscale * (h - 2 * pad)) / 2];
+  function drawMini(ctx, w, h, pad, lineCol) {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); PTS.forEach((p, i) => { const q = mini(p.x, p.z, w, h, pad); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+    ctx.strokeStyle = '#07030f'; ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = lineCol || '#8d83b5'; ctx.lineWidth = 5; ctx.stroke();
+    const s0 = mini(PTS[0].x, PTS[0].z, w, h, pad); ctx.fillStyle = '#fff'; ctx.fillRect(s0[0] - 2, s0[1] - 6, 4, 12);
+  }
+  let minClear = 1e9; for (let i = 0; i < N; i += 3) for (let j = i + 1; j < N; j += 3) { const di = Math.min(j - i, N - (j - i)); if (di < N / 12) continue; minClear = Math.min(minClear, Math.hypot(PTS[i].x - PTS[j].x, PTS[i].z - PTS[j].z)); }
+  return { def, group, N, LEN, DS, ROAD, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+}
