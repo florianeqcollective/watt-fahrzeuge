@@ -35,5 +35,8 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | QR-05 | Doku ist aktuell: CI prüft Links, Einträge und Doku bei Codeänderungen | umgesetzt | scripts/docs-check.mjs |
 | QR-06 | Reproduzierbare Rennen für Tests (Seed) | umgesetzt | tests/race.test.js |
 
+## Ideen
+Noch nicht entschiedene Ideen stehen in der [Ideenkiste](05-ideenkiste.md).
+
 ## Randbedingungen
 Siehe [arc42 Kapitel 2](../arc42/02-randbedingungen.md). Glossar: [04-glossar.md](04-glossar.md).

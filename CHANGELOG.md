@@ -3,6 +3,8 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/) (vor 1.0 ohne Garantie).
 
 ## [Unveröffentlicht]
+### Dokumentation
+- Ideenkiste angelegt (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
 
 ## [0.3.0] - 2026-12-06
 ### Hinzugefügt
