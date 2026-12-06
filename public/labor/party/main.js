@@ -9,6 +9,8 @@ import { Menu } from './menu.js';
 import { Trainer } from './trainer.js';
 import { installTrainerScreen } from './trainer-screen.js';
 import { Telemetry } from './telemetry.js';
+import { installOnline } from './net/online.js';
+import { bindRace } from './net/race-bind.js';
 const T = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -59,7 +61,7 @@ const api = {
   startRace, stopRace
 };
 const menu = new Menu(document.getElementById('menus'), S, api);
-const trainer = new Trainer(); installTrainerScreen(menu, trainer, S);
+const trainer = new Trainer(); installTrainerScreen(menu, trainer, S); installOnline(menu, S, api);
 const tel = new Telemetry();
 // kleine Meldung unten links (Hinweis auf den Rennbericht, Bestätigung nach dem Senden)
 function toast(t) { let d = document.getElementById('wfToast'); if (!d) { d = document.createElement('div'); d.id = 'wfToast'; d.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:99;padding:8px 12px;border-radius:10px;background:rgba(20,12,60,.85);color:#fff;font:600 13px system-ui;pointer-events:none;transition:opacity .4s'; document.body.appendChild(d); } d.textContent = t; d.style.opacity = 1; clearTimeout(d._t); d._t = setTimeout(() => { d.style.opacity = 0; }, 6000); }
@@ -67,7 +69,7 @@ addEventListener('pagehide', () => tel.flush());
 async function sendReport(kind) { const r = await tel.finish(kind); if (r) toast(r.sent ? 'Rennbericht abgeschickt ✓' : 'Rennbericht nicht gesendet (aus oder keine Verbindung)'); }
 
 // ---------- Rennen ----------
-let race = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
+let race = null, netBind = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
 const ctl = { manual: false, r: 0.85, sprint: false };
 const keys = new Set(); const tmpA = { x: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0 };
 const cam = { yaw: 0, x: 0, y: 4, z: 0, init: false, fov: 62 };
@@ -78,25 +80,25 @@ function startRace(lobby, ti) {
   const night = S.night == null ? def.defaultNight : S.night;
   track.theme(night, { scene, hemi, sun }); scene.add(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
-  race = new Race(track, { laps, countdown: 5 });
+  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6 });
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
-    const r = race.add(new Racer({ id: 'r' + i, name: m.name, isPlayer: !!m.you, vi: m.veh, color: m.color, num: i + 1, type, ftp: type.ftp }));
+    const r = race.add(new Racer({ id: 'r' + i, name: m.name, isPlayer: !!m.you, vi: m.veh, color: m.color, num: i + 1, type, ftp: type.ftp, remote: !!m.remote })); r.netId = m.netId || null;
     const rig = new Rig(m.veh, { color: hex(m.color), number: i + 1, soft: S.soft != null ? S.soft : 0.15, lines: !!m.you });
     rig.bumpAt = track.bumpAt; scene.add(rig.root); rigs[r.id] = rig; r.latPrev = 0;
     if (m.you) player = r;
   });
-  race.grid();
+  race.grid(); netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
   ctl.manual = S.drive === 'manual'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   hud.setTrack(track); hud.setAll(race); hud.onPick = k => race.accept(player, k); hud.show(true);
-  const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : 'Demo') + ' · simulierte Mitfahrer · ' + laps + ' Runden</span>';
+  const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : 'Demo') + (lobby.online ? ' · Online, ' + lobby.members.length + ' Fahrer · ' : ' · simulierte Mitfahrer · ') + laps + ' Runden</span>';
   buildCtl(); tel.start(race, player, S, trainer, def.name); toast('Testphase: Am Rennende geht ein Rennbericht (Watt, Kadenz, Verlauf, Trainer-Log, Name) automatisch an die Entwickler.');
   cam.init = false; cam.y0 = 0; cdShown = 99; finishedShown = false; paused = false; acc = 0; last = performance.now(); running = true; speedMul = 1;
   requestAnimationFrame(frame);
 }
 function stopRace() {
-  running = false; if (!race) return;
+  running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
 }
@@ -137,6 +139,7 @@ function frame(ts) {
     acc += dt * (trainer.connected ? 1 : speedMul); let n = 0;
     while (acc >= STEP && n < 8) { const tr = trainer.connected; player.real = tr ? trainer.read() : null; player.manualR = tr ? null : ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !tr && !ctl.manual; race.step(STEP); acc -= STEP; n++; }
     if (acc > STEP * 8) acc = 0;
+    if (netBind) netBind.tick(performance.now());
     // Countdown
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
