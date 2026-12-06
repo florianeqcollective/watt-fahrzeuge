@@ -4,8 +4,13 @@ updates:
     directory: /
     schedule: { interval: weekly }
     ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
       - dependency-name: three
-        update-types: [version-update:semver-major, version-update:semver-minor]
+        update-types: [version-update:semver-minor]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]

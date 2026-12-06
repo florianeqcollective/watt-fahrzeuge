@@ -1,6 +1,6 @@
 # Mitmachen
 
-Jede Änderung läuft über GitHub: Issue, Branch, Pull Request, Review, Merge. Das gilt für Menschen und KI-Werkzeuge gleichermaßen.
+Jede Änderung läuft über GitHub. In der Prototypphase darf direkt auf `main` gepusht werden, die CI ist das Tor; Pull Requests sind erwünscht, ein Review ist keine Pflicht ([Prozess](docs/prozess.md), [ADR-0007](docs/adr/0007-prototypphase-ohne-review-zwang.md)). Das gilt für Menschen und KI-Werkzeuge gleichermaßen.
 
 ## Ablauf
 1. **Issue wählen oder anlegen.** Vorlagen für Fehler und Funktionen liegen bereit. Gute Issues nennen das Ziel, die Akzeptanzkriterien und die betroffene Anforderung (z. B. `FR-07`).
@@ -8,7 +8,7 @@ Jede Änderung läuft über GitHub: Issue, Branch, Pull Request, Review, Merge. 
 3. **Umsetzen**, mit oder ohne KI. Gib der KI [AGENTS.md](AGENTS.md) als Kontext. Egal welches Werkzeug: Das Ergebnis muss die Definition of Done erfüllen.
 4. **Lokal prüfen:** `npm run check` und `npm run docs:check`.
 5. **Pull Request** mit der Vorlage. Die CI (Lint, Tests, Build, Doku-Wächter) muss grün sein.
-6. **Review** durch mindestens eine weitere Person; danach Squash-Merge in `main`. `main` wird automatisch auf GitHub Pages veröffentlicht.
+6. **Merge** in `main` (Review nur, wenn du es willst). `main` wird automatisch auf GitHub Pages veröffentlicht.
 
 ## Definition of Done
 Siehe [AGENTS.md](AGENTS.md). Kurz: grün, getestet, **Doku aktuell**, kleiner PR.

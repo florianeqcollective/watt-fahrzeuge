@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 ### Dokumentation
+- Entwicklungsprozess der Prototypphase (`docs/prozess.md`, ADR-0007: kein Review-Zwang, CI als Tor), Zusammenarbeit über Claude als Bedienoberfläche (`docs/zusammenarbeit.md`), `SECURITY.md`.
+- Dependabot sperrt Major-Updates.
 - Ideenkiste angelegt (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
 - Verweis auf eine fremde Website entfernt: Das Repo ist eigenständig und hat keine Verbindung zu anderen Projekten.
 

@@ -10,3 +10,4 @@ Jede Entscheidung steht als eigene Datei im Verzeichnis [adr](../adr/README.md).
 | [0004](../adr/0004-testfahrer-und-balance-tests.md) | Testfahrer und Balance-Tests |
 | [0005](../adr/0005-github-ki-agnostisch.md) | Alles über GitHub, KI-unabhängig |
 | [0006](../adr/0006-hosting-github-pages.md) | Hosting auf GitHub Pages |
+| [0007](../adr/0007-prototypphase-ohne-review-zwang.md) | Prototypphase ohne Review-Zwang |

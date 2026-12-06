@@ -7,7 +7,7 @@
 
 ## Einstellungen im Repository (einmalig, nicht per Code änderbar)
 - Pages: Quelle „GitHub Actions".
-- Branch-Schutz für `main`: PR erforderlich, CI-Job `check` erforderlich, mindestens eine Freigabe. (Noch nicht gesetzt, siehe arc42 Kapitel 11.)
+- Branch-Schutz für `main`: bewusst **nicht** gesetzt in der Prototypphase ([ADR-0007](adr/0007-prototypphase-ohne-review-zwang.md)). Prozess: [prozess.md](prozess.md).
 
 ## Wichtige Hinweise
 - Web Bluetooth funktioniert nur in Chrome und Edge (Desktop, Android), nicht in Safari oder Firefox, und nur über HTTPS.
