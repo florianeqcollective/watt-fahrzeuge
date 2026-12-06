@@ -9,7 +9,7 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-01 | Leistung und Kadenz werden vom Smarttrainer per Bluetooth (FTMS, ersatzweise Cycling Power) gelesen | umgesetzt | tests/parsers.test.js (Parser); manuell: echter Trainer noch NICHT getestet | src/input/trainer.js, src/core/bluetooth-parsers.js |
 | FR-02 | Ohne Trainer lässt sich das Spiel per Simulator (Tastatur, Regler) bedienen | umgesetzt | manuell: Headless-Browser-Lauf 06.12.2026 | src/input/simulator.js, src/main.js |
 | FR-03 | Fair-Modus: Leistung wird relativ zur FTP auf einen Referenzfahrer umgerechnet | umgesetzt | tests/race.test.js | src/core/race.js, src/core/model.js |
-| FR-04 | Vier Fahrzeuge mit geringem Einfluss (unter 6 %) auf die Zeit | umgesetzt | tests/balance.test.js | src/core/model.js, src/core/physics.js |
+| FR-04 | Vier Fahrzeuge mit geringem Einfluss (unter 6 %) auf die Zeit (siehe FR-22: Flo wünscht sechs Fahrzeuge mit deutlich verschiedenen Werten, Zielkonflikt offen) | umgesetzt | tests/balance.test.js | src/core/model.js, src/core/physics.js |
 | FR-05 | Drei Challenges von 5 bis 10 Minuten mit Steigungen | umgesetzt | tests/track.test.js | src/core/challenges.js, src/core/track.js |
 | FR-06 | Bonus-Tore: Sprint (Nitro), Flow (Windschatten), Grind (Kraft), Schwellen relativ zur FTP | umgesetzt | tests/race.test.js | src/core/challenges.js, src/core/race.js |
 | FR-07 | Fünf Testfahrer-Typen als Bots für Demo und Balance | umgesetzt | tests/balance.test.js | src/core/riders.js, src/core/bots.js, src/core/sim.js |
@@ -27,6 +27,8 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-19 | Sitzung als Endlosfolge: Man startet eine Sitzung mit höchstens 6 Personen (siehe FR-12). Nach jeder Challenge folgen Rangliste und Punkte, danach macht jede Person die nächste Challenge mit oder hört auf, jederzeit nach einer Challenge. „Endlos" meint die Dauer, nicht die Personenzahl (Quelle: Flo, 13:47, 13:54 und 14:00) | geplant | | |
 | FR-20 | Punkte: Jede Challenge vergibt Punkte, die über die Sitzung gesammelt werden und in der Rangliste stehen (Quelle: Flo, 13:47; Punktelogik offen) | geplant | | |
 | FR-21 | Tutorial: erklärt die Steuerung und was Kadenz ist und lässt alles ausprobieren, damit man ein Gefühl für die Spielmechanik bekommt (Quelle: Flo, 13:47) | geplant | | |
+| FR-22 | Sechs Fahrzeugmodelle zum Start, die sich deutlich in Aussehen und Werten unterscheiden (Mario-Kart-Prinzip: z. B. schwer mit hoher Endgeschwindigkeit, leicht mit schneller Beschleunigung, ausgeglichen). Quelle: Flo, 06.12.2026, 14:18. Zielkonflikt mit FR-04, ADR-0003 und Fair-Modus offen, siehe [I-06](05-ideenkiste.md). Eine Vorschau liegt in [`labor/`](../../labor/README.md) | geplant | | |
+| FR-23 | Belohnungs-Logik: Leistungsziele schalten Boni frei, z. B. Sprint in eine Zone, 30 s in Zone 4 halten, Kadenz im Band halten (Quelle: Flo, 14:18). Welche Ziele, Schwellen und Boni gelten, ist offen, siehe [I-06](05-ideenkiste.md). Verwandt mit FR-06 (Bonus-Tore) und FR-16 (Intervall-Missionen) | geplant | | |
 
 ## Qualitätsanforderungen
 

@@ -41,7 +41,7 @@ Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung gekl
 ## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
 Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
 
-**Stand 14:05:** Eine erste Vorschau (eigener Entwurf, Federung, bewegter Fahrer, Schalthebel) liegt in [`labor/`](../../labor/README.md). Flo hat sie noch nicht beurteilt. Die Ideen unten bleiben unentschieden.
+**Stand 14:18:** Eine Vorschau (eigener Entwurf, Federung, bewegter Fahrer, Schalthebel) liegt in [`labor/`](../../labor/README.md). Flo hat sie angesehen: „das sieht ja richtig gut aus, bleiben wir dabei" und „die Optik ist super" (14:18). Die einzelnen Ideen unten bleiben unentschieden.
 
 **Richtung (Flo):** Der Stil der Fahrzeuge und ihr Verhalten in dem Beitrag gefällt ihm sehr. Das Spiel orientiert sich nur daran und baut es **nicht nach**: eigene Fahrzeuge, eigene Gestaltung.
 
@@ -72,8 +72,23 @@ Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-B
 - Wie aufwändig darf die Fahrerbewegung sein, ohne QR-03 (30 Bilder pro Sekunde auf einem Mittelklasse-Laptop) zu gefährden?
 
 ## I-05 Engine: entschieden, siehe ADR-0009
-Flo, 06.12.2026, 14:05: „dann starten wir mit der WebGL". Wir bleiben bei Browser-3D (three.js), Unity ist zurückgestellt. Begründung, Alternativen und Anlass zur Neubewertung stehen in [ADR-0009](../adr/0009-browser-3d-bleibt.md).
+Flo, 06.12.2026, 14:05: „dann starten wir mit der WebGL"; 14:18 nach Ansicht der Vorschau: „bleiben wir dabei". Wir bleiben bei Browser-3D (three.js), Unity ist zurückgestellt. Begründung, Alternativen und Anlass zur Neubewertung stehen in [ADR-0009](../adr/0009-browser-3d-bleibt.md).
 
 **Offen bleibt:**
-- Wer erstellt die Fahrzeugmodelle und die Fahrerfigur (selbst, Zukauf, Auftrag)? Das ist für jede Engine der größte Aufwand.
-- Reicht der Look der Vorschau (`labor/buggy.html`), oder wird neu bewertet?
+- Wer erstellt die Fahrzeugmodelle und die Fahrerfigur (selbst, Zukauf, Auftrag)? Das ist für jede Engine der größte Aufwand. Die Vorschau zeigt, dass sich aus einfachen Körpern schon ein guter Look bauen lässt.
+
+## I-06 Sechs Fahrzeuge im Mario-Kart-Stil und Belohnungs-Logik
+Quelle: Flo, 06.12.2026, 14:18 und 14:19. Aus der Anforderung wurden FR-22 und FR-23 (Status geplant). Die Details unten sind offen.
+
+**Wunsch (Flo, 14:18):** Zum Start sechs Fahrzeugmodelle, die sich wie bei Mario Kart unterscheiden: ein fetter Bowser mit großer Höchstgeschwindigkeit, einer, der schnell beschleunigt und wenig Höchstgeschwindigkeit hat, etwas Ausgeglichenes und so weiter. Sie müssen auch sehr unterschiedlich aussehen. Dazu eine Logik, wie sich die „Goodies" auswirken: Sprint in eine Zone schaltet etwas frei; ein bestimmtes Intervall (z. B. 30 s in Zone 4) bringt Boni; die Kadenz im Bereich zu halten bringt etwas; weitere Ziele („usw."). Die Demo soll einen Rundkurs haben und keine Gebäude, die auftauchen und verschwinden.
+
+**Stand der Vorschau (Claude, 14:20):** In [`labor/`](../../labor/README.md) liegen sechs Entwürfe (Koloss, Blitz, Wattbuggy, Gleiter, Gipfelstürmer, Pfeil) mit je eigenen Werten und einem Talent sowie die Belohnungen Sprint, Zone-4-Intervall und Kadenzband. Namen, Werte und Schwellen (Sprint ab 120 % FTP, Zone 4, Kadenz 85 bis 95, Zeiten und Pausen) sind **Vorschläge von Claude**, nicht entschieden, und nicht ausbalanciert.
+
+**Zielkonflikt (Einordnung Claude, nicht entschieden):** Heute gilt der Fair-Modus mit Fahrzeugen, die nur wenige Prozent ausmachen (FR-04, [ADR-0003](../adr/0003-fahrzeuge-geringer-einfluss.md)), damit Training zählt. Fahrzeuge mit deutlich verschiedenen Stärken wie bei Mario Kart widersprechen dem, wenn sie die Zeit stark verändern. Vorschlag zur Entscheidung durch Flo: Stärken und Schwächen so mischen, dass die Rundenzeiten ähnlich bleiben (schwer: schnell auf der Geraden, schlecht in Kurven und am Start), oder einen eigenen Modus mit starken Unterschieden neben dem Fair-Modus (siehe I-01).
+
+**Offene Fragen:**
+- Soll jedes Fahrzeug nur andere Stärken haben (Zeit ähnlich) oder echte Vor- und Nachteile (Modus)?
+- Welche weiteren Ziele und Belohnungen gibt es neben Nitro, Schild und Windschatten?
+- Sind die Schwellen fest oder relativ zur FTP (Vorschlag: relativ, wie bei den Bonus-Toren)? Welche Zonen-Einteilung?
+- Wirken Belohnungen nur im Spiel oder auch auf den Trainer-Widerstand (FR-17)?
+- Wer erstellt die endgültigen Modelle (siehe I-05)?
