@@ -13,3 +13,4 @@ Eine Datei pro Entscheidung, Format nach Michael Nygard (Kontext, Entscheidung, 
 | [0007](0007-prototypphase-ohne-review-zwang.md) | Prototypphase ohne Review-Zwang | angenommen |
 | [0008](0008-verantwortungsvolle-belastung.md) | Verantwortungsvolle Belastung als Kernprinzip | angenommen (Prinzip), Grenzwerte offen |
 | [0009](0009-browser-3d-bleibt.md) | Bei Browser-3D (three.js) bleiben, Unity zurückgestellt | angenommen |
+| [0010](0010-raum-server-cloudflare.md) | Mehrspieler über einen Raum-Server (Cloudflare Workers und Durable Objects) | angenommen (Durchstich) |

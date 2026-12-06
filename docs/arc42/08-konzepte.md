@@ -16,7 +16,7 @@ Bots haben eine anaerobe Reserve in FTP-Sekunden und eine abklingende Spitzenlei
 Fester Zeitschritt 0,05 s, Zufall nur über `makeRng(seed)`: gleiche Eingaben und Seeds ergeben gleiche Rennen (QR-06).
 
 ## Datenschutz
-Leistungs- und Gewichtsdaten bleiben im Browser (QR-04). Beim Einbau eines Backends (Mehrspieler, Konten) braucht es vorher ein Datenschutzkonzept, Einwilligung und Löschfunktion.
+Leistungs- und Gewichtsdaten gehen in der Testphase nur an die eigene Annahmestelle (Rennbericht) und nie an den Raum-Server; dieser sieht nur Position und Tempo (QR-04, ADR-0010). Beim Einbau eines Backends (Mehrspieler, Konten) braucht es vorher ein Datenschutzkonzept, Einwilligung und Löschfunktion.
 
 ## Test- und Qualitätskonzept
 Vitest für `core` (Physik, Strecke, Rennen, Parser, Balance), ESLint, CI bei jedem Push und PR. Darstellung wird bisher manuell im Browser geprüft (siehe Kapitel 11).
