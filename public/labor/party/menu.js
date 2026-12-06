@@ -65,7 +65,7 @@ export class Menu {
 <div class="card grid"><label class="f">Dein Name<input type="text" id="cName" maxlength="12" value="${esc(S.name)}"></label>
 <label class="f">FTP in Watt (alle Aufgaben sind relativ dazu)<input type="number" id="cFtp" min="80" max="500" value="${S.ftp}"></label>
 <label class="f">Gewicht in kg<input type="number" id="cW" min="35" max="160" value="${S.weight}"></label>
-<label class="f">Fahrweise<select id="cDrive"><option value="auto">Auto-Fahrer (zum Zuschauen)</option><option value="manual">Manuell (Pfeiltasten)</option></select></label></div>
+<label class="f">Fahrweise<select id="cDrive"><option value="trainer">Smarttrainer (Standard)</option><option value="manual">Manuell (Pfeiltasten)</option><option value="auto">Auto-Fahrer (zum Zuschauen)</option></select></label></div>
 <div class="card grid"><div><div class="muted" style="margin-bottom:6px">RENNDAUER</div><div class="chips" id="cMin">${MINUTES.map(m => `<button class="chip${S.minutes === m ? ' sel' : ''}" data-m="${m}">${m} min</button>`).join('')}</div></div>
 <label class="f">Bots im Rennen: <span id="cBn">${S.bots}</span><input type="range" id="cB" min="0" max="7" value="${S.bots}"></label>
 <label class="f">Tageszeit<select id="cNight"><option value="auto">Je nach Strecke</option><option value="day">Immer Tag</option><option value="night">Immer Nacht</option></select></label>
