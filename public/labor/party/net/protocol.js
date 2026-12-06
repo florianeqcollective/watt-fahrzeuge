@@ -7,5 +7,5 @@ export const MAX_PLAYERS = 4;
 export const POS_HZ = 10;
 export const CODE_RE = /^[A-Z]{4}$/;
 // Adresse des Raum-Servers (Cloudflare Worker), z. B. 'wss://watt-fahrzeuge-raeume.<konto>.workers.dev'. Leer = Online-Modus aus.
-export const SERVER_URL = '';
+export const SERVER_URL = 'wss://watt-fahrzeuge-raeume.florian-41f.workers.dev';
 export const roomUrl = (code) => SERVER_URL.replace(/\/+$/, '') + '/room/' + code;
