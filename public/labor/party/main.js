@@ -82,6 +82,21 @@ function resize() { renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, i
 addEventListener('resize', resize); resize();
 
 const hud = new Hud(document.getElementById('hud'));
+// Linie auf der Fahrbahn auf Höhe des Achterbahnzugs, sobald er vorn liegt (zeigt, wie viel Gas nötig ist)
+const duelLine = (() => {
+  const g = new T.Group(); g.visible = false;
+  const tex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(255,40,60,0)'); gr.addColorStop(0.1, 'rgba(255,40,60,1)'); gr.addColorStop(0.9, 'rgba(255,40,60,1)'); gr.addColorStop(1, 'rgba(255,40,60,0)'); x.fillStyle = gr; x.fillRect(0, 6, 256, 20); x.fillStyle = '#fff'; x.fillRect(16, 14, 224, 4); return new T.CanvasTexture(c); })();
+  const bar = new T.Mesh(new T.PlaneGeometry(1, 1.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); bar.position.y = 0.12; g.add(bar);
+  const wall = new T.Mesh(new T.PlaneGeometry(1, 2.2), new T.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false })); wall.position.y = 1.1; g.add(wall);
+  scene.add(g); const a = { x: 0, y: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0, g: 0 };
+  return {
+    update(d, t) {
+      if (!race || !d || d.done || d.cs <= d.ps + 1) { g.visible = false; return; }
+      const w = race.track.ROAD * 2; bar.scale.x = w; wall.scale.x = w; race.track.at(d.s0 + d.cs, a);
+      g.position.set(a.x, a.y, a.z); g.rotation.y = a.yaw; g.visible = true; wall.material.opacity = 0.16 + 0.08 * Math.sin(t * 8);
+    }
+  };
+})();
 const trackCache = {};
 const getTrack = i => trackCache[i] || (trackCache[i] = buildTrack(TRACKS[i]));
 
@@ -152,7 +167,7 @@ function startRace(lobby, ti) {
   requestAnimationFrame(frame);
 }
 function stopRace() {
-  music.stop(); pop.hide();
+  music.stop(); pop.hide(); duelLine.update(null, 0);
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
@@ -206,7 +221,7 @@ function frame(ts) {
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
   }
-  tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel);
+  tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
@@ -220,12 +235,17 @@ function frame(ts) {
   const rp = rigs[player.id].root, yaw = rp.rotation.y;
   if (!cam.init) { cam.yaw = yaw; cam.init = true; }
   cam.yaw += wrapA(yaw - cam.yaw) * (1 - Math.exp(-dt * 4.5));
-  const dist = 8.2 + player.v * 0.035, h = 3.5;
-  const tx = rp.position.x + Math.sin(cam.yaw) * dist, tz = rp.position.z + Math.cos(cam.yaw) * dist;
+  // Sprint gegen die Achterbahn: Kamera weicht zur anderen Seite aus, steigt etwas und schaut schräg, damit Zug und Fahrzeug zusammen im Bild sind
+  const tp = race.duel && !race.duel.done && track.trainPos ? track.trainPos() : null;
+  cam.duel = (cam.duel || 0) + ((tp ? 1 : 0) - (cam.duel || 0)) * Math.min(1, dt * 2);
+  let sx = 0, sz = 0; if (tp) { const dx = tp.x - rp.position.x, dz = tp.z - rp.position.z, dl = Math.hypot(dx, dz) || 1; cam.sx = dx / dl; cam.sz = dz / dl; }
+  if (cam.duel > 0.001 && cam.sx != null) { sx = cam.sx; sz = cam.sz; }
+  const dist = 8.2 + player.v * 0.035 + cam.duel * 4, h = 3.5 + cam.duel * 3.5;
+  const tx = rp.position.x + Math.sin(cam.yaw) * dist - sx * 7 * cam.duel, tz = rp.position.z + Math.cos(cam.yaw) * dist - sz * 7 * cam.duel;
   const k = race.t < 0 ? 1 : 1 - Math.exp(-dt * 9);
   camera.position.x += (tx - camera.position.x) * (cam.init && cam.x ? k : 1); camera.position.z += (tz - camera.position.z) * (cam.init && cam.x ? k : 1); cam.x = 1;
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
-  camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10, rp.position.y + 1.5 + (player.grade || 0) * 10, rp.position.z - Math.cos(cam.yaw) * 10);
+  camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel);
   renderer.render(scene, camera);

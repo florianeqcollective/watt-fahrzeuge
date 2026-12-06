@@ -133,7 +133,7 @@ export function yasScenery(env) {
   const groundMod = (x, z, h) => { const wd = waterDepth(x, z) * sstep(RUN + 10, RUN + 26, dist2Track(x, z)); return wd > 0 ? Math.min(h, -0.3 + (SEABED + 0.3) * sstep(0, 14, wd)) : h; };
   const placed = [];
   const free = (x, z, r) => { if (waterDepth(x, z) > -r) return false; if (dist2Track(x, z) < RUN + 6 + r) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 3) return false; return true; };
-  let sky, sunG, water, gridMat, coaster, yachtsMoving = [];
+  let sky, sunG, water, gridMat, coaster, yachtsMoving = [], trainLead = null;
 
   function build(groundH) {
     sky = K.skyDome([[0, '#3a7ad8'], [0.4, '#8ec4f0'], [0.5, '#f0e2c0'], [0.52, '#c8a878'], [1, '#8a6a48']],
@@ -197,9 +197,9 @@ export function yasScenery(env) {
     // Freizeitpark: dreilappige rote Kuppel, Glaswand, Trichter, Achterbahn neben der langen Geraden
     const B0 = ci(C.back0), B1 = ci(C.back1), dB = PTS[B1].clone().sub(PTS[B0]).normalize(), nB = V(dB.z, 0, -dB.x);
     if (nB.x * (CX - PTS[B0].x) + nB.z * (CZ - PTS[B0].z) > 0) nB.multiplyScalar(-1);
-    const LB = PTS[B1].distanceTo(PTS[B0]), BB = PTS[B0].clone().addScaledVector(dB, 30).addScaledVector(nB, 42);
+    const LB = PTS[B1].distanceTo(PTS[B0]), BB = PTS[B0].clone().addScaledVector(dB, 30).addScaledVector(nB, 21); // Abschussgerade 21 m neben der Fahrbahn (knapp hinter dem Fangzaun), gut sichtbar beim Sprint
     const toW = (u, w, y) => V(BB.x + dB.x * u + nB.x * w, y, BB.z + dB.z * u + nB.z * w);
-    const PARK = toW(-25, 128, 0), PR = 100, rad = a => PR * (1 + 0.14 * Math.cos(3 * a));
+    const PARK = toW(-25, 140, 0), PR = 100, rad = a => PR * (1 + 0.14 * Math.cos(3 * a));
     { const M = 40, A = 90, pos = [], col = [], idx = [], c = new T.Color(), H0 = 9, HT = 30;
       for (let m = 0; m <= M; m++) for (let a = 0; a <= A; a++) { const r = m / M, ang = a / A * Math.PI * 2, rr = rad(ang) * r; pos.push(PARK.x + Math.cos(ang) * rr, H0 + (HT - H0) * Math.pow(1 - r * r, 1.3) - (r > 0.97 ? (r - 0.97) * 60 : 0), PARK.z + Math.sin(ang) * rr);
         c.setHSL(0.995, 0.85, 0.36 + Math.pow(Math.abs(Math.cos(ang * 12)), 40) * 0.12 + (1 - r) * 0.08); col.push(c.r, c.g, c.b); if (m < M && a < A) { const q = m * (A + 1) + a; idx.push(q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2); } }
@@ -210,12 +210,12 @@ export function yasScenery(env) {
       group.add(new T.Mesh(wg, flat({ map: ctex(64, 64, (x, w, h) => { x.fillStyle = '#2a1830'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd08a'; for (let k = 0; k < 4; k++) x.fillRect(k * 16 + 2, 10, 12, 40); x.fillStyle = '#fff'; x.fillRect(0, 54, w, 3); }) })));
       const fun = new T.Mesh(new T.CylinderGeometry(24, 9, 34, 32, 1, true), new T.MeshLambertMaterial({ color: 0xd8dce8, side: T.DoubleSide, emissive: 0x302838 })); fun.position.set(PARK.x, HT + 6, PARK.z); group.add(fun);
       glow(0xff5a3a, 240, PARK.x, 20, PARK.z); placed.push([PARK.x, PARK.z, PR * 1.15]);
-      const sx = BB.x - nB.x * 30 + dB.x * 60, sz = BB.z - nB.z * 30 + dB.z * 60;
+      const sx = BB.x - nB.x * 4 - dB.x * 45, sz = BB.z - nB.z * 4 - dB.z * 45; // Schild vor der Geraden, verdeckt den Zug nicht
       const sign = new T.Mesh(new T.PlaneGeometry(30, 6), flat({ map: ctex(512, 100, (x, w, h) => { x.fillStyle = '#c8102e'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd27a'; x.fillRect(0, h - 8, w, 8); x.font = 'bold 54px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('WATT-WELT  ·  ACHTERBAHN', w / 2, h / 2 - 2); }) }));
       sign.position.set(sx, 12, sz); sign.rotation.y = Math.atan2(nB.x, nB.z) + Math.PI; group.add(sign);
       [-13, 13].forEach(d => { const pl = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 12, 6), lam(0x9a96ae)); pl.position.set(sx + dB.x * d, 6, sz + dB.z * d); group.add(pl); }); }
     coaster = (() => {
-      const L = LB, U = [[-70, 70, 3], [-25, 38, 3], [25, 8, 3], [100, 0, 3], [0.45 * L, 0, 3], [0.72 * L, 0, 3], [0.8 * L, 0, 7], [0.855 * L, 0, 38], [0.9 * L, 0, 72], [0.945 * L, 0, 38], [1.0 * L, 0, 8],
+      const L = LB, U = [[-70, 70, 3], [-25, 38, 3], [25, 8, 4], [100, 0, 6], [0.45 * L, 0, 6], [0.72 * L, 0, 6], [0.8 * L, 0, 9], [0.855 * L, 0, 38], [0.9 * L, 0, 72], [0.945 * L, 0, 38], [1.0 * L, 0, 8],
         [1.06 * L, 12, 6], [1.12 * L, 52, 12], [1.11 * L, 102, 18], [1.01 * L, 126, 18], [0.82 * L, 136, 14], [0.66 * L, 140, 34], [0.52 * L, 140, 12], [0.32 * L, 138, 9], [0.16 * L, 128, 5], [-25, 112, 3], [-80, 96, 3]];
       const curve = new T.CatmullRomCurve3(U.map(q => toW(q[0], q[1], q[2])), true, 'centripetal'), LEN = curve.getLength(), NS = Math.round(LEN / 2), up = V(0, 1, 0);
       const pts = curve.getSpacedPoints(NS), rl = [], rr = [], sp = [];
@@ -225,13 +225,23 @@ export function yasScenery(env) {
       const supM = lam(0xbcb8cc);
       for (let k = 0; k < NS; k += 8) { const a = pts[k]; if (a.y > 4 && Math.hypot(a.x - PARK.x, a.z - PARK.z) > PR * 1.1) { const h = a.y - 1, c = new T.Mesh(new T.CylinderGeometry(0.45, 0.7, h, 6), supM); c.position.set(a.x, h / 2, a.z); group.add(c); } if (k % 4 === 0) placed.push([a.x, a.z, 4]); }
       for (let k = 0; k < NS; k += 3) if (pts[k].y > 14) glow(0xffd27a, 3, pts[k].x, pts[k].y + 0.6, pts[k].z);
-      const cars = []; for (let c = 0; c < 5; c++) { const g = new T.Group(); const body = new T.Mesh(new T.BoxGeometry(2.3, 1.1, 3.3), lam(0xe8102a)); body.position.y = 1.0; g.add(body); const seat = new T.Mesh(new T.BoxGeometry(2.0, 0.5, 1.6), lam(0x1a1420)); seat.position.set(0, 1.7, 0.3); g.add(seat); group.add(g); cars.push(g); }
+      // Zug: fünf große, leuchtende Wagen mit Scheinwerfer, Lichtband und Fahrgästen, damit man ihn beim Sprint neben sich sieht
+      const carM = new T.MeshLambertMaterial({ color: 0xff1a2e, emissive: 0x7a0010 }), stripM = new T.MeshBasicMaterial({ color: 0xffd21f });
+      const cars = []; for (let c = 0; c < 5; c++) { const g = new T.Group(); g.scale.setScalar(1.6);
+        const body = new T.Mesh(new T.BoxGeometry(2.3, 1.1, 3.3), carM); body.position.y = 1.0; g.add(body);
+        const band = new T.Mesh(new T.BoxGeometry(2.36, 0.18, 3.36), stripM); band.position.y = 1.1; g.add(band);
+        const seat = new T.Mesh(new T.BoxGeometry(2.0, 0.5, 1.6), lam(0x1a1420)); seat.position.set(0, 1.7, 0.3); g.add(seat);
+        [-0.5, 0.5].forEach(x => { const hd = new T.Mesh(new T.SphereGeometry(0.3, 8, 6), lam(pick([0xffcf2a, 0x2fd5ff, 0xf3f0ff, 0x12c9b5]))); hd.position.set(x, 2.3, 0.2); g.add(hd); const arm = new T.Mesh(new T.BoxGeometry(0.12, 0.7, 0.12), lam(0xf3d2b4)); arm.position.set(x * 1.6, 2.6, 0.2); arm.rotation.z = x > 0 ? -0.3 : 0.3; g.add(arm); });
+        const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff3a3a, depthWrite: false, blending: T.AdditiveBlending })); gl.scale.set(7, 7, 1); gl.position.y = 1.2; g.add(gl);
+        if (c === 0) { const nose = new T.Mesh(new T.ConeGeometry(1.15, 1.8, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4), carM); nose.position.set(0, 1.0, -2.4); g.add(nose); const hl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xfff2c0, depthWrite: false, blending: T.AdditiveBlending })); hl.scale.set(8, 8, 1); hl.position.set(0, 1.2, -3.4); g.add(hl); }
+        group.add(g); cars.push(g); }
       let le = 0; { const tgt = toW(0.6 * L, 0, 3); let best = 1e9; for (let k = 0; k < NS; k++) { const d = pts[k].distanceTo(tgt); if (d < best) { best = d; le = k * LEN / NS; } } }
       const st = { s: 0, v: 0, phase: 'wait', wait: 0, E: 0 }, yAt = s => curve.getPointAt(((s / LEN) % 1 + 1) % 1).y, ta = V(), tb = V();
       // Zuordnung Abstand entlang der Geraden (u) -> Bahnposition s, für das Duell auf der Abschussgeraden
-      const US = []; for (let k = 0; k < NS / 2; k++) { const q = pts[k].clone().sub(BB), u = q.x * dB.x + q.z * dB.z, w = q.x * nB.x + q.z * nB.z; if (Math.abs(w) < 1.5 && pts[k].y < 5 && (!US.length || u > US[US.length - 1][0])) US.push([u, k * LEN / NS]); }
+      const US = []; for (let k = 0; k < NS / 2; k++) { const q = pts[k].clone().sub(BB), u = q.x * dB.x + q.z * dB.z, w = q.x * nB.x + q.z * nB.z; if (Math.abs(w) < 1.5 && pts[k].y < 8 && (!US.length || u > US[US.length - 1][0])) US.push([u, k * LEN / NS]); }
       const sOfU = u => { if (!US.length) return 0; if (u <= US[0][0]) return Math.max(0, US[0][1] - (US[0][0] - u)); for (let k = 1; k < US.length; k++) if (u <= US[k][0]) { const a = US[k - 1], b = US[k], f = (u - a[0]) / (b[0] - a[0]); return a[1] + f * (b[1] - a[1]); } const l = US[US.length - 1]; return l[1] + (u - l[0]); };
-      const place = () => cars.forEach((g, c) => { const u = (((st.s - c * 3.6) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI); });
+      const place = () => cars.forEach((g, c) => { const u = (((st.s - c * 5.8) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI); });
+      trainLead = () => cars[0].position;
       return { st, launch() { if (st.phase === 'wait') { st.phase = 'launch'; st.v = 0; } },
         // Duell: Der Zug steht dort, wo die Rennlogik ihn rechnet (u Meter ab dem Bezugspunkt der Geraden)
         follow(u, v) { st.phase = 'duel'; st.s = sOfU(u); st.v = v; place(); },
@@ -266,7 +276,7 @@ export function yasScenery(env) {
       for (let k = 0; k < 30; k++) { const x = bx0 + rnd() * (bx1 - bx0), z = bz1 + 230 + rnd() * 280, w = 30 + rnd() * 50, d = 25 + rnd() * 40; if (!free(x, z, Math.max(w, d) / 1.4)) continue; placed.push([x, z, Math.max(w, d) / 1.4]); facBox(w, 10 + rnd() * 35, d, pick(['resid', 'hotel', 'office']), x, groundH(x, z) - 0.5, z, rnd() * 0.5); } }
   }
   return {
-    groundMod, build, far: 3200,
+    groundMod, build, far: 3200, trainPos: () => trainLead && trainLead(),
     theme(n, ctx) {
       sky.set(n); sunG.visible = n; K.glows.forEach(g => { g.visible = n; });
       ctx.scene.background = new T.Color(n ? 0x2a1a40 : 0x8ec4f0); ctx.scene.fog = new T.Fog(n ? 0x5a3a5e : 0xe8dcc0, n ? 160 : 220, n ? 1500 : 1900);
