@@ -1,1 +1,1 @@
-Stand 06.12.2026, 18:21: Rennbericht mit automatischem Upload (Google-Tabelle), ausfuehrliches Log.
+Stand 06.12.2026, 19:50: Online-Raum (bis 4 Fahrer) mit Raum-Server auf Cloudflare verbunden, Knopf im Menue sichtbar.

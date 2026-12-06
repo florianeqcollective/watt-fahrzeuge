@@ -15,14 +15,14 @@ export class Racer {
     this.ax = 0; this.alat = 0; this.steer = 0; this.rank = 1; this.drafting = 0; this.trace = [];
     this.fx = { boost: 0, shield: 0, sog: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]) * 0.6; this.cool = 0;
     this.stats = { overtakes: 0, goals: 0, fails: 0, draftT: 0 }; this.ftp = this.brain.ftp; this.manualR = null; this.last = this.brain.out;
-    this.gT = 0; this.lastRank = 1; this.real = null; this.grade = 0;
+    this.gT = 0; this.lastRank = 1; this.real = null; this.grade = 0; this.remote = !!o.remote; this.net = null;
   }
 }
 
 export class Race {
   constructor(track, opts) {
     this.track = track; this.laps = opts.laps; this.total = opts.laps * track.LEN; this.R = []; this.t = -opts.countdown; this.countdown = opts.countdown; this.events = []; this.done = false; this.finishOrder = [];
-    this.go = false; this.after = 0; this.listeners = [];
+    this.go = false; this.after = 0; this.afterMax = opts.afterMax || 6; this.listeners = [];
   }
   add(r) { this.R.push(r); return r; }
   grid() {
@@ -45,6 +45,7 @@ export class Race {
     const A = {}; const Bt = {};
     for (const r of this.R) {
       if (r.finished) { r.v = Math.max(0, r.v - 8 * dt); r.s += r.v * dt; continue; }
+      if (r.remote) { this.remoteMove(r, dt); this.progress(r); continue; }
       const veh = r.veh;
       const topE = 1 + (veh.top - 1) * 0.45, handE = 1 + (veh.hand - 1) * 0.6, accE = 1 + (veh.acc - 1) * 0.6;
       // Aufgaben
@@ -78,18 +79,30 @@ export class Race {
       const k = Math.floor(r.s / 10); while (r.trace.length <= k) r.trace.push(this.t);
       // Effekt-Timer
       for (const key of ['boost', 'shield', 'sog']) if (r.fx[key] > 0) r.fx[key] = Math.max(0, r.fx[key] - dt);
-      // Runden
-      const lap = Math.floor(Math.max(0, r.s) / tr.LEN) + 1;
-      if (lap > r.lap && lap <= this.laps) { r.lap = lap; if (r.isPlayer) this.emit('Runde ' + lap + ' von ' + this.laps, 'lap', r); }
-      if (r.s >= this.total) { r.finished = true; r.finishT = this.t - (r.s - this.total) / Math.max(r.v, 1); this.finishOrder.push(r); r.place = this.finishOrder.length; r.points = POINTS[Math.min(POINTS.length - 1, r.place - 1)]; this.emit(r.name + ' im Ziel (Platz ' + r.place + ')', 'finish', r); }
+      this.progress(r);
     }
     this.lanes(dt, rk);
     // Rangwechsel melden (Überholen)
     const rk2 = this.ranking(); rk2.forEach((r, i) => { const nr = i + 1; if (r.rank !== nr && !r.finished) { if (nr < r.lastRank && this.t - (r.gT || -9) > 2) { r.stats.overtakes++; r.gT = this.t; if (r.isPlayer) this.emit('Überholt! Platz ' + nr, 'pass', r); } } r.lastRank = nr; r.rank = nr; });
     if (this.R.every(r => r.finished) || (this.finishOrder.length && this.finishOrder.some(r => r.isPlayer) && this.R.filter(r => !r.finished).length === 0)) this.done = true;
     // Spieler fertig: Rest läuft noch kurz weiter
-    const pl = this.R.find(r => r.isPlayer); if (pl && pl.finished) { this.after += dt; if (this.after > 6) this.done = true; }
+    const pl = this.R.find(r => r.isPlayer); if (pl && pl.finished) { this.after += dt; if (this.after > this.afterMax) this.done = true; }
     if (this.done && !this.sealed) this.seal();
+  }
+
+  // Runden zählen und Ziel prüfen (für eigene und ferne Fahrer gleich)
+  progress(r) {
+    const tr = this.track;
+    const k = Math.floor(Math.max(0, r.s) / 10); while (r.trace.length <= k) r.trace.push(this.t);
+    const lap = Math.floor(Math.max(0, r.s) / tr.LEN) + 1;
+    if (lap > r.lap && lap <= this.laps) { r.lap = lap; if (r.isPlayer) this.emit('Runde ' + lap + ' von ' + this.laps, 'lap', r); }
+    if (r.s >= this.total) { r.finished = true; r.finishT = this.t - (r.s - this.total) / Math.max(r.v, 1); this.finishOrder.push(r); r.place = this.finishOrder.length; r.points = POINTS[Math.min(POINTS.length - 1, r.place - 1)]; this.emit(r.name + ' im Ziel (Platz ' + r.place + ')', 'finish', r); }
+  }
+  // Ferner Fahrer (Online): keine eigene Physik, Position kommt vom Netz (r.net = { s, lat, v, age }), dazwischen Hochrechnung und weiches Nachziehen
+  remoteMove(r, dt) {
+    const n = r.net; if (!n) { r.v = 0; return; }
+    n.age += dt; const tgt = n.s + n.v * Math.min(n.age, 0.5), a = Math.min(1, dt * 8);
+    const old = r.lat; r.s += (tgt - r.s) * a; r.lat += (n.lat - r.lat) * a; r.v = n.v; r.latT = r.lat; r.steer = clamp((r.lat - old) / dt / 3, -1, 1) * 0.5;
   }
 
   // Wer beim Abpfiff noch fährt, bekommt Platz und Punkte nach aktuellem Stand
@@ -138,6 +151,7 @@ export class Race {
   lanes(dt, rk) {
     const tr = this.track, maxL = tr.ROAD - 1.7;
     for (const r of this.R) {
+      if (r.remote) continue;
       let want = r.pref != null ? r.pref : 0;
       for (const q of this.R) {
         if (q === r || q.finished) continue;
@@ -155,7 +169,7 @@ export class Race {
     }
     // Weiche Kollision: überlappende Fahrer werden getrennt, der hintere nimmt Tempo raus
     for (let i = 0; i < this.R.length; i++) for (let j = i + 1; j < this.R.length; j++) {
-      const a = this.R[i], b = this.R[j]; if (a.finished || b.finished) continue;
+      const a = this.R[i], b = this.R[j]; if (a.finished || b.finished || a.remote || b.remote) continue;
       const ds = a.s - b.s, dl = a.lat - b.lat;
       if (Math.abs(ds) < 4.2 && Math.abs(dl) < 2.0) {
         const back = ds < 0 ? a : b, front = ds < 0 ? b : a;

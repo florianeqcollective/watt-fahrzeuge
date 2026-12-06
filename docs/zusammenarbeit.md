@@ -51,3 +51,5 @@ Faustregel: Was das Spiel baut oder prüft, gehört nach `watt-fahrzeuge`; Markt
 Für Arbeit an Optik und Bedienung: `src/render/` (Szene, Farben in `theme.js`), `src/ui/` (Anzeige im Rennen, Menü), `src/styles.css`, `spiel.html`, `src/main.js`. Spielregeln und Fairness liegen in `src/core/` und werden nur mit Test geändert.
 
 **Die Stage** ist die einzige veröffentlichte Seite: https://florianeqcollective.github.io/watt-fahrzeuge/ (Beschluss Flo, 06.12.2026, 16:50). Sie ist der Party-Prototyp (`public/index.html` und `public/labor/party/`). Das ältere Spiel 0.3.0 (`spiel.html`, `src/`) wird gebaut und getestet, aber nicht veröffentlicht.
+
+**Zweiter Link für den Branch `version2`** (Kevin, 06.12.2026): https://florianeqcollective.github.io/watt-fahrzeuge/version2/ zeigt den Stand von `version2` (gleicher Aufbau, Startseite `public/index.html`). Der Pages-Bau (`.github/workflows/pages.yml` auf `main`) baut `version2` mit und legt es unter `/version2/` ab; ein Push auf `version2` stößt den Bau über `.github/workflows/stage-version2.yml` (liegt auf `version2`) an. Schlägt der Bau von `version2` fehl, bleibt die Stage von `main` online, nur ohne `/version2/`.

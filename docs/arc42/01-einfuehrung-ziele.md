@@ -1,6 +1,6 @@
 # 1 Einführung und Ziele
 
-Watt-Fahrzeuge ist ein Browser-Spiel, bei dem Leistung und Kadenz eines Smarttrainers ein Fahrzeug steuern. Vision, Ziele und Stakeholder: [req42](../req42/00-vision-ziele.md).
+WHATZZZ UP? (früher Arbeitstitel „Watt-Fahrzeuge“) ist ein Browser-Spiel, bei dem Leistung und Kadenz eines Smarttrainers ein Fahrzeug steuern. Vision, Ziele und Stakeholder: [req42](../req42/00-vision-ziele.md).
 
 ## Wesentliche Qualitätsziele
 1. **Fairness:** In gemischten Gruppen kann jede und jeder gewinnen (QR-01).

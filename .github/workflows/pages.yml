@@ -23,6 +23,16 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Zweiter Link: Stand des Branches version2 unter /version2/ (Wunsch Kevin, 06.12.2026).
+      # Läuft bei jedem Pages-Bau mit; ein Push auf version2 stößt diesen Bau über stage-version2.yml an.
+      # Schlägt der Bau von version2 fehl, bleibt die Stage von main trotzdem online (dann ohne /version2/).
+      - uses: actions/checkout@v4
+        with: { ref: version2, path: v2 }
+        continue-on-error: true
+      - name: version2 bauen
+        continue-on-error: true
+        working-directory: v2
+        run: npm ci && npm run build && rm -rf ../dist/version2 && cp -r dist ../dist/version2
       - uses: actions/configure-pages@v5
         with: { enablement: true }
       - uses: actions/upload-pages-artifact@v3

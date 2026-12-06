@@ -11,7 +11,7 @@ Trainersteuerung (Widerstand setzen), Strava/Garmin-Anbindung, Mobile-Apps, iOS/
 ```mermaid
 flowchart LR
   Fahrer([Fahrerin / Fahrer]) -->|tritt| Trainer[Smarttrainer]
-  Trainer -->|Bluetooth FTMS / Cycling Power| Spiel[Watt-Fahrzeuge im Browser]
+  Trainer -->|Bluetooth FTMS / Cycling Power| Spiel[WHATZZZ UP? im Browser]
   Fahrer -->|Tastatur / Maus| Spiel
   Spiel -->|HTTPS, statisch| Pages[GitHub Pages]
   Dev([Team + KI]) -->|PR| GitHub[(GitHub Repo)]

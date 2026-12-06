@@ -5,6 +5,11 @@ Diese Datei gilt für jedes KI-Werkzeug (Claude, Copilot, Codex, Cursor, Gemini 
 ## Rolle der KI
 Beide Gründer nutzen Claude als Bedienoberfläche. Die KI im Hintergrund sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Details: [docs/zusammenarbeit.md](docs/zusammenarbeit.md) und [docs/prozess.md](docs/prozess.md). Vor jeder Arbeit aktuellen Stand holen, nie Force-Push, alles Entschiedene ins Repo.
 
+## Branches (Beschluss Flo, 06.12.2026, 19:06)
+- **Gearbeitet wird in Branches** (`feature/<thema>`, `fix/<thema>`, `docs/<thema>`), zusammengeführt wird per Pull Request, sobald die CI grün ist. Kein Review nötig; wer den Branch gebaut hat, darf selbst zusammenführen. Zwei Gründer und zwei KI-Instanzen arbeiten parallel, darum nie zwei Branches in derselben Datei ohne Absprache (Kommentar im Issue).
+- Direkt auf `main` nur Kleinigkeiten ohne Wirkung auf das Spiel (Doku, Tippfehler, Stand-Stempel). Die Stage zeigt `main`; unfertige Funktionen kommen hinter einen Schalter.
+- Vor dem Zusammenführen `main` in den Branch holen, wenn gleiche Dateien berührt wurden. Gemergte Branches löschen. Einzelheiten: [docs/prozess.md](docs/prozess.md).
+
 ## Backlog (Beschluss Flo, 06.12.2026, 16:46, 16:48 und 16:54)
 - Das **Backlog sind die offenen Issues** dieses Repos. Beide Gründer befüllen es („leg das ins Backlog“: Issue mit Titel, Ziel, Abnahme anlegen).
 - Sagt ein Gründer **„zeig mir das Backlog“**, listet die KI die offenen Issues kurz auf (Nummer, Titel, Ziel in einem Satz, zugewiesen ja/nein, offene Frage ja/nein) und **fragt, was umgesetzt werden soll**. Sie fängt nichts von selbst an.
@@ -14,7 +19,7 @@ Beide Gründer nutzen Claude als Bedienoberfläche. Die KI im Hintergrund sortie
 - Einzelheiten: [docs/pr-warteschlange.md](docs/pr-warteschlange.md).
 
 ## Projekt in drei Sätzen
-Browser-Spiel für Smarttrainer (Watt und Kadenz treiben Fahrzeuge). Reine Spiellogik liegt in `src/core` und ist ohne Browser testbar; Darstellung (Three.js, Canvas, DOM) liegt in `src/render`, `src/ui`, `src/input`. Vorrang haben Fairness (jeder soll gewinnen können) und Fahrertyp vor Fahrzeug (siehe ADR-0002 und ADR-0003).
+Browser-Spiel für Smarttrainer (Watt und Kadenz treiben Fahrzeuge). Reine Spiellogik liegt in `src/core` und ist ohne Browser testbar; Darstellung (Three.js, Canvas, DOM) liegt in `src/render`, `src/ui`, `src/input`. Vorrang haben Fairness (jeder soll gewinnen können) und Fahrertyp vor Fahrzeug (siehe ADR-0002 und ADR-0003). Die Stage ist der Party-Prototyp in `public/labor/party/` (ohne Build, ES-Module); Mehrspieler-Unterbau in `public/labor/party/net/` und `server/`.
 
 ## Befehle
 ```bash
@@ -37,7 +42,7 @@ npm run dev         # lokal ansehen
 - Alle Schwellen für Bonus-Tore sind relativ zur FTP (Fairness). Keine absoluten Wattwerte in Spielregeln.
 - Physik-, Fahrer- oder Streckenwerte nur ändern, wenn `npm test` (insb. `tests/balance.test.js`) grün bleibt. Neue Werte begründen (ADR oder Kommentar).
 - Three.js ist auf r128 festgeschrieben (ADR-0001). Kein Upgrade ohne eigenen PR.
-- Keine Zugangsdaten, Tokens oder personenbezogenen Daten ins Repo. Leistungsdaten sind Gesundheitsdaten im Sinne des Datenschutzes: nichts davon an Dritte senden.
+- Keine Zugangsdaten, Tokens oder personenbezogenen Daten ins Repo. Leistungsdaten sind Gesundheitsdaten im Sinne des Datenschutzes: **nichts davon an Dritte senden, außer** in der Testphase an die eigene Annahmestelle der Gründer (Rennbericht in eine Google-Tabelle, Beschluss Flo 06.12.2026, 17:59) und an den eigenen Raum-Server (Mehrspieler, 19:06). Beides nur mit sichtbarem Hinweis für Tester; vor Tests mit Fremden ist das Datenschutzkonzept (R-10) Pflicht.
 - Sprache der Oberfläche und Doku: Deutsch. Code-Bezeichner: Englisch.
 
 ## Wo finde ich was?
@@ -51,7 +56,7 @@ npm run dev         # lokal ansehen
 | Spielregeln ändern | `src/core/challenges.js`, `src/core/race.js`, `src/core/bots.js` |
 | Testfahrer anpassen | `src/core/riders.js` (danach `npm run balance`) |
 | Optik ändern | `src/render/` und `src/ui/hud.js`, Farben in `src/render/theme.js`; Überblick in `docs/zusammenarbeit.md` |
-| den Prozess kennen | `docs/prozess.md` (Prototypphase: direkt auf `main`, CI ist das Tor) |
+| den Prozess kennen | `docs/prozess.md` (Prototypphase: Branches, Merge bei grüner CI, kein Review) |
 
 ## Ehrlichkeit
 Was nicht getestet wurde, wird im PR so benannt (z. B. „nicht mit echtem Trainer getestet“). Keine erfundenen Messwerte in der Doku.
