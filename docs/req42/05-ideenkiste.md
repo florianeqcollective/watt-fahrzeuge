@@ -27,9 +27,9 @@ Quelle: Flo, 06.12.2026, 13:47 („vielleicht durch Abstimmung im Menü").
 
 **Idee:** In der gemeinsamen Sitzung (FR-19) wählen die Teilnehmenden die nächste Challenge durch Abstimmung im Menü. Ob es eine Abstimmung, eine feste Reihenfolge oder eine Zufallswahl gibt, ist nicht entschieden.
 
-## I-03 Offene Fragen zur Party-Sitzung (von Claude gesammelt, nicht entschieden)
+## I-03 Offene Fragen zur Party-Sitzung (von Claude gesammelt)
 Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung geklärt werden. Sie sind keine Entscheidungen.
-- **Gruppengröße:** Gilt weiter höchstens 5 Personen (Entscheidung 05.12.2026, FR-12), oder soll die Sitzung größer sein? Flo spricht von einer „großen Sitzung".
+- **Gruppengröße:** Entschieden ist höchstens 6 Freunde pro Sitzung (Flo, 13:54, siehe FR-12 und FR-19). Offen: Wird die Gastgeberin oder der Gastgeber mitgezählt (6 oder 7 Personen)? Kann man mitten in der Sitzung dazustoßen?
 - **Sprachchat, Technik:** Direkte Verbindung zwischen den Teilnehmenden oder ein Dienst dazwischen? Welche Kosten, welche Last auf dem Server?
 - **Sprachchat, Datenschutz und Umgang:** Stimme ist ein personenbezogenes Datum. Wer darf mithören, wird etwas aufgezeichnet, wie lässt sich jemand stummschalten oder entfernen? Siehe R-11.
 - **Unterschiedliche Stärke:** Wie werden Punkte vergeben, damit schwache und starke Fahrende gleich viel Spaß haben (Fair-Modus, ADR-0002)?
