@@ -1,4 +1,4 @@
-# Watt-Fahrzeuge (Arbeitstitel)
+# WHATZZZ UP? (Arbeitstitel, früher „Watt-Fahrzeuge“; das Repo heißt weiter `watt-fahrzeuge`, damit die Adressen bleiben)
 
 Browser-Spiel für Smarttrainer: **Leistung (Watt) und Kadenz** der Fahrerin oder des Fahrers treiben ein Fahrzeug durch eine Cyberpunk-Stadt im Comic-Look. Kurze Challenges (5 bis 10 Minuten), Bonus-Tore für Sprints und Kadenz, Rennen gegen andere. Schon im Menü muss man in Zone 1 treten.
 
