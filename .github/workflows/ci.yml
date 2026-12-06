@@ -1,0 +1,44 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run docs:check
+  docs-guard:
+    name: docs-guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Doku muss bei Codeänderungen mitgezogen werden
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(src|tests)/'; then
+            if echo "$changed" | grep -qE '^(docs/|CHANGELOG.md|README.md|AGENTS.md)'; then
+              echo "Doku wurde mitgeändert."
+            elif echo "$BODY" | grep -qiE 'Docs: *nicht nötig, weil .{5,}'; then
+              echo "Doku-Ausnahme im PR begründet."
+            else
+              echo "::error::Code geändert, aber keine Doku. Bitte docs/ oder CHANGELOG.md anpassen oder im PR 'Docs: nicht nötig, weil …' begründen."
+              exit 1
+            fi
+          fi
