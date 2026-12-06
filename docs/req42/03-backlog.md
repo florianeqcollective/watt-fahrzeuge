@@ -17,14 +17,14 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-09 | Menü ist nur aktiv, solange man in Zone 1 tritt (abschaltbar) | umgesetzt | manuell: Headless-Browser-Lauf 06.12.2026 | src/main.js, src/ui/menu.js |
 | FR-10 | Rennen gegen die Testfahrer mit Rangliste und Ergebnisansicht | umgesetzt | tests/race.test.js | src/core/race.js, src/main.js |
 | FR-11 | FTP, Gewicht, Fahrzeug, Modus werden im Browser gespeichert | umgesetzt | manuell: Code-Review | src/main.js |
-| FR-12 | Mehrspieler-Rennen online: Eine Sitzung startet man mit höchstens 6 Freunden (Quelle: Flo, 06.12.2026, 13:54; ersetzt die Grenze von 5 Personen vom 05.12.). Ob die Gastgeberin oder der Gastgeber mitgezählt wird, ist offen | geplant | | |
+| FR-12 | Mehrspieler-Rennen online: Eine Sitzung hat höchstens 6 Personen, die Gastgeberin oder der Gastgeber zählt mit (Quelle: Flo, 06.12.2026, 13:54 und 14:00; ersetzt die Grenze von 5 Personen vom 05.12.) | geplant | | |
 | FR-13 | Einzelspielermodus für Z2: Ziele, Etappen, Fortschritt, Freischaltungen | geplant | | |
 | FR-14 | Konten, Bezahlmodell, Gruppen-Abo | geplant | | |
 | FR-15 | Geister aufgezeichneter Fahrten | später | | |
 | FR-16 | Intervall-Missionen | später | | |
 | FR-17 | Trainer-Widerstand passend zur Steigung steuern | später | | |
 | FR-18 | Sprachchat: Die Teilnehmenden einer Sitzung können miteinander **sprechen** (Mikrofon, Tonausgabe), auch schon im Menü. Ein reiner Textchat genügt nicht, das Sprechen ist wichtig (Quelle: Flo, 06.12.2026, 13:47 und 13:52) | geplant | | |
-| FR-19 | Sitzung als Endlosfolge: Man startet eine Sitzung mit höchstens 6 Freunden (siehe FR-12). Nach jeder Challenge folgen Rangliste und Punkte, danach macht jede Person die nächste Challenge mit oder hört auf, jederzeit nach einer Challenge. „Endlos" meint die Dauer, nicht die Personenzahl (Quelle: Flo, 13:47 und 13:54) | geplant | | |
+| FR-19 | Sitzung als Endlosfolge: Man startet eine Sitzung mit höchstens 6 Personen (siehe FR-12). Nach jeder Challenge folgen Rangliste und Punkte, danach macht jede Person die nächste Challenge mit oder hört auf, jederzeit nach einer Challenge. „Endlos" meint die Dauer, nicht die Personenzahl (Quelle: Flo, 13:47, 13:54 und 14:00) | geplant | | |
 | FR-20 | Punkte: Jede Challenge vergibt Punkte, die über die Sitzung gesammelt werden und in der Rangliste stehen (Quelle: Flo, 13:47; Punktelogik offen) | geplant | | |
 | FR-21 | Tutorial: erklärt die Steuerung und was Kadenz ist und lässt alles ausprobieren, damit man ein Gefühl für die Spielmechanik bekommt (Quelle: Flo, 13:47) | geplant | | |
 
@@ -46,7 +46,7 @@ Diese Anforderungen sind umgesetzt, aber nicht automatisch getestet. Jede Lücke
 
 | ID | Lücke | Geplanter Schritt |
 |---|---|---|
-| FR-01 | Parser getestet, Verbindung mit echtem Trainer nie geprüft | Test mit Flos Wahoo Kickr (Baureihe noch klären), danach Eintrag hier ändern |
+| FR-01 | Parser getestet, Verbindung mit echtem Trainer nie geprüft | Test mit Flos Wahoo Kickr (Baureihe noch klären; die Freunde haben laut Flo ebenfalls einen Kickr), danach Eintrag hier ändern |
 | FR-02, FR-08, FR-09 | Nur Headless-Lauf von Hand | Browser-Rauchtest in der CI (R-06) |
 | FR-11 | Nur Code-Review | Test der Speicherlogik, sobald sie aus `main.js` in ein Modul wandert |
 | QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI |

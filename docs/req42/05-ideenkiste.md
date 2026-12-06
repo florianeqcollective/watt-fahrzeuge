@@ -29,13 +29,14 @@ Quelle: Flo, 06.12.2026, 13:47 („vielleicht durch Abstimmung im Menü").
 
 ## I-03 Offene Fragen zur Party-Sitzung (von Claude gesammelt)
 Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung geklärt werden. Sie sind keine Entscheidungen.
-- **Gruppengröße:** Entschieden ist höchstens 6 Freunde pro Sitzung (Flo, 13:54, siehe FR-12 und FR-19). Offen: Wird die Gastgeberin oder der Gastgeber mitgezählt (6 oder 7 Personen)? Kann man mitten in der Sitzung dazustoßen?
+- **Gruppengröße:** Entschieden ist höchstens 6 Personen pro Sitzung, die Gastgeberin oder der Gastgeber zählt mit (Flo, 13:54 und 14:00, siehe FR-12 und FR-19). Offen: Kann man mitten in der Sitzung dazustoßen?
 - **Sprachchat, Technik:** Direkte Verbindung zwischen den Teilnehmenden oder ein Dienst dazwischen? Welche Kosten, welche Last auf dem Server?
 - **Sprachchat, Datenschutz und Umgang:** Stimme ist ein personenbezogenes Datum. Wer darf mithören, wird etwas aufgezeichnet, wie lässt sich jemand stummschalten oder entfernen? Siehe R-11.
 - **Unterschiedliche Stärke:** Wie werden Punkte vergeben, damit schwache und starke Fahrende gleich viel Spaß haben (Fair-Modus, ADR-0002)?
 - **Ausstieg und Einstieg:** Was passiert mit den Punkten, wenn jemand nach einer Challenge aufhört oder später dazukommt?
 - **Gesamtbelastung:** Wie viele Challenges hintereinander sind vertretbar, und wie sorgt der Kern dafür, dass die Endlosfolge nicht überlastet (ADR-0008)?
 - **Tutorial:** Pflicht beim ersten Start, jederzeit wiederholbar?
+- **Trainer der Freunde:** Alle Freunde haben laut Flo (14:00) einen Wahoo Kickr. Offen: welche Baureihen, und ob jede davon FTMS per Bluetooth anbietet.
 
 ## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
 Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
@@ -67,3 +68,27 @@ Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-B
 - Wie sieht der Fahrer aus, ohne wie ein Radfahrer zu wirken (QR-08)?
 - Welche Fahrzeuge bekommen eine Federung, alle vier?
 - Wie aufwändig darf die Fahrerbewegung sein, ohne QR-03 (30 Bilder pro Sekunde auf einem Mittelklasse-Laptop) zu gefährden?
+
+## I-05 Engine: bei Browser-3D (three.js) bleiben oder Unity?
+Quelle: Flo, 06.12.2026, 14:00 („brauchen wir vielleicht doch was Besseres als WebGL? doch eher Unity?"). **Nicht entschieden.** Fiele die Entscheidung für einen Wechsel, wäre sie ein ADR (ändert ADR-0001).
+
+**Anlass:** Der Stil aus I-04 gefällt Flo. Laut dem Text in einem Standbild ist der Beitrag mit Unity entstanden.
+
+**Einordnung (Vorschlag Claude, nicht entschieden):**
+- Den Look dort tragen vor allem Kunst und Bewegung: gezeichnete Fahrzeugmodelle, eine bewegte Fahrerfigur, Federung, Licht und Effekte. Das sind Inhalte, keine Eigenschaft der Engine. Browser-3D kann das im Kern auch (Modelle mit Skelett, Federn per Berechnung, Partikel, Nachbearbeitung der Bilder), mit mehr Handarbeit im Code.
+- Gegen Unity spricht für dieses Projekt: Das Spiel läuft heute als Link ohne Installation (Freunde klicken und fahren), mit Web Bluetooth für den Kickr; das gleiche wollen wir für den Sprachchat. Ein Unity-Web-Export ist größer und lädt langsamer und bräuchte für Bluetooth und Sprache jeweils eine Brücke zu JavaScript; eine Unity-Desktop-App bräuchte Installation und ein Bluetooth-Plugin. Der heutige Prozess (Text-Code, Tests und CI, Doku im Repo, Claude als Bedienoberfläche, ADR-0007) hängt an textbasiertem Code; Unity arbeitet viel im Editor und mit Szenendateien. Lizenzbedingungen von Unity wären zu prüfen (nicht geprüft).
+- Für Unity spricht: Editor mit Animation, Federung und Effekten zum Ausprobieren, viele fertige Bausteine, gutes Gefühl für Fahrverhalten schnell testbar.
+- Der eingesetzte three.js ist mit Version 0.128.0 alt (ADR-0001, fest gepinnt). Ein Update würde Effekte erleichtern und wäre eine eigene, kleine Entscheidung.
+
+**Optionen:**
+- A: bei Browser-3D bleiben, Optik über Kunst und Bewegung verbessern.
+- B: Unity mit Web-Export.
+- C: Unity als Desktop-App.
+- D: andere Engine (z. B. Godot, PlayCanvas, Babylon.js); nicht geprüft.
+
+**Vorschlag zum Vorgehen:** Vor einer Entscheidung ein kurzer, zeitlich begrenzter Test: ein Fahrzeug mit weicher Federung und bewegtem Fahrer in der bestehenden Browser-Fassung bauen und beurteilen, ob der Look ausreicht. Ergebnis und Entscheidung dann als ADR.
+
+**Offene Fragen:**
+- Wie wichtig ist der Link ohne Installation gegenüber der Optik?
+- Wie viel Zeit darf der Test kosten (Zeitbudget 10 bis 20 Stunden pro Woche)?
+- Wer erstellt die Fahrzeugmodelle und die Fahrerfigur (selbst, Zukauf, Auftrag)? Das ist für jede Engine der größte Aufwand.
