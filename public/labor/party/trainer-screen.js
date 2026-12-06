@@ -21,7 +21,7 @@ export function installTrainerScreen(menu, trainer, S) {
     $('#go', el).onclick = async () => { await trainer.connect('ftms'); show(); };
     $('#go2', el).onclick = async () => { await trainer.connect('cps'); show(); };
     $('#off', el).onclick = () => trainer.disconnect();
-    $('#cp', el).onclick = async () => { const t = trainer.dump(); try { await navigator.clipboard.writeText(t); $('#cp', el).textContent = 'Kopiert ✓'; } catch (e) { $('#lg', el).textContent = t; $('#cp', el).textContent = 'Text unten markieren und kopieren'; } };
+    $('#cp', el).onclick = async () => { const t = trainer.dump(), b = $('#cp', el), n = trainer.lines.length, z = new Date().toTimeString().slice(0, 8); try { await navigator.clipboard.writeText(t); b.textContent = 'Kopiert ✓ ' + n + ' Zeilen, ' + z; } catch (e) { $('#lg', el).textContent = t; b.textContent = 'Text unten markieren und kopieren'; } clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Log kopieren'; }, 3000); };
     $('#bk', el).onclick = () => menu.go('start'); $('#hm', el).onclick = () => menu.go('start'); $('#cfg', el).onclick = () => menu.go('config');
   };
   // Startseite: Knopf "Trainer koppeln" mit Status

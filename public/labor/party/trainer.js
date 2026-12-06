@@ -25,7 +25,7 @@ export function makeCyclingPowerParser() {
 }
 
 export class Trainer {
-  constructor() { this.power = 0; this.cadence = 0; this.last = 0; this.connected = false; this.name = ''; this.kind = ''; this.status = 'Nicht verbunden'; this.count = 0; this.listeners = []; this.dev = null; this.manual = false; this.lastError = ''; this.lines = []; this.prefer = 'ftms'; }
+  constructor() { this.power = 0; this.cadence = 0; this.last = 0; this.connected = false; this.name = ''; this.kind = ''; this.status = 'Nicht verbunden'; this.count = 0; this.listeners = []; this.dev = null; this.manual = false; this.lastError = ''; this.lines = []; this.prefer = 'ftms'; this.gen = 0; this.handler = null; }
   get supported() { return typeof navigator !== 'undefined' && !!navigator.bluetooth; }
   get browser() { const u = navigator.userAgent; return /Firefox/i.test(u) ? 'Firefox' : /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Chrome|Chromium/i.test(u) ? 'Chrome' : /Safari/i.test(u) ? 'Safari' : 'diesem Browser'; }
   on(f) { this.listeners.push(f); }
@@ -33,8 +33,8 @@ export class Trainer {
   log(m) { this.lines.push(new Date().toISOString().slice(11, 23) + ' ' + m); if (this.lines.length > 300) this.lines.shift(); }
   dump() { return ['Watt-Fahrzeuge Trainer-Log', 'Browser: ' + (typeof navigator !== 'undefined' ? navigator.userAgent : '?'), 'Plattform: ' + (typeof navigator !== 'undefined' ? navigator.platform : '?'), 'Gerät: ' + (this.name || '-') + ', Dienst: ' + (this.kind || '-') + ', gewünscht: ' + this.prefer + ', Pakete: ' + this.count, 'Letzter Fehler: ' + (this.lastError || '-'), '---', ...this.lines].join('\n'); }
   set(st) { this.status = st; this.log(st); this.listeners.forEach(f => f(st)); }
-  // Letzte Werte; nach 3 s ohne Daten Null
-  read() { const stale = performance.now() - this.last > 3000; return { watts: stale ? 0 : this.power, cad: stale ? 0 : this.cadence, fresh: !stale }; }
+  // Letzte Werte; nach 7 s ohne Daten Null (überbrückt kurze Abbrüche der Funkverbindung)
+  read() { const stale = performance.now() - this.last > 7000; return { watts: stale ? 0 : this.power, cad: stale ? 0 : this.cadence, fresh: !stale }; }
   onData(r) {
     const gap = this.last ? Math.round(performance.now() - this.last) : 0; this.last = performance.now(); this.count++;
     if (r.power !== undefined) this.power = Math.max(0, r.power); if (r.cadence !== undefined) this.cadence = Math.max(0, r.cadence);
@@ -43,31 +43,38 @@ export class Trainer {
   async viaFtms(server) { const s = await server.getPrimaryService(FTMS), c = await s.getCharacteristic(INDOOR_BIKE_DATA); c.addEventListener('characteristicvaluechanged', e => this.onData(parseIndoorBikeData(e.target.value))); await c.startNotifications(); this.log('FTMS Indoor Bike Data abonniert'); return 'FTMS'; }
   async viaCps(server) { const s = await server.getPrimaryService(CPS), c = await s.getCharacteristic(CPM), parse = makeCyclingPowerParser(); c.addEventListener('characteristicvaluechanged', e => this.onData(parse(e.target.value))); await c.startNotifications(); this.log('Cycling Power Measurement abonniert'); return 'Cycling Power'; }
   // Dienste abonnieren: gewünschter zuerst (FTMS oder Cycling Power), der andere als Ersatz
-  async subscribe(server) {
-    try { const l = await server.getPrimaryServices(); this.log('Dienste des Geräts: ' + l.map(s => s.uuid.slice(4, 8)).join(', ')); } catch (e) { this.log('Dienste nicht lesbar: ' + String((e && e.message) || e)); }
+  async subscribe(server, quiet) {
+    if (!quiet) try { const l = await server.getPrimaryServices(); this.log('Dienste des Geräts: ' + l.map(s => s.uuid.slice(4, 8)).join(', ')); } catch (e) { this.log('Dienste nicht lesbar: ' + String((e && e.message) || e)); }
     const order = this.prefer === 'cps' ? [() => this.viaCps(server), () => this.viaFtms(server)] : [() => this.viaFtms(server), () => this.viaCps(server)];
     try { return await order[0](); } catch (e) { this.log('Erster Dienst nicht nutzbar: ' + String((e && e.message) || e)); }
     return await order[1]();
   }
-  // Nach einem Abbruch (z. B. weil eine andere App den Trainer greift) mehrmals neu verbinden
+  // Nach einem Abbruch (z. B. weil eine andere App den Trainer greift) mehrmals neu verbinden; es läuft immer nur eine Schleife (gen)
   async reconnect() {
-    for (let i = 1; i <= 6 && !this.manual; i++) {
+    const gen = this.gen;
+    for (let i = 1; i <= 6 && !this.manual && gen === this.gen; i++) {
       this.set('Verbindung verloren nach ' + this.count + ' Paketen. Verbinde neu (' + i + '/6) …');
-      await new Promise(r => setTimeout(r, 1200 * i)); if (this.manual) return;
-      try { const server = await this.dev.gatt.connect(); this.kind = await this.subscribe(server); this.connected = true; this.last = performance.now(); this.set('Wieder verbunden: ' + this.name + ' (' + this.kind + ').'); return; } catch (e) { this.lastError = String((e && e.message) || e); this.log('Versuch ' + i + ' fehlgeschlagen: ' + this.lastError); }
+      await new Promise(r => setTimeout(r, i === 1 ? 300 : 1200 * i)); if (this.manual || gen !== this.gen) return;
+      try { const server = await this.dev.gatt.connect(); this.kind = await this.subscribe(server, true); if (gen !== this.gen) return; this.connected = true; this.last = performance.now(); this.busy = false; this.set('Wieder verbunden: ' + this.name + ' (' + this.kind + ').'); return; } catch (e) { this.lastError = String((e && e.message) || e); this.log('Versuch ' + i + ' fehlgeschlagen: ' + this.lastError); }
     }
+    if (gen !== this.gen) return;
+    this.busy = false; this.connected = false;
     this.set('Getrennt (nach ' + this.count + ' Paketen). ' + (this.lastError ? 'Letzter Fehler: ' + this.lastError + '. ' : '') + 'Ursache oft: eine andere App oder ein Gerät (Wahoo-App, Zwift, Handy) hält die Verbindung. Alle schließen, Trainer kurz vom Strom nehmen, neu koppeln.');
   }
   // prefer: 'ftms' (Standard) oder 'cps' (Cycling Power zuerst)
   async connect(prefer) {
     if (prefer) this.prefer = prefer;
+    this.gen++; this.busy = false; this.connected = false; // laufende Wiederverbindung abbrechen
+    if (this.dev && this.handler) { try { this.dev.removeEventListener('gattserverdisconnected', this.handler); } catch (e) { /* egal */ } try { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* egal */ } }
     if (!this.supported) { this.set(this.browser === 'Firefox' ? 'Firefox kann kein Web Bluetooth. Bitte Chrome oder Edge nehmen.' : 'Dieser Browser kann kein Web Bluetooth (Chrome oder Edge nutzen).'); return false; }
     try {
       this.manual = false; this.count = 0; this.lastError = '';
       this.set('Suche Trainer … (Auswahlfenster des Browsers beachten), Dienst zuerst: ' + (this.prefer === 'cps' ? 'Cycling Power' : 'FTMS'));
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
       this.dev = dev; this.log('Gerät gewählt: ' + (dev.name || '(ohne Name)') + ', id ' + String(dev.id || '').slice(0, 8));
-      dev.addEventListener('gattserverdisconnected', () => { this.connected = false; this.log('Ereignis gattserverdisconnected nach ' + this.count + ' Paketen, manuell=' + this.manual); if (!this.manual) this.reconnect(); else this.set('Getrennt'); });
+      // connected bleibt während der Wiederverbindung wahr, damit das Fahrzeug nicht auf den Auto-Fahrer umschaltet
+      this.handler = () => { this.log('Ereignis gattserverdisconnected nach ' + this.count + ' Paketen, manuell=' + this.manual); if (this.manual) { this.connected = false; this.set('Getrennt'); } else if (!this.busy) { this.busy = true; this.reconnect(); } };
+      dev.addEventListener('gattserverdisconnected', this.handler);
       this.set('Verbinde mit ' + (dev.name || 'Trainer') + ' …');
       const server = await dev.gatt.connect(); this.log('GATT verbunden'); const kind = await this.subscribe(server);
       this.connected = true; this.name = dev.name || 'Trainer'; this.kind = kind; this.last = performance.now();
@@ -76,5 +83,5 @@ export class Trainer {
       const m = String((e && e.message) || e); this.lastError = m; this.set(/cancel|chosen/i.test(m) ? 'Abgebrochen: kein Gerät gewählt.' : 'Verbindung fehlgeschlagen: ' + m); return false;
     }
   }
-  disconnect() { this.manual = true; this.log('Trennen durch Nutzer'); try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* egal */ } this.connected = false; this.set('Getrennt'); }
+  disconnect() { this.manual = true; this.gen++; this.busy = false; this.log('Trennen durch Nutzer'); try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* egal */ } this.connected = false; this.set('Getrennt'); }
 }
