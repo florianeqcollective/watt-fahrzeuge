@@ -19,7 +19,7 @@ Stand 06.12.2026. Beide Gründer arbeiten über ihr eigenes Claude (die Bedienob
 7. Ändert eine Instanz Regeln oder Prozesse, steht das im Repo (ADR oder `docs/prozess.md`), damit die andere Instanz es beim nächsten Lesen findet.
 
 ## Wohin gehört eine Eingabe?
-Auftrag von Flo am 06.12.2026, 12:54 („du musst jetzt entscheiden, auf welcher Flugebene Eingaben von uns einzusortieren sind"). Die Ebenen unten hat Claude festgelegt; Flo hat sie nicht im Einzelnen geprüft. Ändert er sie, gilt seine Fassung.
+Auftrag von Flo am 06.12.2026, 12:54 („du musst jetzt entscheiden, auf welcher Flugebene Eingaben von uns einzusortieren sind"). Die Ebenen unten hat Claude festgelegt; Flo hat sie am 06.12.2026, 13:41 bestätigt („perfekt, so machen wir es").
 
 Gründer sprechen in einem Gespräch, ohne eine Ablage zu nennen. Die KI ordnet jede Eingabe einer Ebene zu. Die Ebenen gehen von oben (Strategie) nach unten (Code). Die Ebene entscheidet über den Ort.
 
