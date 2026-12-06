@@ -36,3 +36,22 @@ Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung gekl
 - **Ausstieg und Einstieg:** Was passiert mit den Punkten, wenn jemand nach einer Challenge aufhört oder später dazukommt?
 - **Gesamtbelastung:** Wie viele Challenges hintereinander sind vertretbar, und wie sorgt der Kern dafür, dass die Endlosfolge nicht überlastet (ADR-0008)?
 - **Tutorial:** Pflicht beim ersten Start, jederzeit wiederholbar?
+
+## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
+Quelle: Flo, 06.12.2026, 13:50. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Der Inhalt liegt Claude nicht vor, die Seite ist für Claude gesperrt. Was hier steht, gibt nur wieder, was Flo dazu gesagt hat.
+
+**Richtung (Flo):** Der Stil der Fahrzeuge und ihr Verhalten in dem Beitrag gefällt ihm sehr. Das Spiel orientiert sich nur daran und baut es **nicht nach**: eigene Fahrzeuge, eigene Gestaltung.
+
+**Ideen (Flo, noch nicht entschieden):**
+- Beim Schalten schaltet auch der Fahrer im Fahrzeug sichtbar mit („witzig").
+- Eine weiche Federung lässt die Fahrzeuge schön anzusehen wirken und macht das Verhalten zu etwas komplett anderem als ein Fahrrad. Das stützt QR-08 (eigenständiger Spielcharakter).
+
+**Einordnung (Vorschlag Claude, nicht entschieden):**
+- Betrifft Darstellung und Gefühl (`src/render/vehicles.js`), nicht die Spielregeln. Die Fahrphysik in `src/core` bleibt davon unberührt; Federung wäre reine Optik.
+- Der Fahrer im Fahrzeug braucht ein Signal vom Spielkern, wann geschaltet wird. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden.
+- Wichtig: kein Nachbau von Figuren, Fahrzeugen oder Gestaltung des Beitrags. Eigene Entwürfe.
+
+**Offene Fragen:**
+- Was bedeutet Schalten im Spiel: echte Gangwahl, Kadenzwechsel, Sprint?
+- Wie sieht der Fahrer aus, ohne wie ein Radfahrer zu wirken (QR-08)?
+- Welche Fahrzeuge bekommen eine Federung, alle vier?

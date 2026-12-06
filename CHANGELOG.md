@@ -7,7 +7,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Produktvision erweitert um die Party-Sitzung (Endlosfolge von Challenges, gemeinsame Sitzung, Sprachchat, Punkte, Tutorial) und den eigenständigen Spielcharakter.
 - Backlog: FR-18 bis FR-21 (Sprachchat, Sitzung, Punkte, Tutorial), QR-07 (verantwortungsvolle Belastung), QR-08 (eigenständiger Spielcharakter).
 - ADR-0008: Verantwortungsvolle Belastung als Kernprinzip (Grenzwerte noch offen).
-- Ideenkiste: I-02 (Abstimmung über die nächste Challenge), I-03 (offene Fragen zur Sitzung); I-01 abgegrenzt.
+- Ideenkiste: I-02 (Abstimmung über die nächste Challenge), I-03 (offene Fragen zur Sitzung), I-04 (Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung); I-01 abgegrenzt.
 - Risiken R-11 (Sprachchat) und R-12 (Verträglichkeit der heutigen Challenges) neu, R-01 auf den Wahoo Kickr des Gründers angepasst.
 - Scope: Sprachchat ist nicht mehr außerhalb des Scopes.
 
