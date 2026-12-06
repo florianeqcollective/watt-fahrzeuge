@@ -8,12 +8,14 @@ Geschwindigkeit vor Review. Direkt auf `main` zu pushen ist erlaubt. Das Tor ist
 ## Was immer gilt (auditrelevant)
 | Pflicht | Wie nachweisbar |
 |---|---|
-| Anforderungen aktuell | `docs/req42/03-backlog.md`: ID, Status, Nachweis; `npm run docs:check` prüft Einträge |
+| Anforderungen aktuell | `docs/req42/03-backlog.md`: ID, Status, Nachweis (Test) und Code; `npm run docs:check` prüft Einträge und dass alle genannten Dateien existieren |
+| Rückverfolgbarkeit Anforderung → Test → Code | Spalten Nachweis und Code im Backlog; `docs:check` meldet, welche Anforderungen nur manuell belegt sind (Liste „Lücken im Nachweis" im Backlog) |
+| Ziele nur an einer Stelle | Geschäfts- und Projektziele nur in `produktlabor/docs/fahrzeugspiel/roadmap.md`; dieses Repo enthält nur Produktanforderungen |
 | Architektur aktuell | `docs/arc42/` und neue ADR bei Entscheidungen mit Folgen |
 | Tests für Logik | `tests/`, CI-Lauf bei jedem Push |
 | Doku mit jeder Codeänderung | CI-Job `docs-guard` bei PRs, bei direkten Pushes Selbstverpflichtung laut Definition of Done |
 | Änderungsverlauf | Git-Historie, Conventional Commits, `CHANGELOG.md` |
-| Rückverfolgbarkeit | Commit-Nachricht nennt die Anforderungs-ID, z. B. `feat(core): Kraft-Tor (FR-06)` |
+| Commit-Bezug | Commit-Nachricht nennt die Anforderungs-ID, z. B. `feat(core): Kraft-Tor (FR-06)` |
 | Keine Geheimnisse im Repo | Regel in AGENTS.md; `SECURITY.md` |
 
 ## Releases
@@ -26,4 +28,4 @@ Dependabot prüft wöchentlich. **Major-Updates sind gesperrt** (Konfiguration i
 Sobald eines davon eintritt: externe Nutzer, Konten oder Mehrspieler, Bezahlmodell, Förderantrag, mehr als drei Mitwirkende. Dann: Branch-Schutz mit Pflicht-Check und Review, Lizenz, Datenschutzkonzept (R-10), Browser-Rauchtest in der CI (R-06).
 
 ## Ehrlich: was heute fehlt
-Kein Review, keine Lizenz, keine automatischen Tests der Darstellung, Bluetooth nie mit echtem Trainer geprüft, Balance nur mit Bots belegt. Siehe [arc42 Kapitel 11](arc42/11-risiken-schulden.md).
+Kein Review, keine Lizenz, keine automatischen Tests der Darstellung, Bluetooth nie mit echtem Trainer geprüft, Balance nur mit Bots belegt, mehrere Anforderungen nur manuell belegt (siehe Backlog). Siehe [arc42 Kapitel 11](arc42/11-risiken-schulden.md).

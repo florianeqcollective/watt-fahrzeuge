@@ -8,6 +8,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Dependabot sperrt Major-Updates.
 - Ideenkiste angelegt (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
 - Verweis auf eine fremde Website entfernt: Das Repo ist eigenständig und hat keine Verbindung zu anderen Projekten.
+- Vision und Stakeholder enthalten keine Geschäftsziele mehr; diese stehen nur in der Roadmap des privaten Repos `produktlabor`.
+- Backlog: neue Spalte „Code" und Liste der Lücken im Nachweis. Damit ist die Kette Anforderung → Test → Code für alle umgesetzten Anforderungen dokumentiert.
+
+### Geändert
+- `npm run docs:check` verlangt bei umgesetzten Anforderungen einen Code-Verweis, prüft, dass die Dateien existieren, und meldet Anforderungen ohne automatischen Test.
 
 ## [0.3.0] - 2026-12-06
 ### Hinzugefügt
