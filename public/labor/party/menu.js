@@ -42,7 +42,7 @@ export class Menu {
 
   // ---------- Start ----------
   r_start(el) {
-    el.innerHTML = `<div class="wrap"><h1 class="logo">Watt-Fahrzeuge<small>Smarttrainer-Party · Prototyp</small></h1>
+    el.innerHTML = `<div class="wrap"><h1 class="logo"><svg viewBox="0 0 280 150" role="img" aria-label="Wattzzz Up"><text aria-hidden="true" x="140" y="72" font-size="44" textLength="240" lengthAdjust="spacingAndGlyphs">WATTZZZ</text><text aria-hidden="true" class="up" x="140" y="128" font-size="52">UP</text></svg><small>Smarttrainer-Party · Prototyp</small></h1>
 <p class="sub">Tritt in die Pedale, dein Fahrzeug fährt. Hinten gibt es mehr Hilfen, vorn nur kleine. Überholen geht von selbst, Windschatten gibt es obendrauf.</p>
 <div class="menu">
 <button class="btn main" id="mFriends">Mit Freunden fahren</button>
