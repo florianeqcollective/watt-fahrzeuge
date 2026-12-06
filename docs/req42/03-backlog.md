@@ -23,7 +23,7 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-15 | Geister aufgezeichneter Fahrten | später | | |
 | FR-16 | Intervall-Missionen | später | | |
 | FR-17 | Trainer-Widerstand passend zur Steigung steuern | später | | |
-| FR-18 | Sprachchat: Teilnehmende einer Sitzung sprechen per Mikrofon und hören per Tonausgabe miteinander, auch schon im Menü (Quelle: Flo, 06.12.2026, 13:47) | geplant | | |
+| FR-18 | Sprachchat: Die Teilnehmenden einer Sitzung können miteinander **sprechen** (Mikrofon, Tonausgabe), auch schon im Menü. Ein reiner Textchat genügt nicht, das Sprechen ist wichtig (Quelle: Flo, 06.12.2026, 13:47 und 13:52) | geplant | | |
 | FR-19 | Sitzung als Endlosfolge: Teilnehmende sind gemeinsam in einer Sitzung, nach jeder Challenge folgen Rangliste und Punkte, danach macht jede Person die nächste Challenge mit oder hört auf, jederzeit nach einer Challenge (Quelle: Flo, 13:47) | geplant | | |
 | FR-20 | Punkte: Jede Challenge vergibt Punkte, die über die Sitzung gesammelt werden und in der Rangliste stehen (Quelle: Flo, 13:47; Punktelogik offen) | geplant | | |
 | FR-21 | Tutorial: erklärt die Steuerung und was Kadenz ist und lässt alles ausprobieren, damit man ein Gefühl für die Spielmechanik bekommt (Quelle: Flo, 13:47) | geplant | | |
