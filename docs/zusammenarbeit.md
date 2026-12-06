@@ -18,6 +18,24 @@ Stand 06.12.2026. Beide Gründer arbeiten über ihr eigenes Claude (die Bedienob
 6. **Gründern am Ende kurz berichten:** was geändert wurde, wo es liegt, was offen ist. Keine Prozessdetails, solange alles seinen Gang geht.
 7. Ändert eine Instanz Regeln oder Prozesse, steht das im Repo (ADR oder `docs/prozess.md`), damit die andere Instanz es beim nächsten Lesen findet.
 
+## Wohin gehört eine Eingabe? (Entscheidung Claude, bestätigt von Flo am 06.12.2026, 12:54)
+Gründer sprechen in einem Gespräch, ohne eine Ablage zu nennen. Die KI ordnet jede Eingabe einer Ebene zu. Die Ebenen gehen von oben (Strategie) nach unten (Code). Die Ebene entscheidet über den Ort.
+
+| Ebene | Worum es geht | Ort |
+|---|---|---|
+| 1 Strategie und Geschäft | Ziele, Termine, Entscheidungstore, Markt, Geld, Preise, Förderung, Name und Marke, Team | Repo `produktlabor`: Entscheidungen mit Datum, Uhrzeit und Person in `docs/fahrzeugspiel/roadmap.md`, Details im passenden Fachdokument. **Nie ins öffentliche Spiel-Repo.** |
+| 2 Produktverhalten | Was das Spiel können oder wie gut es sein muss | `docs/req42/03-backlog.md` (FR oder QR). Noch nicht Entschiedenes in die [Ideenkiste](req42/05-ideenkiste.md). |
+| 3 Entscheidung mit Folgen | Technik, Architektur, Spielmechanik mit langer Wirkung, Abhängigkeiten | neue ADR unter `docs/adr/` und Eintrag in `docs/arc42/09-entscheidungen.md` |
+| 4 Umsetzung | Code, Tests, Werte, Optik | `src/`, `tests/`; danach Backlog (Status, Nachweis, Code) und `CHANGELOG.md` |
+| 5 Zusammenarbeit und Prozess | Rollen, Regeln, Ablauf | `docs/prozess.md`, diese Datei, `AGENTS.md` |
+
+Regeln beim Einsortieren:
+- **Eine Eingabe kann mehrere Ebenen betreffen.** Dann wird sie aufgeteilt: Jede Ebene bekommt ihren Teil, die Teile verweisen per ID oder Link aufeinander. Beispiel: „Party-Modus mit Mario-Kart-Logik" ist eine Idee (Ebene 2, Ideenkiste), die Entscheidung darüber, wann sie getestet wird, ist Ebene 1 (Roadmap).
+- **Im Zweifel die höhere, vertraulichere Ebene.** Wer unsicher ist, ob etwas Geschäft oder Produkt ist, legt es in `produktlabor` ab. Von dort lässt es sich später ins Spiel-Repo übernehmen, umgekehrt nicht ungeschehen machen.
+- **Unentschieden bleibt unentschieden.** Es kommt in die Ideenkiste oder unter „Offen" in der Roadmap, nie als Anforderung.
+- **Jeder Beschluss eines Gründers wird festgehalten**, mit Datum, Uhrzeit und Person, an dem Ort seiner Ebene.
+- Hat die KI die Ebene falsch gewählt, verschiebt sie die Einträge im nächsten Commit und zieht Verweise nach.
+
 ## Zwei Repositories
 | Repo | Inhalt | Sichtbarkeit |
 |---|---|---|

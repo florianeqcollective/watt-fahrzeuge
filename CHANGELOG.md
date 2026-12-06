@@ -3,16 +3,7 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/) (vor 1.0 ohne Garantie).
 
 ## [Unveröffentlicht]
-### Dokumentation
-- Entwicklungsprozess der Prototypphase (`docs/prozess.md`, ADR-0007: kein Review-Zwang, CI als Tor), Zusammenarbeit über Claude als Bedienoberfläche (`docs/zusammenarbeit.md`), `SECURITY.md`.
-- Dependabot sperrt Major-Updates.
-- Ideenkiste angelegt (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
-- Verweis auf eine fremde Website entfernt: Das Repo ist eigenständig und hat keine Verbindung zu anderen Projekten.
-- Vision und Stakeholder enthalten keine Geschäftsziele mehr; diese stehen nur in der Roadmap des privaten Repos `produktlabor`.
-- Backlog: neue Spalte „Code" und Liste der Lücken im Nachweis. Damit ist die Kette Anforderung → Test → Code für alle umgesetzten Anforderungen dokumentiert.
-
-### Geändert
-- `npm run docs:check` verlangt bei umgesetzten Anforderungen einen Code-Verweis, prüft, dass die Dateien existieren, und meldet Anforderungen ohne automatischen Test.
+Noch nichts.
 
 ## [0.3.0] - 2026-12-06
 ### Hinzugefügt
@@ -25,12 +16,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Z1-Pflicht im Menü: Das Menü wird nur beim lockeren Treten aktiv.
 - Cyberpunk-Comic-Optik mit Konturen, Neon, Stadt und Bloom.
 - Dokumentation nach req42 und arc42, ADRs, AGENTS.md.
+- Entwicklungsprozess der Prototypphase (`docs/prozess.md`, ADR-0007: kein Review-Zwang, CI als Tor), Zusammenarbeit über Claude als Bedienoberfläche mit Regel, welche Eingabe wohin gehört (`docs/zusammenarbeit.md`), `SECURITY.md`.
+- Ideenkiste (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
+- Backlog mit Spalte „Code" und Liste der Lücken im Nachweis. Damit ist die Kette Anforderung → Test → Code für alle umgesetzten Anforderungen dokumentiert.
+- Dependabot sperrt Major-Updates.
 
 ### Geändert
 - Fahrzeuge wirken nur noch wenige Prozent (ADR-0003), Kadenzverlust höchstens 3 %.
+- `npm run docs:check` verlangt bei umgesetzten Anforderungen einen Code-Verweis, prüft, dass die Dateien existieren, und meldet Anforderungen ohne automatischen Test.
+- Vision und Stakeholder enthalten keine Geschäftsziele mehr; diese stehen nur in der Roadmap des privaten Repos `produktlabor`.
+
+### Entfernt
+- Verweis auf eine fremde Website: Das Repo ist eigenständig und hat keine Verbindung zu anderen Projekten.
 
 ### Bekannt
-- Bluetooth-Anbindung ist weiterhin nicht mit einem echten Trainer getestet.
+- Bluetooth-Anbindung ist nicht mit einem echten Trainer getestet.
+- Balance nur mit Bots belegt, keine Lizenz, keine automatischen Tests der Darstellung (siehe `docs/prozess.md` und arc42 Kapitel 11).
+- `npm audit` zeigt Funde in alten Entwicklungsabhängigkeiten; nicht erneut bewertet.
 
 ## [0.2.0] und früher
 Frühe Prototypen als einzelne HTML-Datei (nicht mehr gepflegt, nicht Teil dieses Repos).
