@@ -1,5 +1,5 @@
 // Smarttrainer per Web Bluetooth (FTMS oder Cycling Power). Läuft nur in Chrome, Edge, Opera (Desktop/Android).
-// Firefox und Safari bieten Web Bluetooth nicht an. Mit echtem Gerät (Kickr Core) erster Test 06.12.2026: Verbindung steht, trennt aber alle paar Sekunden, auch in chrome://bluetooth-internals (Ursache offen, Issue #7).
+// Firefox und Safari bieten Web Bluetooth nicht an. Mit echtem Gerät (Kickr Core) erster Test 06.12.2026: Verbindung steht, trennt aber ca. 5 s nach dem FTMS-Abonnement (Ursache offen).
 const FTMS = 0x1826, CPS = 0x1818, INDOOR_BIKE_DATA = 0x2ad2, CPM = 0x2a63, FTMS_CONTROL = 0x2ad9;
 
 // FTMS Indoor Bike Data (0x2AD2)
@@ -29,8 +29,8 @@ export class Trainer {
   get supported() { return typeof navigator !== 'undefined' && !!navigator.bluetooth; }
   get browser() { const u = navigator.userAgent; return /Firefox/i.test(u) ? 'Firefox' : /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Chrome|Chromium/i.test(u) ? 'Chrome' : /Safari/i.test(u) ? 'Safari' : 'diesem Browser'; }
   on(f) { this.listeners.push(f); }
-  // Log mit Zeitstempel (letzte 300 Zeilen), jede Statusmeldung landet automatisch darin
-  log(m) { this.lines.push(new Date().toISOString().slice(11, 23) + ' ' + m); if (this.lines.length > 300) this.lines.shift(); }
+  // Log mit Zeitstempel (letzte 1500 Zeilen), jede Statusmeldung landet automatisch darin
+  log(m) { this.lines.push(new Date().toISOString().slice(11, 23) + ' ' + m); if (this.lines.length > 1500) this.lines.shift(); }
   dump() { return ['Watt-Fahrzeuge Trainer-Log', 'Browser: ' + (typeof navigator !== 'undefined' ? navigator.userAgent : '?'), 'Plattform: ' + (typeof navigator !== 'undefined' ? navigator.platform : '?'), 'Gerät: ' + (this.name || '-') + ', Dienst: ' + (this.kind || '-') + ', gewünscht: ' + this.prefer + ', Pakete: ' + this.count, 'Letzter Fehler: ' + (this.lastError || '-'), '---', ...this.lines].join('\n'); }
   set(st) { this.status = st; this.log(st); this.listeners.forEach(f => f(st)); }
   // Letzte Werte; nach 7 s ohne Daten Null (überbrückt kurze Abbrüche der Funkverbindung)
@@ -40,7 +40,7 @@ export class Trainer {
     if (r.power !== undefined) this.power = Math.max(0, r.power); if (r.cadence !== undefined) this.cadence = Math.max(0, r.cadence);
     if (this.count <= 5 || this.count % 10 === 0 || gap > 2000) this.log('Paket ' + this.count + ': ' + (r.power !== undefined ? r.power + ' W' : 'keine Leistung') + ', ' + (r.cadence !== undefined ? Math.round(r.cadence) + ' rpm' : 'keine Kadenz') + ', Abstand ' + gap + ' ms');
   }
-  // Testmodus wie Zwift/MyWhoosh: Control Point abonnieren (Indications), "Request Control" (0x00) senden und danach den Widerstand senken (Zielwiderstand 0, Gefälle -3 %)
+  // Testmodus wie Zwift/MyWhoosh: Control Point abonnieren (Indications) und "Request Control" (0x00) senden; senkt danach den Widerstand (Zielwiderstand 0, Gefälle -3 %)
   async requestControl(s) {
     try {
       const cp = await s.getCharacteristic(FTMS_CONTROL);
@@ -62,7 +62,7 @@ export class Trainer {
     try { return await order[0](); } catch (e) { this.log('Erster Dienst nicht nutzbar: ' + String((e && e.message) || e)); }
     return await order[1]();
   }
-  // Nach einem Abbruch (z. B. weil eine andere App den Trainer greift) mehrmals neu verbinden; es läuft immer nur eine Schleife (gen)
+  // Nach einem Abbruch (z. B. weil eine andere App den Trainer greift) mehrmals neu verbinden
   async reconnect() {
     const gen = this.gen;
     for (let i = 1; i <= 6 && !this.manual && gen === this.gen; i++) {
@@ -85,8 +85,7 @@ export class Trainer {
       this.set('Suche Trainer … (Auswahlfenster des Browsers beachten), Dienst zuerst: ' + (this.prefer === 'cps' ? 'Cycling Power' : this.prefer === 'ctl' ? 'FTMS mit Steuerungsanfrage' : 'FTMS'));
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
       this.dev = dev; this.log('Gerät gewählt: ' + (dev.name || '(ohne Name)') + ', id ' + String(dev.id || '').slice(0, 8));
-      // connected bleibt während der Wiederverbindung wahr, damit das Fahrzeug nicht auf den Auto-Fahrer umschaltet
-      this.handler = () => { this.log('Ereignis gattserverdisconnected nach ' + this.count + ' Paketen, manuell=' + this.manual); if (this.manual) { this.connected = false; this.set('Getrennt'); } else if (!this.busy) { this.busy = true; this.reconnect(); } };
+      this.handler = () => { this.log('Ereignis gattserverdisconnected nach ' + this.count + ' Paketen, manuell=' + this.manual); if (this.manual) { this.connected = false; this.set('Getrennt'); } else if (!this.busy) { this.busy = true; this.reconnect(); } }; // connected bleibt während der Wiederverbindung wahr, damit das Fahrzeug nicht auf den Auto-Fahrer umschaltet
       dev.addEventListener('gattserverdisconnected', this.handler);
       this.set('Verbinde mit ' + (dev.name || 'Trainer') + ' …');
       const server = await dev.gatt.connect(); this.log('GATT verbunden'); const kind = await this.subscribe(server);
