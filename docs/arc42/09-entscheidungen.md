@@ -12,3 +12,4 @@ Jede Entscheidung steht als eigene Datei im Verzeichnis [adr](../adr/README.md).
 | [0006](../adr/0006-hosting-github-pages.md) | Hosting auf GitHub Pages |
 | [0007](../adr/0007-prototypphase-ohne-review-zwang.md) | Prototypphase ohne Review-Zwang |
 | [0008](../adr/0008-verantwortungsvolle-belastung.md) | Verantwortungsvolle Belastung als Kernprinzip (Grenzwerte offen) |
+| [0009](../adr/0009-browser-3d-bleibt.md) | Bei Browser-3D (three.js) bleiben, Unity zurückgestellt |
