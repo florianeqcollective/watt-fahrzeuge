@@ -1,0 +1,39 @@
+// Konstanten, Fahrertypen, Power-Up-Regeln und Einstellungen (alles an einer Stelle, damit Balancing leicht fällt).
+export const zoneOf = r => r < 0.55 ? 1 : r < 0.76 ? 2 : r < 0.91 ? 3 : r < 1.06 ? 4 : r < 1.21 ? 5 : r < 1.51 ? 6 : 7;
+export const ZCOL = ['', '#9aa3b5', '#38c8ff', '#46d36b', '#ffd21f', '#ff9a1f', '#ff4d4d', '#c04dff'];
+
+// Schaltung: 13 Gänge, Entfaltung (Spielmeter pro Kurbelumdrehung)
+export const GEARS = Array.from({ length: 13 }, (_, i) => 3.2 * Math.pow(1.17, i));
+
+// Fahrertypen: ftp in Watt, pace = Anteil der FTP auf der Geraden, wp = W' in kJ, cad = Wunschkadenz,
+// sprint = Neigung zu Sprints (0..1), skill = Kurvenmut (0.9..1.1)
+export const RIDERS = [
+  { id: 'diesel', name: 'Diesel', ftp: 290, pace: 0.86, wp: 16, cad: 86, sprint: 0.15, skill: 1.0, col: '#ff7a1f' },
+  { id: 'kletterer', name: 'Zack', ftp: 255, pace: 0.9, wp: 21, cad: 94, sprint: 0.35, skill: 0.97, col: '#2fd5ff' },
+  { id: 'sprinter', name: 'Blitzi', ftp: 270, pace: 0.8, wp: 28, cad: 98, sprint: 0.85, skill: 1.03, col: '#ff2e9a' },
+  { id: 'allrounder', name: 'Mo', ftp: 260, pace: 0.87, wp: 20, cad: 90, sprint: 0.4, skill: 1.0, col: '#46d36b' },
+  { id: 'taktiker', name: 'Lena', ftp: 235, pace: 0.89, wp: 24, cad: 92, sprint: 0.55, skill: 1.05, col: '#c04dff' },
+  { id: 'tempo', name: 'Kuno', ftp: 310, pace: 0.82, wp: 14, cad: 82, sprint: 0.2, skill: 0.93, col: '#ffd21f' },
+  { id: 'rolli', name: 'Rolli', ftp: 245, pace: 0.84, wp: 18, cad: 90, sprint: 0.3, skill: 1.0, col: '#8d83b5' }
+];
+export const BOT_NAMES = ['Nova', 'Pixel', 'Turbo', 'Mira', 'Kiko', 'Flash', 'Bolt', 'Luna', 'Rex', 'Zora', 'Chip', 'Nele'];
+export const COLORS = ['#ff2e9a', '#ffd21f', '#2fd5ff', '#46d36b', '#ff7a1f', '#c04dff', '#ffffff', '#ff4d4d'];
+
+// Aufgaben (Power-Ups) – Verfügbarkeit hängt von der Position ab (p = 0 vorn … 1 hinten)
+export const GOALS = {
+  sprint: { id: 'sprint', name: 'Sprint', ico: '⚡', minP: 0.5, win: 14, text: 'Sprinte über 120 % FTP', reward: 'Boost' },
+  interval: { id: 'interval', name: 'Intervall', ico: '🛡', minP: 0.25, win: 50, text: '30 s in Zone 4 bleiben', reward: 'Schild' },
+  cadence: { id: 'cadence', name: 'Kadenz', ico: '🌀', minP: 0, win: 34, text: 'Kadenz im Bereich halten', reward: 'Sog' }
+};
+// Stärke der Belohnung: vorn schwach, hinten stark
+export const strength = p => 0.4 + 0.9 * p;
+export const OFFER_EVERY = [13, 17];   // Sekunden zwischen Angeboten
+export const FAIL_COOLDOWN = 7;
+export const POINTS = [10, 7, 5, 4, 3, 2, 1, 1];
+export const MINUTES = [5, 7, 10];
+
+// Einstellungen (localStorage, wenn möglich)
+const KEY = 'watt-fahrzeuge-party-v1';
+export const defaults = () => ({ name: 'Du', ftp: 250, weight: 75, minutes: 7, bots: 5, night: null, quality: 'auto', hud: true, sound: false, steady: 1, color: '#ff2e9a', veh: 2, track: 0, drive: 'auto', friends: ['Anna', 'Ben', 'Chris'] });
+export function loadSettings() { const d = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return Object.assign(d, o); } catch (e) { return d; } }
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignorieren */ } }

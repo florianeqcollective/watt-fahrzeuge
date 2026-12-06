@@ -1,0 +1,164 @@
+// Rennlogik (ohne Darstellung): Fahrer, Physik, Überholen, Windschatten, positionsabhängige Aufgaben, Rundenzählung.
+import { VEH } from './vehicles.js';
+import { Brain } from './bots.js';
+import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const rnd = (a, b) => a + Math.random() * (b - a);
+export const STEP = 1 / 60;
+
+export class Racer {
+  constructor(o) {
+    Object.assign(this, { id: o.id, name: o.name, isPlayer: !!o.isPlayer, vi: o.vi, color: o.color, num: o.num, type: o.type });
+    this.veh = VEH[o.vi]; this.brain = new Brain(o.type, { ftp: o.ftp });
+    this.s = 0; this.lat = 0; this.latT = 0; this.v = 0; this.lap = 1; this.finished = false; this.finishT = 0; this.place = 0; this.points = 0;
+    this.ax = 0; this.alat = 0; this.steer = 0; this.rank = 1; this.drafting = 0; this.trace = [];
+    this.fx = { boost: 0, shield: 0, sog: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]) * 0.6; this.cool = 0;
+    this.stats = { overtakes: 0, goals: 0, fails: 0, draftT: 0 }; this.ftp = this.brain.ftp; this.manualR = null; this.last = this.brain.out;
+    this.gT = 0; this.lastRank = 1;
+  }
+}
+
+export class Race {
+  constructor(track, opts) {
+    this.track = track; this.laps = opts.laps; this.total = opts.laps * track.LEN; this.R = []; this.t = -opts.countdown; this.countdown = opts.countdown; this.events = []; this.done = false; this.finishOrder = [];
+    this.go = false; this.after = 0; this.listeners = [];
+  }
+  add(r) { this.R.push(r); return r; }
+  grid() {
+    // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
+    const n = this.R.length; this.R.forEach((r, i) => { r.p01 = n > 1 ? i / (n - 1) : 0; r.s = -(8 + Math.floor(i / 2) * 12 + (i % 2) * 5); r.lat = (i % 2 ? 1 : -1) * 2.3; r.latT = r.lat; r.v = 0; r.tr = 0; });
+  }
+  emit(text, kind, who) { const e = { t: this.t, text, kind: kind || 'info', who }; this.events.push(e); if (this.events.length > 40) this.events.shift(); this.listeners.forEach(f => f(e)); }
+  // Zeit, zu der Fahrer r die Marke k (alle 10 m) überschritten hat
+  timeGap(me, ahead) { // Abstand in Sekunden anhand der Spur: Wann war der Vordermann dort, wo ich jetzt bin?
+    const k = Math.floor(me.s / 10); const ta = ahead.trace[k]; if (ta == null) return (ahead.s - me.s) / Math.max(ahead.v, 8); return Math.max(0, this.t - ta);
+  }
+  ranking() { return this.R.slice().sort((a, b) => (b.finished && a.finished) ? a.finishT - b.finishT : b.finished ? 1 : a.finished ? -1 : b.s - a.s); }
+
+  step(dt) {
+    const tr = this.track; this.t += dt;
+    if (this.t < 0) { this.R.forEach(r => { r.last = r.brain.update(dt, { v: 0, kAhead: 0, goal: null, rank01: 0, start: false, manualR: r.manualR != null ? r.manualR : 0.0 }); }); return; }
+    if (!this.go) { this.go = true; this.emit('LOS!', 'go'); }
+    const rk = this.ranking(); const n = rk.length;
+    rk.forEach((r, i) => { r.rank = i + 1; r.p01 = n > 1 ? i / (n - 1) : 0; });
+    const A = {}; const Bt = {};
+    for (const r of this.R) {
+      if (r.finished) { r.v = Math.max(0, r.v - 8 * dt); r.s += r.v * dt; continue; }
+      const veh = r.veh;
+      const topE = 1 + (veh.top - 1) * 0.45, handE = 1 + (veh.hand - 1) * 0.6, accE = 1 + (veh.acc - 1) * 0.6;
+      // Aufgaben
+      this.goals(r, dt, rk);
+      // Antrieb
+      const kA = tr.kmaxAhead(r.s, Math.max(30, r.v * 2.6));
+      const startPhase = this.t < 4.5;
+      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: r.goal, rank01: r.p01, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR });
+      r.last = o;
+      let rr = o.r;
+      // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
+      let draft = 0, lead = null;
+      for (const q of this.R) { if (q === r || q.finished) continue; const ds = q.s - r.s; if (ds > 1.5 && ds < 15 && Math.abs(q.lat - r.lat) < 2.3) { const d = (1 - ds / 15) * (1 - Math.abs(q.lat - r.lat) / 2.6); if (d > draft) { draft = d; lead = q; } } }
+      if (r.fx.sog > 0) draft = Math.max(draft, 0.9 * veh.sogMul);
+      r.drafting += (draft - r.drafting) * Math.min(1, dt * 4);
+      const effR = rr * (1 + 0.32 * r.drafting);
+      if (r.drafting > 0.2 && lead) r.stats.draftT += dt;
+      // Zielgeschwindigkeit
+      let vt = (6 + 22 * Math.pow(clamp(effR, 0, 2.4) * 0.9, 0.7)) * topE * (o.watts < 5 ? 0.0 : 1);
+      if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
+      if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
+      const kk = Math.abs(tr.at(r.s + r.v * 0.25).ks); const hand = handE * r.type.skill; const vc = kk > 1e-4 ? Math.sqrt(9 * hand / kk) : 99;
+      vt = Math.min(vt, vc * (r.fx.boost > 0 ? 1.06 : 1));
+      if (this.t < 0.4) vt = 0;
+      const a = clamp((vt - r.v) * 1.25 * accE, -9, 4.8 * accE);
+      r.ax = a; r.v = Math.max(0, r.v + a * dt);
+      r.s += r.v * dt;
+      // Spur-Zeit alle 10 m
+      const k = Math.floor(r.s / 10); while (r.trace.length <= k) r.trace.push(this.t);
+      // Effekt-Timer
+      for (const key of ['boost', 'shield', 'sog']) if (r.fx[key] > 0) r.fx[key] = Math.max(0, r.fx[key] - dt);
+      // Runden
+      const lap = Math.floor(Math.max(0, r.s) / tr.LEN) + 1;
+      if (lap > r.lap && lap <= this.laps) { r.lap = lap; if (r.isPlayer) this.emit('Runde ' + lap + ' von ' + this.laps, 'lap', r); }
+      if (r.s >= this.total) { r.finished = true; r.finishT = this.t - (r.s - this.total) / Math.max(r.v, 1); this.finishOrder.push(r); r.place = this.finishOrder.length; r.points = POINTS[Math.min(POINTS.length - 1, r.place - 1)]; this.emit(r.name + ' im Ziel (Platz ' + r.place + ')', 'finish', r); }
+    }
+    this.lanes(dt, rk);
+    // Rangwechsel melden (Überholen)
+    const rk2 = this.ranking(); rk2.forEach((r, i) => { const nr = i + 1; if (r.rank !== nr && !r.finished) { if (nr < r.lastRank && this.t - (r.gT || -9) > 2) { r.stats.overtakes++; r.gT = this.t; if (r.isPlayer) this.emit('Überholt! Platz ' + nr, 'pass', r); } } r.lastRank = nr; r.rank = nr; });
+    if (this.R.every(r => r.finished) || (this.finishOrder.length && this.finishOrder.some(r => r.isPlayer) && this.R.filter(r => !r.finished).length === 0)) this.done = true;
+    // Spieler fertig: Rest läuft noch kurz weiter
+    const pl = this.R.find(r => r.isPlayer); if (pl && pl.finished) { this.after += dt; if (this.after > 6) this.done = true; }
+    if (this.done && !this.sealed) this.seal();
+  }
+
+  // Wer beim Abpfiff noch fährt, bekommt Platz und Punkte nach aktuellem Stand
+  seal() { this.sealed = true; this.ranking().forEach((r, i) => { if (!r.finished) { r.place = i + 1; r.points = POINTS[Math.min(POINTS.length - 1, i)]; } }); }
+
+  // Aufgaben: Angebote nach Position, Fortschritt, Belohnung
+  goals(r, dt, rk) {
+    const o = r.last; const z = zoneOf(o.r); const p = r.p01 != null ? r.p01 : 0; const st = strength(p);
+    if (r.cool > 0) r.cool -= dt;
+    if (!r.goal) {
+      r.offerIn -= dt;
+      if (r.offerIn <= 0 && r.cool <= 0) {
+        const kinds = Object.values(GOALS).filter(g => p >= g.minP - 1e-6);
+        r.offer = { kinds: kinds.map(g => g.id), st, p, born: this.t }; (this.offerLog = this.offerLog || []).push({ p: +p.toFixed(2), k: r.offer.kinds.length, pl: r.isPlayer }); r.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]);
+        if (!r.isPlayer) this.accept(r, kinds[Math.floor(Math.random() * kinds.length)].id);
+        else if (r.autoPick) this.accept(r, kinds[Math.floor(Math.random() * kinds.length)].id);
+      }
+      if (r.offer && r.isPlayer && this.t - r.offer.born > 9) r.offer = null;
+      return;
+    }
+    const g = r.goal, def = GOALS[g.kind];
+    g.left -= dt;
+    if (g.kind === 'sprint') { if (o.r >= 1.2) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = r.veh.sprintNeed; }
+    else if (g.kind === 'interval') { if (z === 4) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.7); g.need = 30; }
+    else { const inR = Math.abs(o.cad - g.cadT) <= g.band && r.v > 6; if (inR) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = 18; }
+    g.ok = g.kind === 'sprint' ? o.r >= 1.2 : g.kind === 'interval' ? z === 4 : Math.abs(o.cad - g.cadT) <= g.band;
+    if (g.prog >= g.need) this.reward(r, g);
+    else if (g.left <= 0) { r.stats.fails++; if (r.isPlayer) this.emit(def.name + ' verpasst', 'fail', r); r.goal = null; r.cool = FAIL_COOLDOWN; }
+  }
+  accept(r, kind) {
+    if (!r.offer || r.goal || r.offer.kinds.indexOf(kind) < 0) return false;
+    const def = GOALS[kind]; const g = { kind, prog: 0, need: 1, left: def.win, st: r.offer.st, ok: false };
+    if (kind === 'cadence') { g.cadT = Math.round((r.type.cad + rnd(-6, 8)) / 5) * 5; g.band = 8; }
+    r.goal = g; r.offer = null; if (r.isPlayer) this.emit(def.name + ' gestartet', 'goal', r); return true;
+  }
+  reward(r, g) {
+    const def = GOALS[g.kind], st = g.st, v = r.veh; r.stats.goals++; r.stats[g.kind] = (r.stats[g.kind] || 0) + 1;
+    if (g.kind === 'sprint') { r.fx.boost = 3.2 * v.boostMul * (0.5 + st * 0.6); r.fx.boostK = 0.5 + 0.7 * st; }
+    else if (g.kind === 'interval') { r.fx.shield = 8 * v.shieldMul * (0.5 + st * 0.6); r.fx.shieldK = 0.5 + 0.9 * st; }
+    else { r.fx.sog = 8 * (0.5 + st * 0.6); }
+    this.emit(r.name + ': ' + def.reward + (st < 0.6 ? ' (schwach)' : st > 1.1 ? ' (stark)' : ''), 'reward', r);
+    r.goal = null; r.cool = 4;
+  }
+
+  // Spurwechsel, Überholen, weiche Trennung
+  lanes(dt, rk) {
+    const tr = this.track, maxL = tr.ROAD - 1.7;
+    for (const r of this.R) {
+      let want = r.pref != null ? r.pref : 0;
+      for (const q of this.R) {
+        if (q === r || q.finished) continue;
+        const ds = q.s - r.s;
+        if (ds > 0.5 && ds < 22 && Math.abs(q.lat - r.lat) < 2.6 && (q.v < r.v + 1.5 || ds < 8)) {
+          // Ausweichen: Seite mit mehr Platz
+          const left = q.lat + 2.9, right = q.lat - 2.9; const choice = (Math.abs(left) <= maxL && (Math.abs(right) > maxL || Math.abs(left - r.lat) <= Math.abs(right - r.lat))) ? left : right;
+          want = clamp(choice, -maxL, maxL); r.passing = this.t; break;
+        }
+      }
+      r.latT = want;
+      const rate = 2.6; const d = clamp(r.latT - r.lat, -rate * dt, rate * dt); r.lat = clamp(r.lat + d, -maxL, maxL);
+      r.steer = clamp(d / dt / 3, -1, 1) * 0.5 + clamp(tr.at(r.s).ks * r.v * 1.4, -1, 1) * 0.7;
+      r.alat = tr.at(r.s).ks * r.v * r.v * -0.5;
+    }
+    // Weiche Kollision: überlappende Fahrer werden getrennt, der hintere nimmt Tempo raus
+    for (let i = 0; i < this.R.length; i++) for (let j = i + 1; j < this.R.length; j++) {
+      const a = this.R[i], b = this.R[j]; if (a.finished || b.finished) continue;
+      const ds = a.s - b.s, dl = a.lat - b.lat;
+      if (Math.abs(ds) < 4.2 && Math.abs(dl) < 2.0) {
+        const back = ds < 0 ? a : b, front = ds < 0 ? b : a;
+        back.v = Math.min(back.v, front.v * 0.995 + 0.2); back.s = Math.min(back.s, front.s - 4.2 + 0.02);
+        const push = (2.0 - Math.abs(dl)) * 0.5 * (dl >= 0 ? 1 : -1); a.lat += push; b.lat -= push;
+      }
+    }
+  }
+}

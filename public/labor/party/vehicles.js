@@ -1,0 +1,244 @@
+// Fahrzeuge: Daten, Karosserien, Räder, gemeinsame Hilfen. Eigener Entwurf im Comic-Stil.
+const T = THREE;
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+export const V = (x, y, z) => new T.Vector3(x, y, z);
+export const Yv = new T.Vector3(0, 1, 0);
+export const Zv = new T.Vector3(0, 0, 1);
+
+const gm = new T.DataTexture(new Uint8Array([70, 140, 205, 255]), 4, 1, T.LuminanceFormat);
+gm.minFilter = gm.magFilter = T.NearestFilter; gm.needsUpdate = true;
+export const INK = new T.MeshBasicMaterial({ color: 0x07030f, side: T.BackSide });
+export const toon = (c, o) => new T.MeshToonMaterial(Object.assign({ color: c, gradientMap: gm }, o || {}));
+export const glowy = (c, k) => toon(c, { emissive: new T.Color(c).multiplyScalar(k == null ? 0.4 : k) });
+export const gradientMap = gm;
+
+export function inked(parent, mesh, k) {
+  const o = new T.Mesh(mesh.geometry, INK);
+  o.position.copy(mesh.position); o.rotation.copy(mesh.rotation);
+  o.scale.copy(mesh.scale).multiplyScalar(1 + (k == null ? 0.06 : k));
+  parent.add(o, mesh); return mesh;
+}
+export const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x || 0, y || 0, z || 0); return b; };
+export const ball = (r, m, x, y, z, sx, sy, sz) => { const b = new T.Mesh(new T.SphereGeometry(r, 16, 12), m); b.position.set(x || 0, y || 0, z || 0); if (sx) b.scale.set(sx, sy, sz); return b; };
+export const cylZ = (r1, r2, len, m, x, y, z) => { const b = new T.Mesh(new T.CylinderGeometry(r1, r2, len, 12).rotateX(Math.PI / 2), m); b.position.set(x || 0, y || 0, z || 0); return b; };
+export const cylX = (r, len, m, x, y, z) => { const b = new T.Mesh(new T.CylinderGeometry(r, r, len, 14).rotateZ(Math.PI / 2), m); b.position.set(x || 0, y || 0, z || 0); return b; };
+export const cylY = (r, len, m, x, y, z) => { const b = new T.Mesh(new T.CylinderGeometry(r, r, len, 10), m); b.position.set(x || 0, y || 0, z || 0); return b; };
+export const rot = (m, x, y, z) => { m.rotation.set(x || 0, y || 0, z || 0); return m; };
+export function link(m, a, b) {
+  const d = b.clone().sub(a); const len = d.length() || 1e-4;
+  m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(Yv, d.divideScalar(len)); m.scale.y = len;
+}
+
+export const M = {
+  dark: toon(0x1a1730), lime: glowy(0xc6ff3d, 0.25), glass: toon(0x8fe9ff, { emissive: 0x0a3a55 }), rubber: toon(0x15121f),
+  head: new T.MeshBasicMaterial({ color: 0xfff2b0 }), cy: new T.MeshBasicMaterial({ color: 0x48e8ff }),
+  red: new T.MeshBasicMaterial({ color: 0xff3b3b }), steel: toon(0x9aa3b8)
+};
+
+export const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+})();
+export const shadowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+  g.addColorStop(0, 'rgba(0,0,0,.65)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+})();
+
+function plate(n) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#f3f0ff'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#07030f'; x.fillRect(5, 5, 118, 54);
+  x.fillStyle = '#ffe9a8'; x.font = '900 44px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 64, 35);
+  return new T.Mesh(new T.PlaneGeometry(0.5, 0.25), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }));
+}
+
+// top = Endgeschwindigkeit, acc = Beschleunigung, hand = Lenkung/Kurvenhalt, mass = Gewicht
+// rz = hinteres Ende, plate = [Höhe], tail = [x, Höhe] der Rücklichter
+export const VEH = [
+  { id: 'koloss', name: 'Koloss', tag: 'Schwergewicht', tal: 'Talent: Schild hält doppelt so lang. Höchste Endgeschwindigkeit, aber träge am Start und schwer zu lenken.',
+    top: 1.2, acc: 0.55, hand: 0.6, mass: 1.7, boostMul: 0.9, sprintNeed: 4.5, shieldMul: 2, sogMul: 1, bumpMul: 0.6,
+    R: 0.8, w: 0.7, x: 1.35, z: 1.5, rest: 1.25, sx: 0.85, sy: 0.3, rings: 8, ringR: 0.13, lugs: true, hover: 0,
+    seat: [0, 0.72, 0.55], sc: 1.1, lean0: 0, pal: { a: 0xe0742b, b: 0x39414f, h: 0xf3f0ff, s: 0x3a3550 }, bubble: 3.4,
+    rz: 1.95, plate: 0.35, tail: [0.8, 0.5], flames: [[-0.65, 0.1, 2.1], [0.65, 0.1, 2.1]] },
+  { id: 'blitz', name: 'Blitz', tag: 'Startrakete', tal: 'Talent: Sprint-Aufgabe braucht nur 3 s. Spurtstark, aber niedrige Endgeschwindigkeit.',
+    top: 0.82, acc: 1.45, hand: 1.15, mass: 0.7, boostMul: 1.1, sprintNeed: 3, shieldMul: 1, sogMul: 1, bumpMul: 1.2,
+    R: 0.38, w: 0.36, x: 0.85, z: 0.95, rest: 0.52, sx: 0.55, sy: 0.15, rings: 5, ringR: 0.07, lugs: false, hover: 0,
+    seat: [0, 0.26, 0.28], sc: 0.9, lean0: 0.12, pal: { a: 0xffd21f, b: 0xf3f0ff, h: 0xffd21f, s: 0x2b2a6e }, bubble: 2.2,
+    rz: 1.1, plate: 0.1, tail: [0.3, 0.2], flames: [[-0.3, 0.14, 1.35], [0.3, 0.14, 1.35]] },
+  { id: 'wattbuggy', name: 'Wattbuggy', tag: 'Ausgeglichen', tal: 'Talent: keines, dafür keine Schwäche. Gut für den Einstieg.',
+    top: 1, acc: 1, hand: 1, mass: 1, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 1,
+    R: 0.52, w: 0.46, x: 1, z: 1.25, rest: 0.82, sx: 0.62, sy: 0.22, rings: 7, ringR: 0.095, lugs: false, hover: 0,
+    seat: [0, 0.3, 0.6], sc: 1, lean0: 0, pal: { a: 0x12c9b5, b: 0xff2e9a, h: 0xf3f0ff, s: 0x3b2a8f }, bubble: 2.8,
+    rz: 1.55, plate: 0.1, tail: [0.55, 0.2], flames: [[-0.35, 0.26, 1.95], [0.35, 0.26, 1.95]] },
+  { id: 'gleiter', name: 'Gleiter', tag: 'Schwebend', tal: 'Talent: Bodenwellen stören kaum, sehr gute Lenkung. Sonst mittlere Werte.',
+    top: 1, acc: 0.9, hand: 1.35, mass: 0.85, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 0.2,
+    R: 0.3, w: 0.5, x: 1.05, z: 1.3, rest: 0.98, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.45,
+    seat: [0, 0.2, 0.45], sc: 1, lean0: 0.05, pal: { a: 0xe9f6ff, b: 0x48e8ff, h: 0x48e8ff, s: 0x24407a }, bubble: 3,
+    rz: 2.2, plate: 0.05, tail: [0.5, 0.1], flames: [[-0.45, 0.05, 2.35], [0.45, 0.05, 2.35]] },
+  { id: 'gipfel', name: 'Gipfelstürmer', tag: 'Kletterer', tal: 'Talent: Kadenz-Aufgabe bringt stärkeren Windschatten. Hohe Federwege, schluckt Wellen.',
+    top: 0.88, acc: 1.1, hand: 0.95, mass: 1.2, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1.5, bumpMul: 0.4,
+    R: 0.68, w: 0.55, x: 1.25, z: 1.45, rest: 1.32, sx: 0.8, sy: 0.3, rings: 9, ringR: 0.11, lugs: true, hover: 0,
+    seat: [0, 0.5, 0.5], sc: 1, lean0: 0, pal: { a: 0x2f8f4e, b: 0xff8a1f, h: 0xff8a1f, s: 0x2a3a30 }, bubble: 3.2,
+    rz: 1.55, plate: 0.2, tail: [0.6, 0.25], flames: [[-0.5, -0.1, 1.95], [0.5, -0.1, 1.95]] },
+  { id: 'pfeil', name: 'Pfeil', tag: 'Windschnittig', tal: 'Talent: stärkerer Windschatten. Sehr schnell, aber lahm am Start und wenig Halt in Kurven.',
+    top: 1.25, acc: 0.7, hand: 0.75, mass: 0.8, boostMul: 1.05, sprintNeed: 4, shieldMul: 1, sogMul: 1.3, bumpMul: 1.3,
+    R: 0.42, w: 0.4, x: 1, z: 1.7, rest: 0.56, sx: 0.6, sy: 0.14, rings: 4, ringR: 0.07, lugs: false, hover: 0,
+    seat: [0, 0.14, 0.3], sc: 0.9, lean0: 0.55, pal: { a: 0xe8233a, b: 0xf3f0ff, h: 0xe8233a, s: 0x20202c }, bubble: 2.8,
+    rz: 2.0, plate: 0.12, tail: [0.2, 0.2], flames: [[-0.2, 0.12, 2.2], [0.2, 0.12, 2.2]] }
+];
+
+// Karosserie. colA überschreibt die Hauptfarbe (damit gleiche Modelle unterscheidbar bleiben).
+export function buildBody(v, colA, num) {
+  const body = new T.Group();
+  const add = (m, k) => inked(body, m, k);
+  const P = { a: toon(colA != null ? colA : v.pal.a), b: glowy(v.pal.b, 0.35), d: M.dark, l: M.lime };
+  const id = v.id;
+  if (id === 'wattbuggy') {
+    add(box(1.5, 0.42, 3.1, P.a)); add(box(1.25, 0.26, 1.1, P.a, 0, -0.04, -1.95)); add(box(1.8, 0.07, 0.55, P.b, 0, -0.2, -2.3), 0.12);
+    [-1, 1].forEach(s => {
+      add(box(0.28, 0.3, 1.4, P.b, s * 0.92, -0.02, 0.15)); add(box(0.05, 0.55, 0.8, P.b, s * 0.5, 0.62, 1.5), 0.12);
+      body.add(box(0.3, 0.1, 0.1, M.cy, s * 0.4, 0.04, -1.62));
+      add(cylZ(0.1, 0.13, 0.4, P.d, s * 0.35, 0.26, 1.7), 0.15);
+      add(box(0.06, 0.06, 0.5, P.d, s * 0.77, 0.35, -0.8), 0.2); add(box(0.12, 0.1, 0.12, P.b, s * 0.84, 0.4, -0.62), 0.2);
+      // Kotflügel, Rollkäfig-Streben, Scheinwerferringe
+      add(box(0.3, 0.05, 0.9, P.b, s * 0.95, 0.2, -1.35), 0.12);
+      add(box(0.05, 0.7, 0.05, P.l, s * 0.62, 0.62, 0.55), 0.3); add(box(0.05, 0.05, 0.9, P.l, s * 0.62, 0.98, 0.9), 0.3);
+      add(new T.Mesh(new T.TorusGeometry(0.1, 0.03, 6, 12), P.d)).position.set(s * 0.4, 0.04, -1.65);
+    });
+    add(cylX(0.3, 1.3, P.b, 0, 0.42, 1.3));
+    add(new T.Mesh(new T.TorusGeometry(0.66, 0.045, 8, 22, Math.PI), P.l), 0.25).position.set(0, 0.2, 0.78);
+    add(box(0.62, 0.12, 0.6, P.d, 0, 0.26, 0.6)); add(box(0.62, 0.55, 0.12, P.d, 0, 0.5, 0.95)); add(box(0.95, 0.26, 0.3, P.d, 0, 0.34, -0.4));
+    body.add(box(0.5, 0.02, 2.5, P.b, 0, 0.22, -0.2));
+    add(cylY(0.02, 1.3, P.d, -0.7, 0.9, 1.25), 0.4); body.add(box(0.3, 0.18, 0.02, M.red, -0.55, 1.45, 1.25));
+    add(box(0.5, 0.07, 0.5, P.b, 0, 0.78, 1.55), 0.1);
+  }
+  if (id === 'koloss') {
+    add(box(2.0, 0.8, 3.9, P.b)); add(box(2.1, 0.3, 3.9, P.a, 0, 0.5, 0));
+    body.add(box(0.5, 0.02, 3.3, toon(0xffd21f), 0, 0.67, 0));
+    const plow = box(2.5, 0.95, 0.35, P.a, 0, -0.1, -2.15); plow.rotation.x = 0.38; add(plow);
+    for (let i = 0; i < 5; i++) add(box(0.1, 0.7, 0.1, P.b, -0.9 + i * 0.45, -0.1, -2.32), 0.1);
+    add(box(1.4, 0.5, 0.12, P.b, 0, 0.15, -1.98)); for (let i = 0; i < 4; i++) body.add(box(1.3, 0.05, 0.04, M.head, 0, i * 0.1, -2.05));
+    [-1, 1].forEach(s => {
+      body.add(ball(0.2, M.head, s * 0.75, 0.3, -2.0)); add(box(0.12, 0.62, 2.5, P.b, s * 1.06, 0.1, 0.1));
+      for (let i = 0; i < 4; i++) add(box(0.16, 0.08, 0.08, P.a, s * 1.1, 0.28, -0.8 + i * 0.7), 0.1);
+      add(cylY(0.13, 1.4, P.b, s * 0.75, 1.25, 1.75)); add(cylY(0.17, 0.12, P.a, s * 0.75, 1.9, 1.75));
+      add(box(1.0, 0.12, 1.5, P.b, s * 1.45, 0.5, -1.5)); add(box(1.0, 0.12, 1.5, P.b, s * 1.45, 0.5, 1.5));
+      add(box(0.08, 1.2, 0.08, P.a, s * 0.85, 1.2, 0.05)); add(box(0.08, 1.2, 0.08, P.a, s * 0.85, 1.2, 1.15)); add(box(0.08, 0.08, 1.2, P.a, s * 0.85, 1.8, 0.6));
+      add(box(0.12, 0.12, 0.12, M.red, s * 0.95, 0.1, 2.0), 0.1);
+      // Trittbretter und Nietenreihen
+      add(box(0.3, 0.06, 1.8, P.d, s * 1.2, -0.25, 0.3), 0.1);
+      for (let i = 0; i < 6; i++) body.add(ball(0.05, M.steel, s * 1.0, 0.62, -1.4 + i * 0.6));
+      add(box(0.5, 0.35, 0.05, P.d, s * 0.5, 0.45, -1.95), 0.1);
+    });
+    add(box(1.8, 0.08, 0.08, P.a, 0, 1.8, 0.05)); add(box(1.8, 0.08, 0.08, P.a, 0, 1.8, 1.15));
+    add(box(1.4, 0.75, 0.9, P.b, 0, 0.9, 1.65)); for (let i = 0; i < 5; i++) add(box(1.3, 0.04, 0.7, P.a, 0, 0.62 + i * 0.12, 1.65), 0.05);
+    add(box(0.7, 0.12, 0.7, P.d, 0, 0.62, 0.5)); add(box(0.7, 0.55, 0.12, P.d, 0, 0.9, 0.95));
+    add(box(1.5, 0.08, 0.5, P.b, 0, 2.0, -0.9), 0.1);
+    [-0.6, -0.2, 0.2, 0.6].forEach(x => body.add(ball(0.1, M.head, x, 2.1, -0.95)));
+  }
+  if (id === 'blitz') {
+    add(box(0.85, 0.28, 2.2, P.a)); add(box(0.7, 0.2, 0.8, P.a, 0, -0.03, -1.35)); add(box(1.3, 0.08, 0.14, P.b, 0, -0.1, -1.7), 0.12);
+    add(rot(new T.Mesh(new T.ConeGeometry(0.22, 0.5, 10), P.b), -Math.PI / 2, 0, 0)).position.set(0, 0, -1.8);
+    [-1, 1].forEach(s => {
+      add(cylZ(0.17, 0.17, 1.3, glowy(0xfff060, 0.6), s * 0.6, 0.06, 0.1));
+      for (let i = 0; i < 4; i++) add(new T.Mesh(new T.TorusGeometry(0.17, 0.035, 6, 12), P.d)).position.set(s * 0.6, 0.06, -0.35 + i * 0.35);
+      add(box(0.05, 0.55, 0.05, P.d, s * 0.5, 0.5, 1.1), 0.2); add(box(0.05, 0.34, 0.62, P.b, s * 0.78, 0.9, 1.15), 0.15);
+      body.add(box(0.18, 0.07, 0.06, M.head, s * 0.25, 0.07, -1.57));
+      add(box(0.05, 0.18, 0.18, P.b, s * 0.44, 0.25, -0.4), 0.2);
+      // Lufteinlässe, Auspuffrohre
+      add(box(0.12, 0.1, 0.5, P.d, s * 0.43, 0.08, -0.7), 0.15);
+      add(cylZ(0.06, 0.08, 0.35, P.d, s * 0.2, 0.18, 1.15), 0.2);
+    });
+    add(box(1.5, 0.07, 0.5, P.b, 0, 0.8, 1.15), 0.1);
+    add(box(0.5, 0.1, 0.5, P.d, 0, 0.22, 0.3)); add(box(0.5, 0.4, 0.1, P.d, 0, 0.4, 0.55));
+    add(box(0.5, 0.36, 0.5, P.b, 0, 0.3, 0.98));
+    add(cylY(0.025, 1.0, P.d, 0.38, 0.7, 0.7), 0.2); body.add(ball(0.07, glowy(0xfff060, 0.9), 0.38, 1.22, 0.7));
+    add(box(0.08, 0.18, 0.08, P.b, 0, 0.52, 1.15), 0.2); // Flügelstütze
+  }
+  if (id === 'gleiter') {
+    add(ball(1, P.a, 0, 0, 0, 1.1, 0.4, 2.3));
+    add(ball(0.55, M.glass, 0, 0.33, -0.55, 0.7, 0.5, 0.9), 0.04);
+    [-1, 1].forEach(s => {
+      const w = box(1.5, 0.06, 0.7, P.b, s * 1.3, -0.05, 0.55); w.rotation.y = -s * 0.35; add(w, 0.15);
+      add(box(0.06, 0.55, 0.8, P.b, s * 0.6, 0.45, 1.35), 0.12);
+      add(new T.Mesh(new T.TorusGeometry(0.22, 0.05, 8, 16), M.cy)).position.set(s * 0.45, 0.05, 2.15);
+      body.add(box(0.04, 0.04, 2.6, M.cy, s * 0.93, -0.08, 0));
+      body.add(box(0.2, 0.06, 0.06, M.head, s * 0.35, 0.12, -2.0));
+      body.add(ball(0.07, M.cy, s * 2.0, -0.05, 0.9)); // Flügelspitzenlicht
+    });
+    add(box(0.55, 0.1, 0.55, P.d, 0, 0.2, 0.45), 0.1); add(box(0.5, 0.45, 0.1, P.d, 0, 0.38, 0.75));
+    add(box(0.9, 0.06, 0.5, P.b, 0, 0.2, 1.55), 0.12); add(box(0.12, 0.18, 0.9, P.b, 0, 0.34, 1.3), 0.15);
+    add(box(0.06, 0.45, 0.6, P.b, 0, 0.55, 1.7), 0.12); // Seitenleitwerk
+  }
+  if (id === 'gipfel') {
+    add(box(1.4, 0.5, 3.1, P.a)); add(box(1.2, 0.36, 1.3, P.a, 0, 0.07, -1.3));
+    add(box(1.9, 0.22, 0.35, P.d, 0, -0.15, -1.9)); add(cylX(0.14, 0.9, P.b, 0, -0.12, -2.0));
+    [-1, 1].forEach(s => {
+      add(box(0.07, 1.1, 0.07, P.b, s * 0.65, 0.9, -0.1)); add(box(0.07, 1.1, 0.07, P.b, s * 0.65, 0.9, 1.0)); add(box(0.07, 0.07, 1.2, P.b, s * 0.65, 1.43, 0.45));
+      add(box(0.4, 0.08, 1.2, P.d, s * 1.1, 0.45, -1.45)); add(box(0.4, 0.08, 1.2, P.d, s * 1.1, 0.45, 1.45));
+      add(box(0.25, 0.08, 1.6, P.d, s * 0.85, -0.12, 0.1), 0.1);
+      body.add(ball(0.17, M.head, s * 0.45, 0.12, -1.95));
+      add(box(0.1, 0.1, 0.1, M.red, s * 0.6, 0.1, 1.58), 0.15);
+      add(box(0.3, 0.3, 0.04, P.d, s * 1.1, 0.0, 1.9), 0.1); // Schmutzfänger
+      add(box(0.1, 0.5, 0.1, P.d, s * 0.45, 0.3, -1.0), 0.15);
+    });
+    add(box(1.45, 0.07, 1.3, P.b, 0, 1.45, 0.45));
+    [-0.45, -0.15, 0.15, 0.45].forEach(x => { add(cylZ(0.1, 0.1, 0.18, P.d, x, 1.58, -0.05), 0.1); body.add(ball(0.09, M.head, x, 1.58, -0.17)); });
+    add(cylY(0.06, 1.4, P.d, 0.75, 0.9, -0.7), 0.15); add(box(0.16, 0.1, 0.16, P.d, 0.75, 1.62, -0.75), 0.1);
+    add(rot(new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.3, 16), M.rubber), Math.PI / 2, 0, 0)).position.set(0, 0.4, 1.78);
+    body.add(cylZ(0.25, 0.25, 0.34, P.b, 0, 0.4, 1.78));
+    add(box(0.55, 0.12, 0.55, P.d, 0, 0.3, 0.5)); add(box(0.55, 0.5, 0.1, P.d, 0, 0.55, 0.8));
+    add(box(0.9, 0.5, 0.6, P.d, 0, 0.45, -0.95), 0.05);
+    add(box(0.5, 0.35, 0.4, P.b, -0.35, 1.7, 0.8), 0.1); add(box(0.5, 0.35, 0.4, P.a, 0.3, 1.7, 0.5), 0.1); // Gepäckkisten
+  }
+  if (id === 'pfeil') {
+    add(box(0.7, 0.28, 3.6, P.a, 0, 0, 0.2));
+    add(rot(new T.Mesh(new T.CylinderGeometry(0.3, 0.04, 1.9, 12), P.a), Math.PI / 2, 0, 0)).position.set(0, -0.02, -2.35);
+    add(box(2.3, 0.05, 0.55, P.b, 0, -0.14, -2.95), 0.1); add(box(2.3, 0.04, 0.3, P.a, 0, -0.1, -2.7), 0.1);
+    [-1, 1].forEach(s => {
+      add(box(0.05, 0.24, 0.6, P.b, s * 1.15, -0.04, -2.9), 0.12);
+      add(box(0.4, 0.26, 1.6, P.a, s * 0.58, 0, 0.3)); add(box(0.3, 0.18, 0.05, P.d, s * 0.58, 0.03, -0.52), 0.1);
+      add(box(0.05, 0.2, 0.7, P.b, s * 0.78, 0.95, 2.0), 0.12);
+      add(box(0.05, 0.4, 0.05, P.d, s * 0.4, 0.52, 1.9), 0.2);
+      add(cylZ(0.07, 0.09, 0.5, P.d, s * 0.2, 0.12, 2.1), 0.2);
+      body.add(box(0.14, 0.05, 0.05, M.head, s * 0.12, 0.0, -2.62));
+      add(box(0.3, 0.12, 0.9, P.d, s * 0.58, 0.1, -0.2), 0.1); // Seitenkasten
+    });
+    add(box(1.5, 0.07, 0.6, P.b, 0, 0.78, 2.0), 0.1); add(box(0.06, 0.5, 0.1, P.d, 0, 0.5, 1.9), 0.2);
+    add(box(0.35, 0.35, 1.0, P.a, 0, 0.3, 0.75)); add(box(0.28, 0.28, 0.05, P.d, 0, 0.32, 0.22), 0.1);
+    add(box(0.5, 0.1, 0.5, P.d, 0, 0.14, 0.3)); add(box(0.45, 0.3, 0.08, P.d, 0, 0.3, 0.55));
+    add(box(0.04, 0.04, 0.4, P.d, 0, 0.46, -0.25), 0.3); add(box(0.04, 0.3, 0.04, P.d, 0, 0.3, -0.45), 0.3);
+    add(new T.Mesh(new T.TorusGeometry(0.28, 0.03, 6, 14, Math.PI), P.d), 0.3).position.set(0, 0.2, 0.05); // Schutzbügel
+  }
+  // gemeinsam: Rücklichter und Startnummer
+  [-1, 1].forEach(s => body.add(box(0.2, 0.09, 0.05, M.red, s * v.tail[0], v.tail[1], v.rz + 0.03)));
+  if (num != null) { const p = plate(num); p.position.set(0, v.plate, v.rz + 0.05); body.add(p); }
+  const flames = v.flames.map(a => {
+    const f = new T.Mesh(new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
+    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; body.add(f); return f;
+  });
+  return { body, flames };
+}
+
+export function buildWheel(v, colB) {
+  const root = new T.Group(), spin = new T.Group(); root.add(spin);
+  const mP = glowy(colB != null ? colB : v.pal.b, 0.35);
+  if (v.hover > 0) {
+    const pod = new T.Mesh(new T.SphereGeometry(0.34, 14, 10), toon(v.pal.a)); pod.scale.set(1, 0.55, 1); inked(spin, pod, 0.1);
+    const disc = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.04, 14), new T.MeshBasicMaterial({ color: 0x48e8ff })); disc.position.y = -0.12; spin.add(disc);
+    const gl = new T.Mesh(new T.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTex, color: 0x48e8ff, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
+    root.add(gl); root.userData.hover = gl;
+    return { root, spin };
+  }
+  inked(spin, new T.Mesh(new T.CylinderGeometry(v.R, v.R, v.w, 18).rotateZ(Math.PI / 2), M.rubber), 0.1);
+  if (v.lugs) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const l = box(v.w * 1.05, v.R * 0.22, v.R * 0.3, M.rubber, 0, Math.cos(a) * v.R, Math.sin(a) * v.R); l.rotation.x = -a; spin.add(l); } }
+  const n = v.lugs ? 5 : 3;
+  for (let i = 0; i < n; i++) { const sp = box(v.w * 1.04, v.R * 1.5, v.R * 0.12, mP); sp.rotation.x = i * Math.PI / n; spin.add(sp); }
+  spin.add(new T.Mesh(new T.CylinderGeometry(v.R * 0.28, v.R * 0.28, v.w * 1.1, 10).rotateZ(Math.PI / 2), M.lime));
+  // Bremsscheibe als Detail
+  spin.add(new T.Mesh(new T.CylinderGeometry(v.R * 0.5, v.R * 0.5, v.w * 1.02, 14).rotateZ(Math.PI / 2), M.steel));
+  return { root, spin };
+}
