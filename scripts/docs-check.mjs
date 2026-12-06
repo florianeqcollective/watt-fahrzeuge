@@ -40,21 +40,28 @@ const required = [
 ];
 for (const r of required) if (!existsSync(join(root, r))) err(`Pflichtdatei fehlt: ${r}`);
 
-// 3) Backlog: IDs eindeutig, Status gültig, Nachweis vorhanden und existent
+// 3) Backlog: IDs eindeutig, Status gültig, Nachweis und Code vorhanden und existent (Rückverfolgbarkeit)
 const backlog = join(root, 'docs/req42/03-backlog.md');
+const trace = { done: 0, tested: 0, manualOnly: [] };
 if (existsSync(backlog)) {
   const ids = new Set();
   const valid = ['geplant', 'später', 'in Arbeit', 'umgesetzt'];
   for (const line of readFileSync(backlog, 'utf8').split('\n')) {
     const cells = line.split('|').map((c) => c.trim());
-    if (cells.length < 6 || !/^(FR|QR)-\d+$/.test(cells[1])) continue;
-    const [, id, , status, proof] = cells;
+    if (cells.length < 7 || !/^(FR|QR)-\d+$/.test(cells[1])) continue;
+    const [, id, , status, proof, code] = cells;
     if (ids.has(id)) err(`Backlog: ID doppelt: ${id}`);
     ids.add(id);
     if (!valid.includes(status)) err(`Backlog ${id}: ungültiger Status "${status}"`);
     if (status === 'umgesetzt') {
+      trace.done++;
       if (!proof) err(`Backlog ${id}: umgesetzt, aber ohne Nachweis`);
+      if (!code) err(`Backlog ${id}: umgesetzt, aber ohne Code-Verweis`);
+      const tests = [...proof.matchAll(/\b(tests\/[\w./-]+)/g)];
+      if (tests.length > 0) trace.tested++;
+      else trace.manualOnly.push(id);
       for (const m of proof.matchAll(/\b((?:tests|scripts|src)\/[\w./-]+)/g)) if (!existsSync(join(root, m[1]))) err(`Backlog ${id}: Nachweis-Datei fehlt: ${m[1]}`);
+      for (const m of code.matchAll(/\b((?:src|scripts)\/[\w./-]+)/g)) if (!existsSync(join(root, m[1]))) err(`Backlog ${id}: Code-Datei fehlt: ${m[1]}`);
     }
   }
   if (ids.size === 0) err('Backlog: keine Anforderungen gefunden');
@@ -70,3 +77,4 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(`Doku-Prüfung ok (${mdFiles.length} Markdown-Dateien).`);
+console.log(`Rückverfolgbarkeit: ${trace.done} umgesetzte Anforderungen, ${trace.tested} mit automatischem Test, ohne Test: ${trace.manualOnly.join(', ') || 'keine'}.`);
