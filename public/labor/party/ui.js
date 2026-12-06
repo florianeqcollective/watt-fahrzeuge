@@ -13,7 +13,7 @@ export class Hud {
 <div class="tags" id="tags"></div>
 <div class="hang" id="sRank"><div class="sign"><h4>Rangliste</h4><div id="rkRows"></div></div></div>
 <div class="hang" id="sLap"><div class="sign dark"><h4>Runde</h4><div class="big" id="lapN">1/4</div><div class="mini"><span id="timeN">0:00.0</span><span id="leftN"></span></div></div></div>
-<div class="hang" id="sMap"><div class="sign dark"><h4 id="mapT">Strecke</h4><canvas id="mapC" width="360" height="270" style="display:block;width:calc(180px*var(--u));height:calc(135px*var(--u))"></canvas></div></div>
+<div class="hang" id="sMap"><div class="sign dark"><h4 id="mapT">Strecke</h4><canvas id="mapC" width="360" height="340" style="display:block;width:calc(180px*var(--u));height:calc(170px*var(--u))"></canvas></div></div>
 <div class="hang" id="sPow"><div class="sign"><h4>Deine Leistung</h4><div class="pw"><div class="big" id="pW">0<small>W</small></div><div class="zone" id="pZ">Z1</div></div><div class="meter"><i id="pBar"></i></div><div class="mini"><span id="pC">0 rpm</span><span id="pN">0 Nm</span><span id="pG">Gang 1</span></div><div class="mini"><span id="pK">0 km/h</span><span id="pF">100 % W'</span></div></div></div>
 <div class="hang" id="sGoal"><div class="sign dark"><h4 id="gT">Aufgaben</h4><div id="gBody"></div></div></div>
 <div class="hang" id="sFeed"><div class="sign"><h4>Rennen</h4><div class="feed" id="feed"></div></div></div>
@@ -24,12 +24,18 @@ export class Hud {
     this.el = {}; ['sRank', 'sLap', 'sMap', 'sPow', 'sGoal', 'sFeed'].forEach(id => this.el[id] = $(id));
     this.sp = {}; Object.keys(this.el).forEach((id, i) => this.sp[id] = { ty: new Sp(34 + i * 3, 3.2), rz: new Sp(26 + i * 2, 2.6), tx: new Sp(30, 3), ph: i * 1.3 });
     this.rows = []; this.cache = {}; this.t = 0; this.onPick = null; this.lastKinds = ''; this.tagEls = {};
-    this.mapBase = document.createElement('canvas'); this.mapBase.width = 360; this.mapBase.height = 270;
+    this.mapBase = document.createElement('canvas'); this.mapBase.width = 360; this.mapBase.height = 340;
   }
   show(on) { this.root.classList.toggle('on', on); }
   setTrack(track) {
     this.track = track; $('mapT').textContent = track.def.name;
-    const c = this.mapBase.getContext('2d'); c.clearRect(0, 0, 360, 270); track.drawMini(c, 360, 270, 22, '#8d83b5');
+    const c = this.mapBase.getContext('2d'); c.clearRect(0, 0, 360, 340); track.drawMini(c, 360, 270, 22, '#8d83b5');
+    // Höhenprofil unter der Karte
+    const H = track.HS, n = H.length; let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { lo = Math.min(lo, H[i]); hi = Math.max(hi, H[i]); }
+    const X = i => 12 + (i / n) * 336, Y = h => 330 - 4 - (h - lo) / Math.max(1, hi - lo) * 44;
+    c.beginPath(); c.moveTo(12, 336); for (let i = 0; i <= n; i += 2) c.lineTo(X(i), Y(H[i % n])); c.lineTo(348, 336); c.closePath(); c.fillStyle = 'rgba(141,131,181,.35)'; c.fill();
+    c.beginPath(); for (let i = 0; i <= n; i += 2) { const x = X(i), y = Y(H[i % n]); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.lineWidth = 4; c.strokeStyle = '#8d83b5'; c.stroke();
+    c.fillStyle = '#a9a2cc'; c.font = '700 20px sans-serif'; c.fillText('Höhe ' + Math.round(hi - lo) + ' m', 14, 288); this.prof = { X, Y, H, n };
   }
   set(id, key, val) { if (this.cache[id + key] !== val) { this.cache[id + key] = val; $(id)[key] = val; } }
   setAll(race) {
@@ -67,18 +73,20 @@ export class Hud {
     this.set('lapN', 'textContent', (race.t < 0 ? 1 : lapShown) + '/' + race.laps); this.set('timeN', 'textContent', fmt(Math.max(0, race.t)));
     this.set('leftN', 'textContent', 'Platz ' + (rk.indexOf(p) + 1) + '/' + rk.length);
     // Minikarte
-    const mc = $('mapC').getContext('2d'); mc.clearRect(0, 0, 360, 270); mc.drawImage(this.mapBase, 0, 0);
+    const mc = $('mapC').getContext('2d'); mc.clearRect(0, 0, 360, 340); mc.drawImage(this.mapBase, 0, 0);
     race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => {
       const a = T.at(r.s); const q = T.mini(a.x + a.lx * r.lat, a.z + a.lz * r.lat, 360, 270, 22);
       mc.beginPath(); mc.arc(q[0], q[1], r.isPlayer ? 11 : 8, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 4; mc.strokeStyle = '#07030f'; mc.stroke();
       if (r.isPlayer) { mc.beginPath(); mc.arc(q[0], q[1], 16, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#fff'; mc.stroke(); }
       if (r.fx.boost > 0 || r.fx.shield > 0 || r.fx.sog > 0) { mc.beginPath(); mc.arc(q[0], q[1], 14, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#ffd21f'; mc.stroke(); }
     });
+    // Punkte im Höhenprofil
+    if (this.prof) { const P = this.prof; race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => { const f = ((r.s / T.LEN) % 1 + 1) % 1, i = Math.floor(f * P.n); mc.beginPath(); mc.arc(P.X(f * P.n), P.Y(P.H[i]), r.isPlayer ? 8 : 5, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#07030f'; mc.stroke(); }); }
     // Leistung
     const o = p.last, z = zoneOf(o.r);
     this.set('pW', 'innerHTML', Math.round(o.watts) + '<small>W</small>'); const pz = $('pZ'); this.setT(pz, 'Z' + z); pz.style.background = ZCOL[z];
     const bar = $('pBar'); bar.style.width = clamp(o.r / 2, 0, 1) * 100 + '%'; bar.style.background = ZCOL[z];
-    this.setT($('pC'), Math.round(o.cad) + ' rpm'); this.setT($('pN'), o.torque.toFixed(0) + ' Nm'); this.setT($('pG'), 'Gang ' + o.gear);
+    this.setT($('pC'), Math.round(o.cad) + ' rpm'); this.setT($('pN'), o.torque.toFixed(0) + ' Nm'); { const gr = Math.round((p.grade || 0) * 100); this.setT($('pG'), (o.gear ? 'Gang ' + o.gear : 'Trainer') + ' · ' + (gr > 0 ? '+' : '') + gr + ' %'); }
     this.setT($('pK'), Math.round(p.v * 3.6) + ' km/h'); this.setT($('pF'), Math.round(o.wbal * 100) + ' % W\'');
     // Aufgaben
     this.goalSign(race, p);

@@ -6,6 +6,8 @@ import { Race, Racer, STEP } from './race.js';
 import { RIDERS, loadSettings } from './config.js';
 import { Hud } from './ui.js';
 import { Menu } from './menu.js';
+import { Trainer } from './trainer.js';
+import { installTrainerScreen } from './trainer-screen.js';
 const T = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -56,6 +58,7 @@ const api = {
   startRace, stopRace
 };
 const menu = new Menu(document.getElementById('menus'), S, api);
+const trainer = new Trainer(); installTrainerScreen(menu, trainer, S);
 
 // ---------- Rennen ----------
 let race = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
@@ -81,9 +84,9 @@ function startRace(lobby, ti) {
   race.grid();
   ctl.manual = S.drive === 'manual'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   hud.setTrack(track); hud.setAll(race); hud.onPick = k => race.accept(player, k); hud.show(true);
-  const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">Demo · simulierte Mitfahrer · ' + laps + ' Runden</span>';
+  const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : 'Demo') + ' · simulierte Mitfahrer · ' + laps + ' Runden</span>';
   buildCtl();
-  cam.init = false; cdShown = 99; finishedShown = false; paused = false; acc = 0; last = performance.now(); running = true; speedMul = 1;
+  cam.init = false; cam.y0 = 0; cdShown = 99; finishedShown = false; paused = false; acc = 0; last = performance.now(); running = true; speedMul = 1;
   requestAnimationFrame(frame);
 }
 function stopRace() {
@@ -91,7 +94,7 @@ function stopRace() {
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
 }
 function buildCtl() {
-  const c = document.getElementById('ctl');
+  const c = document.getElementById('ctl'); c.style.top = 'calc(240px*var(--u))';
   c.innerHTML = '<button class="btn small" id="kMode"></button><button class="btn small" id="kUp">Leistung +</button><button class="btn small" id="kDn">Leistung −</button><button class="btn small pink" id="kSp">Sprint (halten)</button><button class="btn small cy" id="kSpd">Tempo ×1</button><button class="btn small" id="kEnd">Beenden</button>';
   const mode = () => { document.getElementById('kMode').textContent = ctl.manual ? 'Auto-Fahrer einschalten' : 'Selbst fahren (Tasten)'; };
   mode();
@@ -113,7 +116,7 @@ addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.spri
 function pose(r, rig, dt, v) {
   const a = race.track.at(r.s, tmpA); const lv = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat;
   const x = a.x + a.lx * r.lat, z = a.z + a.lz * r.lat;
-  rig.root.position.set(x, 0, z);
+  rig.root.position.set(x, a.y || 0, z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.x = Math.atan(a.g || 0);
   const sp = Math.max(r.v, 3), vx = a.tx * sp + a.lx * lv * -1, vz = a.tz * sp + a.lz * lv * -1;
   rig.root.rotation.y = Math.atan2(-vx, -vz);
 }
@@ -124,8 +127,8 @@ function frame(ts) {
     // Eingabe
     if (keys.has('ArrowUp') || keys.has('w')) { ctl.manual = true; ctl.r = clamp(ctl.r + 0.5 * dt, 0.3, 2); }
     if (keys.has('ArrowDown') || keys.has('s')) { ctl.manual = true; ctl.r = clamp(ctl.r - 0.5 * dt, 0.3, 2); }
-    acc += dt * speedMul; let n = 0;
-    while (acc >= STEP && n < 8) { player.manualR = ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; if (!ctl.manual) player.autoPick = true; else player.autoPick = false; race.step(STEP); acc -= STEP; n++; }
+    acc += dt * (trainer.connected ? 1 : speedMul); let n = 0;
+    while (acc >= STEP && n < 8) { const tr = trainer.connected; player.real = tr ? trainer.read() : null; player.manualR = tr ? null : ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !tr && !ctl.manual; race.step(STEP); acc -= STEP; n++; }
     if (acc > STEP * 8) acc = 0;
     // Countdown
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
@@ -148,10 +151,10 @@ function frame(ts) {
   const tx = rp.position.x + Math.sin(cam.yaw) * dist, tz = rp.position.z + Math.cos(cam.yaw) * dist;
   const k = race.t < 0 ? 1 : 1 - Math.exp(-dt * 9);
   camera.position.x += (tx - camera.position.x) * (cam.init && cam.x ? k : 1); camera.position.z += (tz - camera.position.z) * (cam.init && cam.x ? k : 1); cam.x = 1;
-  camera.position.y = h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0);
-  camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10, 1.5, rp.position.z - Math.cos(cam.yaw) * 10);
+  camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
+  camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10, rp.position.y + 1.5 + (player.grade || 0) * 10, rp.position.z - Math.cos(cam.yaw) * 10);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
-  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt);
+  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y);
   renderer.render(scene, camera);
   hud.swing(dt, player, hacc);
   hud.update(race, player, cam, r => {
@@ -164,8 +167,8 @@ function frame(ts) {
 menu.go('start');
 // Test- und Entwicklungszugriff
 window.__party = {
-  S, menu, api, hud, renderer, scene, camera,
+  S, menu, api, hud, trainer, renderer, scene, camera,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
-  step(n) { for (let i = 0; i < n && race; i++) { player.manualR = ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !ctl.manual; race.step(STEP); } },
+  step(n) { for (let i = 0; i < n && race; i++) { const tr = trainer.connected; player.real = tr ? trainer.read() : null; player.manualR = tr ? null : ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !tr && !ctl.manual; race.step(STEP); } },
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
 };

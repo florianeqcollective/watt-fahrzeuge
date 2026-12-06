@@ -196,10 +196,10 @@ export function buildTrack(def) {
     const stem = new T.CylinderGeometry(0.28, 0.38, 1.1, 8).translate(0, 0.55, 0), cap = new T.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.0, 0);
     const stemMat = toon(0xf3ead8);
     group.add(instanced(stem, stemMat, mushM), instanced(cap, capMat, mushM, mushC), instanced(cap, INK, mushI));
-    // Hügel am Horizont
-    const hillMat = new T.MeshToonMaterial({ color: 0x4a8a3a, gradientMap });
-    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
-    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + hash(k, 51), r = 520 + hash(k, 52) * 140; const h = new T.Mesh(new T.SphereGeometry(1, 14, 8), hillMat); const sc = 140 + hash(k, 53) * 120; h.scale.set(sc * 1.6, sc * 0.7, sc * 1.6); h.position.set(cx + Math.cos(a) * r, -10, cz + Math.sin(a) * r); group.add(h); }
+    // Hügel am Horizont: stehen weit genug außerhalb (Abstand zur Strecke und zum Gelände), nebelfrei, damit man ihre Silhouette sieht
+    const hillMat = new T.MeshToonMaterial({ color: 0x4a8a3a, gradientMap, fog: false });
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2; let rTrack = 0; PTS.forEach(p => { rTrack = Math.max(rTrack, Math.hypot(p.x - cx, p.z - cz)); });
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + hash(k, 51); const sc = 60 + hash(k, 53) * 50, r = rTrack + sc * 1.6 + 220 + hash(k, 52) * 60; const h = new T.Mesh(new T.SphereGeometry(1, 14, 8), hillMat); h.scale.set(sc * 1.6, sc * 0.75, sc * 1.6); h.position.set(cx + Math.cos(a) * r, -sc * 0.35, cz + Math.sin(a) * r); group.add(h); }
     // Wolken
     cloudGroup = new T.Group(); const cm = new T.MeshToonMaterial({ color: 0xffffff, gradientMap });
     for (let k = 0; k < 16; k++) { const g = new T.Group(); for (let j = 0; j < 4; j++) { const b = new T.Mesh(new T.SphereGeometry(1, 10, 8), cm); b.scale.set(14 + hash(k, j) * 8, 7 + hash(j, k) * 3, 10); b.position.set(j * 14 - 20, hash(k + j, 3) * 4, hash(j, k) * 4); g.add(b); } g.position.set(cx - 400 + hash(k, 61) * 800, 110 + hash(k, 62) * 50, cz - 400 + hash(k, 63) * 800); cloudGroup.add(g); }
