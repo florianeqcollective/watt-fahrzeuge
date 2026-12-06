@@ -1,6 +1,6 @@
 // Smarttrainer per Web Bluetooth (FTMS oder Cycling Power). Läuft nur in Chrome, Edge, Opera (Desktop/Android).
-// Firefox und Safari bieten Web Bluetooth nicht an. Mit echtem Gerät (Kickr Core) erster Test 06.12.2026: Verbindung steht, trennt aber ca. 5 s nach dem FTMS-Abonnement (Ursache offen).
-const FTMS = 0x1826, CPS = 0x1818, INDOOR_BIKE_DATA = 0x2ad2, CPM = 0x2a63;
+// Firefox und Safari bieten Web Bluetooth nicht an. Mit echtem Gerät (Kickr Core) erster Test 06.12.2026: Verbindung steht, trennt aber alle paar Sekunden, auch in chrome://bluetooth-internals (Ursache offen, Issue #7).
+const FTMS = 0x1826, CPS = 0x1818, INDOOR_BIKE_DATA = 0x2ad2, CPM = 0x2a63, FTMS_CONTROL = 0x2ad9;
 
 // FTMS Indoor Bike Data (0x2AD2)
 export function parseIndoorBikeData(dv) {
@@ -40,12 +40,21 @@ export class Trainer {
     if (r.power !== undefined) this.power = Math.max(0, r.power); if (r.cadence !== undefined) this.cadence = Math.max(0, r.cadence);
     if (this.count <= 5 || this.count % 10 === 0 || gap > 2000) this.log('Paket ' + this.count + ': ' + (r.power !== undefined ? r.power + ' W' : 'keine Leistung') + ', ' + (r.cadence !== undefined ? Math.round(r.cadence) + ' rpm' : 'keine Kadenz') + ', Abstand ' + gap + ' ms');
   }
-  async viaFtms(server) { const s = await server.getPrimaryService(FTMS), c = await s.getCharacteristic(INDOOR_BIKE_DATA); c.addEventListener('characteristicvaluechanged', e => this.onData(parseIndoorBikeData(e.target.value))); await c.startNotifications(); this.log('FTMS Indoor Bike Data abonniert'); return 'FTMS'; }
+  // Testmodus wie Zwift/MyWhoosh: Control Point abonnieren (Indications) und "Request Control" (0x00) senden; schreibt nur die Anmeldung, keinen Widerstand
+  async requestControl(s) {
+    try {
+      const cp = await s.getCharacteristic(FTMS_CONTROL);
+      cp.addEventListener('characteristicvaluechanged', e => { const v = new Uint8Array(e.target.value.buffer); this.log('Control Point Antwort: ' + Array.from(v).map(b => b.toString(16).padStart(2, '0')).join(' ') + (v[0] === 0x80 ? (v[2] === 1 ? ' (Erfolg)' : ' (Ergebnis ' + v[2] + ')') : '')); });
+      await cp.startNotifications(); this.log('Control Point abonniert');
+      await cp.writeValueWithResponse(new Uint8Array([0x00])); this.log('Request Control gesendet');
+    } catch (e) { this.log('Steuerung anfordern fehlgeschlagen: ' + String((e && e.message) || e)); }
+  }
+  async viaFtms(server, ctl) { const s = await server.getPrimaryService(FTMS); if (ctl) await this.requestControl(s); const c = await s.getCharacteristic(INDOOR_BIKE_DATA); c.addEventListener('characteristicvaluechanged', e => this.onData(parseIndoorBikeData(e.target.value))); await c.startNotifications(); this.log('FTMS Indoor Bike Data abonniert'); return ctl ? 'FTMS mit Steuerung' : 'FTMS'; }
   async viaCps(server) { const s = await server.getPrimaryService(CPS), c = await s.getCharacteristic(CPM), parse = makeCyclingPowerParser(); c.addEventListener('characteristicvaluechanged', e => this.onData(parse(e.target.value))); await c.startNotifications(); this.log('Cycling Power Measurement abonniert'); return 'Cycling Power'; }
   // Dienste abonnieren: gewünschter zuerst (FTMS oder Cycling Power), der andere als Ersatz
   async subscribe(server, quiet) {
     if (!quiet) try { const l = await server.getPrimaryServices(); this.log('Dienste des Geräts: ' + l.map(s => s.uuid.slice(4, 8)).join(', ')); } catch (e) { this.log('Dienste nicht lesbar: ' + String((e && e.message) || e)); }
-    const order = this.prefer === 'cps' ? [() => this.viaCps(server), () => this.viaFtms(server)] : [() => this.viaFtms(server), () => this.viaCps(server)];
+    const order = this.prefer === 'cps' ? [() => this.viaCps(server), () => this.viaFtms(server)] : this.prefer === 'ctl' ? [() => this.viaFtms(server, true), () => this.viaCps(server)] : [() => this.viaFtms(server), () => this.viaCps(server)];
     try { return await order[0](); } catch (e) { this.log('Erster Dienst nicht nutzbar: ' + String((e && e.message) || e)); }
     return await order[1]();
   }
@@ -61,7 +70,7 @@ export class Trainer {
     this.busy = false; this.connected = false;
     this.set('Getrennt (nach ' + this.count + ' Paketen). ' + (this.lastError ? 'Letzter Fehler: ' + this.lastError + '. ' : '') + 'Ursache oft: eine andere App oder ein Gerät (Wahoo-App, Zwift, Handy) hält die Verbindung. Alle schließen, Trainer kurz vom Strom nehmen, neu koppeln.');
   }
-  // prefer: 'ftms' (Standard) oder 'cps' (Cycling Power zuerst)
+  // prefer: 'ftms' (Standard), 'cps' (Cycling Power zuerst) oder 'ctl' (FTMS mit Steuerungsanfrage, Test)
   async connect(prefer) {
     if (prefer) this.prefer = prefer;
     this.gen++; this.busy = false; this.connected = false; // laufende Wiederverbindung abbrechen
@@ -69,7 +78,7 @@ export class Trainer {
     if (!this.supported) { this.set(this.browser === 'Firefox' ? 'Firefox kann kein Web Bluetooth. Bitte Chrome oder Edge nehmen.' : 'Dieser Browser kann kein Web Bluetooth (Chrome oder Edge nutzen).'); return false; }
     try {
       this.manual = false; this.count = 0; this.lastError = '';
-      this.set('Suche Trainer … (Auswahlfenster des Browsers beachten), Dienst zuerst: ' + (this.prefer === 'cps' ? 'Cycling Power' : 'FTMS'));
+      this.set('Suche Trainer … (Auswahlfenster des Browsers beachten), Dienst zuerst: ' + (this.prefer === 'cps' ? 'Cycling Power' : this.prefer === 'ctl' ? 'FTMS mit Steuerungsanfrage' : 'FTMS'));
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
       this.dev = dev; this.log('Gerät gewählt: ' + (dev.name || '(ohne Name)') + ', id ' + String(dev.id || '').slice(0, 8));
       // connected bleibt während der Wiederverbindung wahr, damit das Fahrzeug nicht auf den Auto-Fahrer umschaltet
