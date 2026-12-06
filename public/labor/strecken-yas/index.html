@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yas-Marina-Tour · 3D-Entwurf</title>
+<style>
+  html, body { margin:0; height:100%; background:#0b0a1c; overflow:hidden; font:14px/1.4 system-ui,Segoe UI,sans-serif; color:#fff3e6; }
+  canvas#c { display:block; width:100%; height:100%; }
+  .hud { position:fixed; left:14px; top:14px; background:rgba(22,12,34,.72); border:1px solid #7a3f60; border-radius:12px; padding:10px 14px; min-width:220px; backdrop-filter:blur(4px); }
+  .hud h1 { margin:0 0 2px; font-size:16px; color:#ff8a3a; text-shadow:0 0 10px #ff6a2a; }
+  .hud .sec { color:#ffd27a; font-weight:600; margin-bottom:6px; }
+  .hud .row { display:flex; justify-content:space-between; gap:14px; }
+  .hud .row b { font-variant-numeric:tabular-nums; }
+  .ctl { position:fixed; left:14px; bottom:14px; display:flex; gap:6px; flex-wrap:wrap; max-width:60vw; }
+  .ctl button { background:rgba(34,18,50,.85); color:#fff3e6; border:1px solid #8a4a70; border-radius:8px; padding:6px 10px; cursor:pointer; font:inherit; }
+  .ctl button.on { border-color:#ffb347; color:#ffb347; box-shadow:0 0 8px rgba(255,179,71,.5); }
+  #mini { position:fixed; right:14px; bottom:14px; width:240px; height:240px; background:rgba(22,12,34,.72); border:1px solid #7a3f60; border-radius:12px; }
+  .note { position:fixed; right:14px; top:14px; max-width:300px; background:rgba(22,12,34,.72); border:1px solid #7a3f60; border-radius:12px; padding:8px 12px; font-size:12px; color:#d6b8c8; }
+  .note a { color:#ffb347; }
+  .toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%) translateY(10px); opacity:0; transition:all .25s; background:rgba(22,12,34,.9); border:1px solid #ffb347; border-radius:12px; padding:8px 16px; font-weight:700; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateX(-50%); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <h1>Yas-Marina-Tour</h1>
+  <div class="sec" id="sec">…</div>
+  <div class="row"><span>Name</span><input id="pname" maxlength="16" style="width:110px;background:#2a1636;color:#fff;border:1px solid #8a4a70;border-radius:6px;padding:2px 6px;font:inherit"></div>
+  <div class="row"><span>Leistung</span><b id="pw">0 W</b></div>
+  <div class="row"><span>Tempo</span><b id="spd">0 km/h</b></div>
+  <div class="row"><span>Steigung</span><b id="grd">0 %</b></div>
+  <div class="row"><span>Runde</span><b id="lap">0 / 3150 m</b></div>
+  <div class="row"><span>Platz</span><b id="pl">1 / 4</b></div>
+  <div class="row"><span>Zeit</span><b id="lt">0:00,0</b></div>
+  <div class="row"><span>Watt-Funken</span><b id="spk">0</b></div>
+</div>
+<div class="ctl" id="ctl"></div>
+<canvas id="mini" width="480" height="480"></canvas>
+<div id="toast" class="toast"></div><div id="flash" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
+<div class="note">3D-Entwurf für Strecke 2 des neuen Spiels, frei nach dem Yas-Marina-Circuit in Abu Dhabi, nicht maßstabsgetreu (Runde auf 3,15 km skaliert). Abendrennen mit Flutlicht: neben der langen Geraden der Freizeitpark mit dem roten Dach und der Achterbahn, im Norden Hafen und Meer, in der Hafenschleife fährst du unter dem Hotel mit dem Leuchtgitter durch. Fahren mit den <b>Pfeiltasten</b> (hoch = treten, runter = bremsen, links/rechts = lenken). <b>F</b> Auto-Fahrer, <b>C</b> Kamera (auch eine Mitfahrt in der Achterbahn), <b>M</b> Musik, <b>P</b> Pause, <b>R</b> zur langen Geraden. Auf der langen Geraden startet die Achterbahn neben dir. <a href="../strecken-shanghai/grand-tour.html">Zur Shanghai-Grand-Tour</a></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import { Rig } from '../party/rig.js';
+import { glowTex } from '../party/vehicles.js';
+const T = THREE;
+const V = (x, y, z) => new T.Vector3(x, y, z);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+// ---------------- Strecke ----------------
+// Frei nach Yas Marina (x = Osten, z = Süden): Start-Ziel nach Westen, Linkskurve, Kurvenschlängel, Haarnadel,
+// lange Gerade nach Osten (Achterbahn daneben), weite Linkskurve, zweite Gerade, Schikane, Hafenschleife unter dem Hotel.
+const CTRL = [[250,0],[100,0],[20,10],[0,80],[30,140],[0,200],[-50,260],[-40,320],[10,332],[250,322],[500,310],[700,300],[780,290],[850,262],[875,200],[850,150],[760,140],[620,150],[540,125],[490,150],[452,110],[445,40],[420,-25],[360,-45],[315,-15]];
+const C_HAIR = 7, C_BACK0 = 8, C_BACK1 = 11, C_T9 = 14, C_CHI = 18, C_HOTEL = 22;
+const LAP = 3150, ROAD = 7, BAR = ROAD + 2.2, RUN = BAR + 9; // RUN: Auslaufzone bis zur Leitplanke
+const raw = new T.CatmullRomCurve3(CTRL.map(p => V(p[0], 0, p[1])), true, 'catmullrom', 0.5).getLength();
+const S = LAP / raw;
+const curve = new T.CatmullRomCurve3(CTRL.map(p => V(p[0] * S, 0, p[1] * S)), true, 'catmullrom', 0.5);
+const N = Math.round(curve.getLength() / 2), DS = curve.getLength() / N;
+const P = curve.getSpacedPoints(N).slice(0, N);
+const TAN = [], LEFT = [];
+for (let i = 0; i < N; i++) { const t = P[(i + 1) % N].clone().sub(P[(i + N - 1) % N]).normalize(); TAN.push(t); LEFT.push(V(t.z, 0, -t.x)); }
+const head = TAN.map(t => Math.atan2(-t.x, -t.z));
+const KAP = []; for (let i = 0; i < N; i++) KAP.push(wrapA(head[(i + 1) % N] - head[i]) / DS);
+const KS = KAP.map((_, i) => { let s = 0; for (let k = -6; k <= 6; k++) s += KAP[(i + k + N) % N]; return s / 13; });
+const idxNear = (x, z) => { let m = 1e18, mi = 0; for (let i = 0; i < N; i++) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < m) { m = d; mi = i; } } return mi; };
+const CI = CTRL.map(p => idxNear(p[0] * S, p[1] * S));
+const fwdDist = (a, b) => ((b - a) % N + N) % N; // Schritte von a nach b in Fahrtrichtung
+const inRange = (i, a, b) => fwdDist(a, i) <= fwdDist(a, b);
+const yawAt = i => Math.atan2(-TAN[i].x, -TAN[i].z);
+// Fast flach wie das Vorbild: nur sanfte Wellen (bis gut 1 m), ein kleiner Buckel vor dem Hotel
+const H = new Float32Array(N), G = new Float32Array(N);
+for (let i = 0; i < N; i++) { const f = i / N, dh = fwdDist(i, CI[C_HOTEL]) * DS; H[i] = 0.3 + 0.55 * (1 - Math.cos(f * Math.PI * 2 * 3)) / 2 + 1.6 * Math.exp(-(((dh - 160) / 90) ** 2)); }
+for (let i = 0; i < N; i++) G[i] = (H[(i + 1) % N] - H[(i + N - 1) % N]) / (2 * DS);
+const Z0 = CI[0], S0 = Z0 * DS;
+
+function at(s, o) {
+  const f = (((s / DS) % N) + N) % N, i = Math.floor(f), j = (i + 1) % N, t = f - i;
+  o.x = P[i].x + (P[j].x - P[i].x) * t; o.z = P[i].z + (P[j].z - P[i].z) * t; o.y = H[i] + (H[j] - H[i]) * t;
+  let tx = TAN[i].x + (TAN[j].x - TAN[i].x) * t, tz = TAN[i].z + (TAN[j].z - TAN[i].z) * t; const l = Math.hypot(tx, tz) || 1; o.tx = tx / l; o.tz = tz / l;
+  o.yaw = Math.atan2(-o.tx, -o.tz); o.g = G[i] + (G[j] - G[i]) * t; o.k = KS[i] + (KS[j] - KS[i]) * t; o.i = i; return o;
+}
+const sub = []; for (let i = 0; i < N; i += 3) sub.push(i);
+function nearTrack(x, z) { let m = 1e18, mi = 0; for (const i of sub) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < m) { m = d; mi = i; } } return [Math.sqrt(m), mi]; }
+const xs = P.map(p => p.x), zs = P.map(p => p.z);
+const MINX = Math.min(...xs), MAXX = Math.max(...xs), MINZ = Math.min(...zs), MAXZ = Math.max(...zs);
+const CX = (MINX + MAXX) / 2, CZ = (MINZ + MAXZ) / 2;
+
+// ---------------- Wasser: Meer im Norden, Hafenbecken neben dem Hotel ----------------
+const WATER = -0.7, SEABED = -4;
+const shoreZ = x => MINZ - 48 + 18 * Math.sin(x / 95) + 10 * Math.sin(x / 41 + 1);
+const HP = P[CI[C_HOTEL]];
+const MAR = { x0: HP.x + 62, x1: HP.x + 230, z0: MINZ - 140, z1: HP.z + 70, r: 28 }; // Hafenbecken (abgerundetes Rechteck, offen zum Meer)
+function sdBox(x, z, b) { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hx = (b.x1 - b.x0) / 2 - b.r, hz = (b.z1 - b.z0) / 2 - b.r;
+  const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - b.r; }
+// > 0 im Wasser (Meter bis zum Ufer)
+function waterDepth(x, z) { const dSea = shoreZ(x) - z, dMar = -sdBox(x, z, MAR); return Math.max(dSea, dMar); }
+
+// ---------------- Szene ----------------
+const canvas = document.getElementById('c');
+const R = new T.WebGLRenderer({ canvas, antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new T.Scene(); scene.fog = new T.FogExp2(0x5a3a5e, 0.00072);
+const cam = new T.PerspectiveCamera(62, 1, 0.3, 6000);
+scene.add(new T.AmbientLight(0xb08aa8, 0.55));
+const SUN = V(-2700, 70, 500);
+const sunL = new T.DirectionalLight(0xffa860, 0.9); sunL.position.copy(SUN); scene.add(sunL);
+scene.add(new T.HemisphereLight(0x8a7ad0, 0x6a4a30, 0.55));
+
+function ctex(w, h, fn, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (rx) t.repeat.set(rx, ry || rx); return t; }
+const basic = o => new T.MeshBasicMaterial(Object.assign({ side: T.DoubleSide }, o));
+const lam = c => new T.MeshLambertMaterial({ color: c });
+const glow = (col, sc, x, y, z, add) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: col, depthWrite: false, blending: add === false ? T.NormalBlending : T.AdditiveBlending })); s.scale.set(sc, sc, 1); s.position.set(x, y, z); scene.add(s); return s; };
+
+// Himmel in der Dämmerung: oben tiefblau, am Horizont glühend orange, Sonne knapp über dem Meer im Westen
+{ const sky = new T.Mesh(new T.SphereGeometry(4500, 32, 16), basic({ fog: false, side: T.BackSide, map: ctex(4, 512, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#060a2a'); g.addColorStop(0.3, '#1c1d5a'); g.addColorStop(0.42, '#5a3a7e'); g.addColorStop(0.475, '#d8627a'); g.addColorStop(0.497, '#ffb35a'); g.addColorStop(0.505, '#ffcf80'); g.addColorStop(0.52, '#3a2440'); g.addColorStop(1, '#120a1a');
+    x.fillStyle = g; x.fillRect(0, 0, w, h); }) }));
+  scene.add(sky);
+  const sp = []; for (let i = 0; i < 500; i++) { const a = rnd() * Math.PI * 2, e = 0.45 + rnd() * 1.1; sp.push(Math.cos(a) * Math.cos(e) * 4300, Math.sin(e) * 4300, Math.sin(a) * Math.cos(e) * 4300); }
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+  scene.add(new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 1.8, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.7 })));
+  const sunG = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff9a4a, fog: false, depthWrite: false, blending: T.AdditiveBlending })); sunG.scale.set(900, 900, 1); sunG.position.copy(SUN).multiplyScalar(1.4); scene.add(sunG);
+  const disk = new T.Mesh(new T.CircleGeometry(70, 40), basic({ color: 0xffd890, fog: false })); disk.position.copy(SUN).multiplyScalar(1.4); disk.lookAt(0, 0, 0); scene.add(disk);
+  // ein paar lange, angeleuchtete Wolkenstreifen
+  for (let k = 0; k < 9; k++) { const c = new T.Mesh(new T.PlaneGeometry(900 + rnd() * 900, 30 + rnd() * 30), basic({ fog: false, transparent: true, opacity: 0.35 + rnd() * 0.25, depthWrite: false, map: ctex(256, 32, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,140,120,0)'); g.addColorStop(0.5, 'rgba(255,150,130,1)'); g.addColorStop(1, 'rgba(255,140,120,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(w / 2, h / 2, w / 2, h / 2.4, 0, 0, 7); x.fill(); }) }));
+    const a = Math.PI + (rnd() - 0.5) * 1.6, d = 3600, y = 260 + rnd() * 600; c.position.set(Math.cos(a) * d, y, Math.sin(a) * d); c.lookAt(0, y, 0); scene.add(c); }
+}
+
+// ---------------- Boden: Sand, Strand, Meeresboden ----------------
+const BX = [MINX - 500, MAXX + 500], BZ = [MINZ - 380, MAXZ + 500];
+function groundH(x, z) {
+  let m = 1e18, sw = 0, sh = 0; for (const i of sub) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < m) m = d; const w = 1 / (d * d * d + 1); sw += w; sh += w * H[i]; }
+  const dT = Math.sqrt(m), w = sstep(ROAD + 5, ROAD + 60, dT), land = (sh / sw - 0.15) * (1 - w) + 0.05 * w;
+  const wd = waterDepth(x, z) * sstep(RUN + 10, RUN + 26, dT); // nie Wasser direkt an der Strecke (Kaimauer)
+  return wd > 0 ? Math.min(land, -0.3 + (SEABED + 0.3) * sstep(0, 14, wd)) : land + Math.min(0.6, -wd * 0.004);
+}
+{ const step = 6, nx = Math.ceil((BX[1] - BX[0]) / step), nz = Math.ceil((BZ[1] - BZ[0]) / step);
+  const g = new T.PlaneGeometry(BX[1] - BX[0], BZ[1] - BZ[0], nx, nz).rotateX(-Math.PI / 2); const pa = g.attributes.position, col = [];
+  const cx = (BX[0] + BX[1]) / 2, cz = (BZ[0] + BZ[1]) / 2, c = new T.Color();
+  for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz, y = groundH(x, z); pa.setXYZ(i, x, y, z);
+    const [dT] = nearTrack(x, z), n = (Math.sin(x * 0.07) * Math.sin(z * 0.05) + Math.sin(x * 0.013 + z * 0.021)) * 0.04;
+    if (y < WATER) c.setHSL(0.08, 0.35, 0.16); else if (y < 0.15) c.setHSL(0.09, 0.45, 0.42 + n); // Strand
+    else if (dT < RUN + 2) c.setHSL(0.62, 0.12, 0.22); else c.setHSL(0.075, 0.42, 0.33 + n); // Wüstensand
+    col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  const gm = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true })); gm.frustumCulled = false; scene.add(gm);
+  // außen: Wüste im Süden, Osten und Westen
+  const farM = basic({ color: 0x5a3e2c }), E = 6000, gx0 = BX[0] + 3, gx1 = BX[1] - 3, gz1 = BZ[1] - 3;
+  [[gx0 - E, gz1, gx1 + E, gz1 + E], [gx0 - E, shoreZ(gx0) + 30, gx0, gz1], [gx1, shoreZ(gx1) + 30, gx1 + E, gz1]].forEach(([a, b, c2, d]) => {
+    const f = new T.Mesh(new T.PlaneGeometry(c2 - a, d - b).rotateX(-Math.PI / 2), farM); f.position.set((a + c2) / 2, 0.02, (b + d) / 2); scene.add(f); });
+  // Dünen am Horizont
+  const duneM = lam(0x7a5236);
+  for (let k = 0; k < 26; k++) { const a = 0.15 + (k / 26) * (Math.PI - 0.3), d = 1900 + rnd() * 900, r = 180 + rnd() * 260, h = 25 + rnd() * 50;
+    const m = new T.Mesh(new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), duneM); m.scale.set(r, h, r * 0.6); m.position.set(CX + Math.cos(a) * d * 1.3, 0, CZ + Math.sin(a) * d); scene.add(m); }
+}
+// Wasserfläche mit wandernden Kräuselwellen und dem Sonnenglitzern
+const waterTex = ctex(256, 256, (x, w, h) => { x.fillStyle = '#183058'; x.fillRect(0, 0, w, h); for (let k = 0; k < 160; k++) { const y = rnd() * h, xx = rnd() * w, l = 8 + rnd() * 30; x.fillStyle = `rgba(${200 + rnd() * 55},${140 + rnd() * 60},${150 + rnd() * 60},${0.08 + rnd() * 0.12})`; x.fillRect(xx, y, l, 1.5); } }, 60, 60);
+const water = new T.Mesh(new T.PlaneGeometry(12000, 12000).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: waterTex }));
+water.position.set(CX, WATER, CZ); scene.add(water);
+const glitter = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending, map: ctex(64, 512, (x, w, h) => {
+  for (let k = 0; k < 900; k++) { const y = rnd() * h, f = y / h; x.fillStyle = `rgba(255,${150 + rnd() * 80},${70 + rnd() * 60},${(0.15 + rnd() * 0.5) * (0.3 + 0.7 * f)})`; const ww = (0.2 + f * 0.8) * w * (0.3 + rnd() * 0.7); x.fillRect(w / 2 - ww / 2 + (rnd() - 0.5) * w * 0.3 * (1 - f), y, ww, 2); } }) }));
+glitter.material.map.wrapS = glitter.material.map.wrapT = T.ClampToEdgeWrapping; scene.add(glitter);
+
+// ---------------- Fahrbahn ----------------
+function ribbon(o0, o1, y, vScale, mat, from, to) {
+  if (from == null) { from = 0; to = N; }
+  const pos = [], uv = [], idx = []; let n = 0;
+  for (let k = from; k <= to; k++) { const i = ((k % N) + N) % N, p = P[i], l = LEFT[i];
+    pos.push(p.x + l.x * o0, y + H[i], p.z + l.z * o0, p.x + l.x * o1, y + H[i], p.z + l.z * o1); uv.push(0, k * DS / vScale, 1, k * DS / vScale);
+    if (k < to) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
+}
+function wall(off, y0, y1, mat, from, to, vScale) {
+  if (from == null) { from = 0; to = N; }
+  const pos = [], uv = [], idx = []; let n = 0;
+  for (let k = from; k <= to; k++) { const i = ((k % N) + N) % N, p = P[i], l = LEFT[i];
+    pos.push(p.x + l.x * off, H[i] + y0, p.z + l.z * off, p.x + l.x * off, H[i] + y1, p.z + l.z * off); uv.push(k * DS / (vScale || 4), 0, k * DS / (vScale || 4), 1);
+    if (k < to) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m;
+}
+const runsWhere = pred => { const out = []; let a = -1; for (let i = 0; i <= N; i++) { const ok = i < N && pred(i); if (ok && a < 0) a = i; if (!ok && a >= 0) { out.push([a, i - 1]); a = -1; } } return out; };
+const roadTex = ctex(128, 256, (x, w, h) => { x.fillStyle = '#2e2a38'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 500; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  x.fillStyle = 'rgba(0,0,0,.2)'; [34, 94].forEach(c => x.fillRect(c - 6, 0, 12, h)); x.fillStyle = '#f6efe6'; x.fillRect(2, 0, 3, h); x.fillRect(w - 5, 0, 3, h); });
+ribbon(-ROAD, ROAD, 0.04, 22, basic({ map: roadTex }));
+// Randstreifen und Auslaufzone (blau-grau gestreift wie am Golf üblich)
+const runM = basic({ map: ctex(64, 64, (x, w, h) => { x.fillStyle = '#3a4560'; x.fillRect(0, 0, w, h); x.fillStyle = '#4a5a7e'; for (let k = 0; k < 4; k++) x.fillRect(0, k * 16, w, 8); }) });
+ribbon(ROAD, RUN, 0.03, 6, runM); ribbon(-RUN, -ROAD, 0.03, 6, runM);
+// Randsteine in den Kurven: rot-weiß
+{ const kerb = basic({ map: ctex(32, 64, (x, w, h) => { x.fillStyle = '#f6efe6'; x.fillRect(0, 0, w, h); x.fillStyle = '#e8233a'; x.fillRect(0, 0, w, h / 2); }) });
+  runsWhere(i => Math.abs(KS[i]) > 0.008).forEach(([a, b]) => { if (b - a < 4) return; const side = Math.sign(KS[(a + b) >> 1]) || 1;
+    [1, -1].forEach(s => { const o = s * side > 0 ? 1 : 0.7; ribbon(s * ROAD, s * (ROAD + 1.3 * o), 0.06, 3, kerb, a - 3, b + 3); }); }); }
+// Leitplanke mit Werbebanden und Fangzaun
+{ const ads = ['WATT', 'YAS', 'KADENZ', 'FTP', 'TURBO', 'MARINA', 'WINDSCHATTEN', 'SPRINT'];
+  const bandTex = ctex(1024, 64, (x, w, h) => { const cols = ['#e8233a', '#12c9b5', '#ffb347', '#3a6bff', '#f6efe6', '#8f6bff', '#ff2e9a', '#2fd5ff']; for (let k = 0; k < 8; k++) { x.fillStyle = '#141024'; x.fillRect(k * 128, 0, 128, h); x.fillStyle = cols[k]; x.font = 'bold 30px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ads[k], k * 128 + 64, h / 2 + 2); x.fillRect(k * 128, 0, 128, 5); } });
+  const bandM = basic({ map: bandTex }), railM = basic({ color: 0xc8c4d8 });
+  const bandM2 = basic({ map: bandTex.clone() }); bandM2.map.needsUpdate = true; bandM2.map.repeat.set(-1, 1);
+  [RUN, -RUN].forEach(o => { wall(o, 0, 0.9, o < 0 ? bandM2 : bandM, 0, N, 64); wall(o, 0.9, 1.15, railM); });
+  const fence = basic({ transparent: true, depthWrite: false, map: ctex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(220,220,235,.35)'; x.lineWidth = 2; for (let k = -64; k < 128; k += 16) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 64, h); x.stroke(); x.beginPath(); x.moveTo(k + 64, 0); x.lineTo(k, h); x.stroke(); } x.fillStyle = 'rgba(160,160,180,.8)'; x.fillRect(0, 0, 3, h); }) });
+  [RUN + 0.2, -RUN - 0.2].forEach(o => wall(o, 1.15, 4.2, fence, 0, N, 3)); }
+
+// ---------------- Flutlicht (Abendrennen) ----------------
+{ const poleM = lam(0x9a96ae), headM = basic({ color: 0xfff6e0 }), step = Math.round(38 / DS);
+  for (let k = 0, s = 1; k < N; k += step, s = -s) { const p = P[k], l = LEFT[k], o = s * (RUN + 2), x = p.x + l.x * o, z = p.z + l.z * o, y0 = groundH(x, z);
+    const pole = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, 20, 6), poleM); pole.position.set(x, y0 + 10, z); scene.add(pole);
+    const hx = x - l.x * s * 1.2, hz = z - l.z * s * 1.2, hd = new T.Mesh(new T.BoxGeometry(2.6, 1.2, 0.5), headM); hd.position.set(hx, y0 + 20, hz); hd.rotation.y = Math.atan2(l.x, l.z) + Math.PI / 2; scene.add(hd);
+    glow(0xfff0d0, 14, hx - l.x * s * 0.6, y0 + 19.8, hz - l.z * s * 0.6); }
+}
+
+// ---------------- Gebäude-Hilfen ----------------
+const placed = [];
+function free(x, z, r) { if (waterDepth(x, z) > -r) return false; const [d] = nearTrack(x, z); if (d < RUN + 6 + r) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 3) return false; return true; }
+function facadeTex(kind) {
+  return ctex(128, 256, (x, w, h) => { const fl = 16, bay = 32, base = { office: '#152040', glass: '#1a2a52', resid: '#3a2a30', hotel: '#2a2034' }[kind] || '#152040';
+    x.fillStyle = base; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,150,90,.16)'); g.addColorStop(1, 'rgba(120,140,255,.06)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let f = 0; f < h / fl; f++) for (let b = 0; b < w / bay; b++) { const lit = rnd() < (kind === 'resid' ? 0.45 : 0.6); x.fillStyle = lit ? pick(['#ffe2a8', '#fff2d0', '#ffd08a', '#cfe6ff']) : 'rgba(10,12,30,.8)'; x.fillRect(b * bay + 4, f * fl + 4, bay - 8, fl - 7); } });
+}
+const FAC = {}; ['office', 'glass', 'resid', 'hotel'].forEach(k => { FAC[k] = [0, 1, 2].map(() => new T.MeshBasicMaterial({ map: facadeTex(k) })); });
+function facBox(w, h, d, kind, x, y, z, rotY) {
+  const mats = [0, 1, 2, 3, 4, 5].map(f => { if (f === 2 || f === 3) return basic({ color: 0x1a1426 }); const m = pick(FAC[kind]).clone(); m.map = m.map.clone(); m.map.needsUpdate = true; m.map.repeat.set((f < 2 ? d : w) / 12, h / 56); return m; });
+  const m = new T.Mesh(new T.BoxGeometry(w, h, d), mats); m.position.set(x, y + h / 2, z); m.rotation.y = rotY || 0; scene.add(m); return m;
+}
+const blinkers = [];
+
+// ---------------- Skyline von Abu Dhabi jenseits des Wassers ----------------
+{ const zc = MINZ - 1250;
+  for (let k = 0; k < 70; k++) { const x = CX - 1700 + k * 50 + (rnd() - 0.5) * 30, z = zc - rnd() * 500, h = 40 + Math.pow(rnd(), 1.6) * 260, w = 22 + rnd() * 26;
+    const m = facBox(w, h, w * (0.7 + rnd() * 0.6), pick(['office', 'glass', 'glass', 'resid']), x, 0, z, rnd() * 0.6); if (h > 180) { blinkers.push(glow(0xff2a2a, 18, x, h + 4, z)); }
+    if (rnd() < 0.15) { const c = new T.Mesh(new T.CylinderGeometry(w * 0.3, w * 0.5, 30, 8), basic({ color: 0x2a2a48 })); c.position.set(x, h + 15, z); scene.add(c); } }
+  // runder Zwillingsturm und eine weiße Moschee mit Kuppeln am Horizont
+  [[CX + 500, zc + 120], [CX + 580, zc + 160]].forEach(([x, z]) => { const m = new T.Mesh(new T.CylinderGeometry(22, 26, 230, 24), new T.MeshBasicMaterial({ map: facadeTex('glass') })); m.material.map.repeat.set(6, 4); m.position.set(x, 115, z); scene.add(m); blinkers.push(glow(0xff2a2a, 18, x, 236, z)); });
+  const white = lam(0xf2e6e0), mx = CX - 1100, mz = zc + 300;
+  const base = new T.Mesh(new T.BoxGeometry(260, 22, 180), white); base.position.set(mx, 11, mz); scene.add(base);
+  [[0, 0, 34], [-70, 0, 20], [70, 0, 20], [0, -55, 18], [0, 55, 18], [-70, -55, 12], [70, -55, 12], [-70, 55, 12], [70, 55, 12]].forEach(([dx, dz, r]) => { const d = new T.Mesh(new T.SphereGeometry(r, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), white); d.scale.y = 1.25; d.position.set(mx + dx, 22, mz + dz); scene.add(d);
+    const sp = new T.Mesh(new T.ConeGeometry(1.2, r * 0.5, 6), basic({ color: 0xffcf5a })); sp.position.set(mx + dx, 22 + r * 1.25 + r * 0.22, mz + dz); scene.add(sp); });
+  [[-130, -90], [130, -90], [-130, 90], [130, 90]].forEach(([dx, dz]) => { const t = new T.Mesh(new T.CylinderGeometry(3.2, 4, 110, 8), white); t.position.set(mx + dx, 55, mz + dz); scene.add(t); glow(0xfff0c0, 14, mx + dx, 112, mz + dz); });
+  glow(0xffe6c0, 260, mx, 30, mz);
+}
+
+// ---------------- Hafen: Becken, Stege, Jachten ----------------
+const yachtsMoving = [];
+function yacht(len, hullCol) {
+  const g = new T.Group(), w = len * 0.24, white = lam(hullCol || 0xf4f0ea);
+  const hull = new T.Mesh(new T.BoxGeometry(w, len * 0.12, len * 0.78), white); hull.position.set(0, len * 0.06, len * 0.11); g.add(hull);
+  const bow = new T.Mesh(new T.CylinderGeometry(0.01, w / 2, len * 0.32, 4, 1).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4), white); bow.scale.set(1, len * 0.12 / (w * 0.7), 1); bow.position.set(0, len * 0.06, -len * 0.43); g.add(bow);
+  const d1 = new T.Mesh(new T.BoxGeometry(w * 0.8, len * 0.08, len * 0.5), white); d1.position.set(0, len * 0.16, len * 0.08); g.add(d1);
+  const win = new T.Mesh(new T.BoxGeometry(w * 0.82, len * 0.03, len * 0.46), basic({ color: 0x14203a })); win.position.set(0, len * 0.17, len * 0.08); g.add(win);
+  const d2 = new T.Mesh(new T.BoxGeometry(w * 0.6, len * 0.06, len * 0.28), white); d2.position.set(0, len * 0.23, len * 0.1); g.add(d2);
+  const strip = new T.Mesh(new T.BoxGeometry(w * 1.02, len * 0.012, len * 0.78), basic({ color: pick([0x2fd5ff, 0xffb347, 0xff2e9a, 0x9fffe0]) })); strip.position.set(0, len * 0.1, len * 0.11); g.add(strip);
+  const l1 = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffe0a0, depthWrite: false, blending: T.AdditiveBlending })); l1.scale.set(len * 0.25, len * 0.25, 1); l1.position.set(0, len * 0.3, len * 0.1); g.add(l1);
+  return g;
+}
+{ const quayM = lam(0xbfae98), pierM = lam(0x8a7a6a);
+  // Kaimauer rund um das Becken
+  const xA = MAR.x0, xB = MAR.x1, zB = MAR.z1;
+  [[xA, zB - 4, xB, zB - 4], [xA + 4, shoreZ(xA), xA + 4, zB], [xB - 4, shoreZ(xB), xB - 4, zB]].forEach(([a, b, c, d]) => {
+    const len = Math.hypot(c - a, d - b), m = new T.Mesh(new T.BoxGeometry(len, 1.6, 2.5), quayM); m.position.set((a + c) / 2, -0.1, (b + d) / 2); m.rotation.y = -Math.atan2(d - b, c - a); scene.add(m);
+    for (let q = 0; q < len; q += 14) { const f = q / len; glow(0xffd98a, 5, a + (c - a) * f, 1.6, b + (d - b) * f); } });
+  // Stege mit Jachten zu beiden Seiten
+  const nP = 4; for (let p = 0; p < nP; p++) { const x = xA + 30 + p * (xB - xA - 60) / (nP - 1), z0 = zB - 6, z1 = Math.max(shoreZ(x) + 30, zB - 120);
+    const pier = new T.Mesh(new T.BoxGeometry(3, 0.6, z0 - z1), pierM); pier.position.set(x, WATER + 0.7, (z0 + z1) / 2); scene.add(pier);
+    for (let z = z0 - 10; z > z1 + 6; z -= 13) [-1, 1].forEach(s => { if (rnd() < 0.15) return; const len = 14 + rnd() * 16, y = yacht(len); y.position.set(x + s * (len * 0.24 / 2 + 2.2), WATER, z); y.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2; scene.add(y); }); }
+  // große Jachten an der Außenmole und ein paar fahrende Boote auf dem Meer
+  for (let k = 0; k < 4; k++) { const y = yacht(45 + rnd() * 25); y.position.set(xB + 20 + k * 6, WATER, MAR.z0 + 60 + k * 70); y.rotation.y = rnd() * 0.3; scene.add(y); }
+  for (let k = 0; k < 7; k++) { const y = yacht(16 + rnd() * 30); scene.add(y); y.userData = { cx: CX + (rnd() - 0.4) * 1600, cz: MINZ - 300 - rnd() * 600, r: 120 + rnd() * 300, a: rnd() * 6.28, v: (0.02 + rnd() * 0.03) * (rnd() < 0.5 ? 1 : -1) }; yachtsMoving.push(y); }
+}
+
+// ---------------- Hotel mit Leuchtgitter über der Strecke ----------------
+let gridMat = null;
+{ const hi = CI[C_HOTEL], p = P[hi], l = LEFT[hi], yaw = yawAt(hi), y = H[hi];
+  const along = V(-Math.sin(yaw), 0, -Math.cos(yaw));
+  [1, -1].forEach(s => { const o = s * (RUN + 13), x = p.x + l.x * o, z = p.z + l.z * o;
+    const b = facBox(20, 34, 80, 'hotel', x, y - 0.3, z, yaw); placed.push([x, z, 45]);
+    const podium = new T.Mesh(new T.BoxGeometry(26, 6, 90), lam(0xe8e0ea)); podium.position.set(x, y + 3, z); podium.rotation.y = yaw; scene.add(podium); });
+  // Brücke über die Fahrbahn
+  const br = new T.Mesh(new T.BoxGeometry(2 * (RUN + 24), 5, 24), lam(0xd8d0e0)); br.position.set(p.x, y + 15.5, p.z); br.rotation.y = yaw; scene.add(br);
+  const brU = new T.Mesh(new T.PlaneGeometry(2 * (RUN + 24), 24).rotateX(Math.PI / 2), basic({ map: ctex(256, 64, (x, w, h) => { x.fillStyle = '#20182e'; x.fillRect(0, 0, w, h); x.fillStyle = '#2fd5ff'; for (let k = 8; k < w; k += 24) x.fillRect(k, 6, 10, h - 12); }) })); brU.position.set(p.x, y + 12.95, p.z); brU.rotation.y = yaw; scene.add(brU);
+  // Gitterschale: Rautenmuster, dessen Licht langsam die Farbe wechselt
+  const gt = ctex(128, 128, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w, h / 2); x.lineTo(w / 2, h); x.lineTo(0, h / 2); x.closePath(); x.stroke(); x.fillStyle = 'rgba(255,255,255,.08)'; x.fill(); }, 30, 9);
+  gridMat = new T.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, color: 0x6a8aff });
+  const shell = new T.Mesh(new T.SphereGeometry(1, 64, 20, 0, Math.PI * 2, 0, Math.PI / 2), gridMat); shell.scale.set(2 * RUN + 46, 44, 75); shell.position.set(p.x, y + 2, p.z); shell.rotation.y = yaw; scene.add(shell);
+  glow(0x6a8aff, 140, p.x, y + 30, p.z);
+  // Leuchtschrift über der Einfahrt
+  const sign = new T.Mesh(new T.PlaneGeometry(22, 3), basic({ transparent: true, map: ctex(512, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = 'bold 44px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff3e6'; x.shadowColor = '#2fd5ff'; x.shadowBlur = 16; x.fillText('MARINA HOTEL', w / 2, h / 2 + 2); }) }));
+  sign.position.set(p.x - along.x * 12.2, y + 15.5, p.z - along.z * 12.2); sign.rotation.y = yaw; scene.add(sign);
+}
+
+// ---------------- Freizeitpark: rotes Dach und Achterbahn neben der langen Geraden ----------------
+const B0 = CI[C_BACK0], B1 = CI[C_BACK1];
+const dB = P[B1].clone().sub(P[B0]).normalize(), nB = V(dB.z, 0, -dB.x);
+if (nB.x * (CX - P[B0].x) + nB.z * (CZ - P[B0].z) > 0) nB.multiplyScalar(-1); // nach außen, weg von der Strecke
+const LB = P[B1].distanceTo(P[B0]);
+const BB = P[B0].clone().addScaledVector(dB, 30).addScaledVector(nB, 42); // Bezugspunkt der Abschussstrecke
+const toW = (u, w, y) => V(BB.x + dB.x * u + nB.x * w, y, BB.z + dB.z * u + nB.z * w);
+const PARK = toW(-25, 128, 0), PARK_R = 100;
+{ // Dach: flache, dreilappige Kuppel in Rot, Glaswand ringsum, Trichter in der Mitte
+  const M = 48, A = 96, pos = [], col = [], idx = [], c = new T.Color(), H0 = 9, HT = 30;
+  const rad = a => PARK_R * (1 + 0.14 * Math.cos(3 * a));
+  for (let m = 0; m <= M; m++) for (let a = 0; a <= A; a++) { const r = m / M, ang = a / A * Math.PI * 2, rr = rad(ang) * r;
+    const yy = H0 + (HT - H0) * Math.pow(1 - r * r, 1.3) - (r > 0.97 ? (r - 0.97) * 60 : 0);
+    pos.push(PARK.x + Math.cos(ang) * rr, yy, PARK.z + Math.sin(ang) * rr);
+    const rib = Math.pow(Math.abs(Math.cos(ang * 12)), 40) * 0.12; c.setHSL(0.995, 0.85, 0.36 + rib + (1 - r) * 0.08); col.push(c.r, c.g, c.b);
+    if (m < M && a < A) { const q = m * (A + 1) + a; idx.push(q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  scene.add(new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })));
+  // Glaswand unter dem Dachrand
+  const wp = [], wu = [], wi = []; for (let a = 0; a <= A; a++) { const ang = a / A * Math.PI * 2, rr = rad(ang) * 0.95; const x = PARK.x + Math.cos(ang) * rr, z = PARK.z + Math.sin(ang) * rr; wp.push(x, 0, z, x, H0 + 2, z); wu.push(a / 6, 0, a / 6, 1); if (a < A) { const q = a * 2; wi.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } }
+  const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2)); wg.setIndex(wi);
+  scene.add(new T.Mesh(wg, basic({ map: ctex(64, 64, (x, w, h) => { x.fillStyle = '#2a1830'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd08a'; for (let k = 0; k < 4; k++) x.fillRect(k * 16 + 2, 10, 12, 40); x.fillStyle = '#ffffff'; x.fillRect(0, 54, w, 3); }) })));
+  const fun = new T.Mesh(new T.CylinderGeometry(24, 9, 34, 32, 1, true), new T.MeshLambertMaterial({ color: 0xd8dce8, side: T.DoubleSide, emissive: 0x302838 })); fun.position.set(PARK.x, HT + 6, PARK.z); scene.add(fun);
+  const ring = new T.Mesh(new T.TorusGeometry(24, 0.8, 6, 48), basic({ color: 0xffd27a })); ring.rotation.x = Math.PI / 2; ring.position.set(PARK.x, HT + 23, PARK.z); scene.add(ring);
+  glow(0xff5a3a, 260, PARK.x, 20, PARK.z);
+  placed.push([PARK.x, PARK.z, PARK_R * 1.15]);
+  // Parkschild an der Strecke
+  const sx = BB.x - nB.x * 40 + dB.x * 60, sz = BB.z - nB.z * 40 + dB.z * 60;
+  const sign = new T.Mesh(new T.PlaneGeometry(30, 6), basic({ map: ctex(512, 100, (x, w, h) => { x.fillStyle = '#c8102e'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd27a'; x.fillRect(0, h - 8, w, 8); x.font = 'bold 54px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('WATT-WELT  ·  ACHTERBAHN', w / 2, h / 2 - 2); }) }));
+  sign.position.set(sx, 12, sz); sign.rotation.y = Math.atan2(nB.x, nB.z) + Math.PI; scene.add(sign);
+  [-13, 13].forEach(d => { const pl = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 12, 6), lam(0x9a96ae)); pl.position.set(sx + dB.x * d, 6, sz + dB.z * d); scene.add(pl); });
+}
+// Achterbahn: Abschuss aus der Halle, Gerade parallel zur Strecke, Hut-Hügel, Rückweg mit Kamelbuckel
+const COASTER = (() => {
+  const L = LB, U = [[-70, 70, 3], [-25, 38, 3], [25, 8, 3], [100, 0, 3], [0.45 * L, 0, 3], [0.72 * L, 0, 3], [0.8 * L, 0, 7], [0.855 * L, 0, 38], [0.9 * L, 0, 72], [0.945 * L, 0, 38], [1.0 * L, 0, 8],
+    [1.06 * L, 12, 6], [1.12 * L, 52, 12], [1.11 * L, 102, 18], [1.01 * L, 126, 18], [0.82 * L, 136, 14], [0.66 * L, 140, 34], [0.52 * L, 140, 12], [0.32 * L, 138, 9], [0.16 * L, 128, 5], [-25, 112, 3], [-80, 96, 3]];
+  const curve = new T.CatmullRomCurve3(U.map(q => toW(q[0], q[1], q[2])), true, 'centripetal');
+  const LEN = curve.getLength(), NS = Math.round(LEN / 2), up = V(0, 1, 0);
+  const pts = curve.getSpacedPoints(NS), rl = [], rr = [], sp = [];
+  for (let k = 0; k < NS; k++) { const a = pts[k], b = pts[(k + 1) % NS], t = b.clone().sub(a).normalize(), side = t.clone().cross(up).normalize(), nrm = side.clone().cross(t).normalize();
+    rl.push(a.clone().addScaledVector(side, 0.75)); rr.push(a.clone().addScaledVector(side, -0.75)); sp.push(a.clone().addScaledVector(nrm, -0.9)); }
+  const railM = new T.MeshLambertMaterial({ color: 0xe8e6f0, emissive: 0x3a3440 }), spineM = new T.MeshLambertMaterial({ color: 0xff2a2a, emissive: 0x5a0a10 });
+  [[rl, 0.24, railM], [rr, 0.24, railM], [sp, 0.75, spineM]].forEach(([arr, r, m]) => scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(arr, true), NS * 2, r, 6, true), m)));
+  // Querschwellen und Stützen
+  const tieG = new T.BoxGeometry(1.8, 0.14, 0.3), supM = lam(0xbcb8cc);
+  for (let k = 0; k < NS; k += 2) { const a = pts[k], b = pts[(k + 1) % NS]; const tie = new T.Mesh(tieG, railM); tie.position.copy(a); tie.lookAt(b); scene.add(tie);
+    if (k % 8 === 0 && a.y > 4 && Math.hypot(a.x - PARK.x, a.z - PARK.z) > PARK_R * 1.1) { const h = a.y - 1; const c = new T.Mesh(new T.CylinderGeometry(0.45, 0.7, h, 6), supM); c.position.set(a.x, h / 2, a.z); scene.add(c); }
+    if (k % 4 === 0) placed.push([a.x, a.z, 4]); }
+  // Lichterkette am Hut-Hügel
+  for (let k = 0; k < NS; k += 3) if (pts[k].y > 14) glow(0xffd27a, 3, pts[k].x, pts[k].y + 0.6, pts[k].z);
+  // Zug: fünf Wagen
+  const cars = []; for (let c = 0; c < 5; c++) { const g = new T.Group(); const body = new T.Mesh(new T.BoxGeometry(2.3, 1.1, 3.3), lam(0xe8102a)); body.position.y = 1.0; g.add(body);
+    const seat = new T.Mesh(new T.BoxGeometry(2.0, 0.5, 1.6), lam(0x1a1420)); seat.position.set(0, 1.7, 0.3); g.add(seat);
+    for (let s = -1; s <= 1; s += 2) { const hd = new T.Mesh(new T.SphereGeometry(0.28, 8, 6), lam(pick([0xffcf2a, 0x2fd5ff, 0xf3f0ff, 0x12c9b5]))); hd.position.set(s * 0.5, 2.25, 0.2); g.add(hd); }
+    if (c === 0) { const nose = new T.Mesh(new T.ConeGeometry(1.15, 1.8, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4), lam(0xe8102a)); nose.position.set(0, 1.0, -2.4); g.add(nose); const hl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xfff2c0, depthWrite: false, blending: T.AdditiveBlending })); hl.scale.set(5, 5, 1); hl.position.set(0, 1.2, -3.3); g.add(hl); }
+    scene.add(g); cars.push(g); }
+  // Abschuss in der Halle, dann Energieerhaltung mit etwas Reibung; vor der Station bremsen
+  const LAUNCH_END = (() => { let best = 0; for (let k = 0; k < NS; k++) if (pts[k].distanceTo(toW(0.6 * L, 0, 3)) < pts[best].distanceTo(toW(0.6 * L, 0, 3))) best = k; return best * LEN / NS; })();
+  const st = { s: 0, v: 0, phase: 'wait', wait: 0, E: 0 };
+  const yAt = s => curve.getPointAt(((s / LEN) % 1 + 1) % 1).y;
+  const tmpA = V(), tmpB = V();
+  function place() { cars.forEach((g, c) => { const s = ((st.s - c * 3.6) % LEN + LEN) % LEN, u = s / LEN; curve.getPointAt(u, tmpA); curve.getPointAt((u + 0.6 / LEN) % 1, tmpB); g.position.copy(tmpA); g.up.set(0, 1, 0); g.lookAt(tmpB.x * 2 - tmpA.x, tmpB.y * 2 - tmpA.y, tmpB.z * 2 - tmpA.z); g.rotateY(Math.PI); }); }
+  return {
+    curve, LEN, st, pts, cars,
+    launch() { if (st.phase !== 'wait') return false; st.phase = 'launch'; st.v = 0; return true; },
+    step(dt) {
+      if (st.phase === 'wait') { st.wait += dt; if (st.wait > 28) this.launch(); }
+      else if (st.phase === 'launch') { st.v = Math.min(62, st.v + 17 * dt); st.s += st.v * dt; if (st.s >= LAUNCH_END) { st.phase = 'ride'; st.E = 0.5 * st.v * st.v + 9.81 * yAt(st.s); } }
+      else { const y = yAt(st.s); st.E -= (0.004 * st.v * st.v + 0.05) * dt * st.v * 0.5; st.v = Math.sqrt(Math.max(36, 2 * (st.E - 9.81 * y)));
+        if (st.s > LEN - 160) st.v = Math.max(4, st.v - (st.v - 4) * Math.min(1, dt * 1.2)); st.s += st.v * dt;
+        if (st.s >= LEN) { st.s = 0; st.v = 0; st.phase = 'wait'; st.wait = 0; } }
+      place();
+    }
+  };
+})();
+
+// ---------------- Tribünen, Boxengebäude, Palmen ----------------
+const FANS = [];
+const fanGeo = new T.BoxGeometry(0.55, 1.1, 0.4), fanMats = [0xe8233a, 0x2fd5ff, 0xffcf2a, 0xf3f0ff, 0x12c9b5, 0xff7a2a, 0xff2e9a, 0x2a8a3a].map(c => lam(c));
+function grandstand(i0, i1, side, rows) {
+  const o0 = side * (RUN + 4), roofM = basic({ color: 0xf6efe6 }), seatM = lam(0x3a3554);
+  for (let r = 0; r < rows; r++) { const o = o0 + side * r * 1.6, y = 0.6 + r * 0.9; ribbon(Math.min(o, o + side * 1.6), Math.max(o, o + side * 1.6), y, 4, seatM, i0, i1);
+    wall(o, y - 0.9, y, seatM, i0, i1);
+    for (let k = i0; k <= i1; k += 1) { if (rnd() < 0.3) continue; const i = ((k % N) + N) % N, oo = o + side * 0.8, lat = (rnd() - 0.5) * 1.5;
+      const f = new T.Mesh(fanGeo, pick(fanMats)); f.position.set(P[i].x + LEFT[i].x * oo + TAN[i].x * lat, H[i] + y + 0.55, P[i].z + LEFT[i].z * oo + TAN[i].z * lat); f.rotation.y = yawAt(i) + (side > 0 ? -Math.PI / 2 : Math.PI / 2); scene.add(f); FANS.push({ m: f, base: f.position.y, ph: rnd() * 6.28, sp: 3 + rnd() * 4 }); } }
+  const ro = o0 + side * rows * 1.6;
+  wall(ro + side * 0.2, 0, rows * 0.9 + 6, basic({ color: 0x2a2040 }), i0, i1);
+  ribbon(Math.min(o0, ro) - 1, Math.max(o0, ro) + 1, rows * 0.9 + 6, 4, roofM, i0, i1);
+  wall(o0 - side * 1, rows * 0.9 + 5.2, rows * 0.9 + 6, basic({ color: 0xff8a3a }), i0, i1);
+  for (let k = i0; k <= i1; k += 12) { const i = ((k % N) + N) % N; const pl = new T.Mesh(new T.CylinderGeometry(0.25, 0.25, rows * 0.9 + 6, 6), lam(0xbcb8cc)); pl.position.set(P[i].x + LEFT[i].x * (o0 - side), H[i] + (rows * 0.9 + 6) / 2, P[i].z + LEFT[i].z * (o0 - side)); scene.add(pl); }
+  for (let k = i0; k <= i1; k += 4) { const i = ((k % N) + N) % N, oo = (o0 + ro) / 2; placed.push([P[i].x + LEFT[i].x * oo, P[i].z + LEFT[i].z * oo, rows * 1.6]); }
+}
+// Haupttribüne innen an der Start-Ziel-Geraden, Boxengebäude außen (zum Meer)
+{ const L0 = (Z0 - Math.round(40 / DS) + N) % N; grandstand(L0, L0 + Math.round(170 / DS), 1, 10);
+  const pb0 = Z0 + Math.round(30 / DS), pb1 = pb0 + Math.round(140 / DS), mid = ((pb0 + pb1) >> 1) % N, o = -(RUN + 14), p = P[mid], l = LEFT[mid];
+  const pit = facBox(14, 9, (pb1 - pb0) * DS, 'office', p.x + l.x * o, H[mid] - 0.2, p.z + l.z * o, yawAt(mid)); placed.push([p.x + l.x * o, p.z + l.z * o, 80]);
+  const roof = new T.Mesh(new T.BoxGeometry(18, 1, (pb1 - pb0) * DS + 4), basic({ color: 0xf6efe6 })); roof.position.set(p.x + l.x * o, H[mid] + 9.3, p.z + l.z * o); roof.rotation.y = yawAt(mid); scene.add(roof);
+  // Tribüne an der Haarnadel und an der Schikane
+  const hp = CI[C_HAIR]; grandstand(hp - Math.round(40 / DS), hp + Math.round(30 / DS), Math.sign(KS[hp]) > 0 ? -1 : 1, 7);
+  const ch = CI[C_CHI]; grandstand(ch - Math.round(30 / DS), ch + Math.round(30 / DS), Math.sign(KS[ch]) > 0 ? -1 : 1, 6);
+  const bk = CI[C_BACK0] + Math.round(200 / DS); grandstand(bk, bk + Math.round(120 / DS), -Math.sign(nB.x * LEFT[bk].x + nB.z * LEFT[bk].z) || 1, 8);
+}
+// Palmen (Stämme und Wedel als Instanzen)
+{ const spots = [];
+  const tryAdd = (x, z) => { if (free(x, z, 3)) { spots.push([x, z]); placed.push([x, z, 2]); } };
+  for (let k = 0; k < N; k += Math.round(18 / DS)) [1, -1].forEach(s => { const o = s * (RUN + 8 + rnd() * 6); tryAdd(P[k].x + LEFT[k].x * o, P[k].z + LEFT[k].z * o); });
+  for (let a = 0; a < 6.28; a += 0.12) { const r = PARK_R * 1.28; tryAdd(PARK.x + Math.cos(a) * r, PARK.z + Math.sin(a) * r); }
+  for (let x = MAR.x0; x < MAR.x1; x += 16) tryAdd(x, MAR.z1 + 10);
+  for (let k = 0; k < 400; k++) tryAdd(BX[0] + rnd() * (BX[1] - BX[0]), BZ[0] + rnd() * (BZ[1] - BZ[0]));
+  const trunk = new T.InstancedMesh(new T.CylinderGeometry(0.28, 0.45, 1, 6).translate(0, 0.5, 0), lam(0x6a4a32), spots.length);
+  const leafG = new T.PlaneGeometry(1.4, 6).translate(0, 3, 0).rotateX(-Math.PI / 2 + 0.5);
+  const fronds = new T.InstancedMesh(leafG, new T.MeshLambertMaterial({ color: 0x3f7a3a, side: T.DoubleSide }), spots.length * 7);
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = V(), ps = V(), e = new T.Euler();
+  spots.forEach(([x, z], n) => { const h = 8 + rnd() * 7, y0 = groundH(x, z); ps.set(x, y0, z); q.setFromEuler(e.set((rnd() - 0.5) * 0.12, 0, (rnd() - 0.5) * 0.12)); sc.set(1, h, 1); trunk.setMatrixAt(n, m4.compose(ps, q, sc));
+    for (let f = 0; f < 7; f++) { ps.set(x, y0 + h, z); q.setFromEuler(e.set(0, f / 7 * 6.28 + rnd(), 0, 'YXZ')); sc.set(1, 1, 0.9 + rnd() * 0.3); fronds.setMatrixAt(n * 7 + f, m4.compose(ps, q, sc)); } });
+  scene.add(trunk); scene.add(fronds);
+}
+// ein paar flache Gebäude im Süden (Hotels, Parkhäuser), damit die Wüste nicht leer ist
+for (let k = 0; k < 40; k++) { const x = BX[0] + 60 + rnd() * (BX[1] - BX[0] - 120), z = MAXZ + 230 + rnd() * 320, w = 30 + rnd() * 50, d = 25 + rnd() * 40;
+  if (!free(x, z, Math.max(w, d) / 1.4)) continue; placed.push([x, z, Math.max(w, d) / 1.4]); facBox(w, 10 + rnd() * 35, d, pick(['resid', 'hotel', 'office']), x, 0, z, rnd() * 0.5); }
+
+// ---------------- Startbrücke, Ampel, Startaufstellung ----------------
+const LIGHTS = [];
+{ const i = Z0, p = P[i], l = LEFT[i], yaw = yawAt(i), y = H[i], stl = lam(0x2a2450);
+  [RUN + 0.5, -RUN - 0.5].forEach(o => { const c = new T.Mesh(new T.BoxGeometry(1.2, 10, 1.2), stl); c.position.set(p.x + l.x * o, y + 5, p.z + l.z * o); scene.add(c); });
+  const t = ctex(1024, 128, (c, W, Hh) => { c.fillStyle = '#1a0c2a'; c.fillRect(0, 0, W, Hh); for (let k = 0; k < 32; k++) { c.fillStyle = (k % 2) ? '#f6efe6' : '#1a0c2a'; c.fillRect(k * 32, 0, 32, 20); c.fillStyle = (k % 2) ? '#1a0c2a' : '#f6efe6'; c.fillRect(k * 32, Hh - 20, 32, 20); }
+    c.font = 'bold 64px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ff8a3a'; c.shadowColor = '#ff8a3a'; c.shadowBlur = 20; c.fillText('START · ZIEL · YAS MARINA', W / 2, Hh / 2 + 2); });
+  t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+  const b = new T.Mesh(new T.PlaneGeometry(2 * RUN + 1, 2.6), basic({ map: t })); b.position.set(p.x, y + 9.2, p.z); b.rotation.y = yaw; scene.add(b);
+  const housing = new T.Mesh(new T.BoxGeometry(7, 1.3, 0.6), stl); housing.position.set(p.x, y + 7.2, p.z); housing.rotation.y = yaw; scene.add(housing);
+  for (let k = 0; k < 5; k++) { const lm = new T.Mesh(new T.CircleGeometry(0.42, 16), new T.MeshBasicMaterial({ color: 0x331018 })); lm.position.set(p.x, y + 7.2, p.z); lm.rotation.y = yaw; lm.translateX((k - 2) * 1.3); lm.translateZ(0.32); scene.add(lm); LIGHTS.push(lm); }
+  ribbon(-ROAD, ROAD, 0.07, 1, basic({ map: ctex(64, 16, (c, W, Hh) => { for (let k = 0; k < 8; k++) for (let r = 0; r < 2; r++) { c.fillStyle = (k + r) % 2 ? '#fff' : '#111'; c.fillRect(k * 8, r * 8, 8, 8); } }) }), Z0, Z0 + 1);
+  [[-3.5, 2], [3.5, 6], [-3.5, 10], [3.5, 14]].forEach(([lat, back]) => { const k = (Z0 - Math.round(back / DS) + N) % N, q = P[k], ll = LEFT[k];
+    const fr = new T.Mesh(new T.PlaneGeometry(3, 4.5), basic({ map: ctex(64, 96, (c, W, Hh) => { c.strokeStyle = '#f6efe6'; c.lineWidth = 5; c.beginPath(); c.moveTo(4, Hh); c.lineTo(4, 4); c.lineTo(W - 4, 4); c.lineTo(W - 4, Hh); c.stroke(); }), transparent: true, depthWrite: false }));
+    fr.rotation.x = -Math.PI / 2; fr.rotation.z = yawAt(k); fr.position.set(q.x + ll.x * lat, H[k] + 0.08, q.z + ll.z * lat); scene.add(fr); });
+}
+
+// ---------------- Watt-Funken und Blitzer ----------------
+const SPARKS = [];
+{ const g = new T.OctahedronGeometry(0.55), m = basic({ color: 0xffcf2a });
+  for (let n = 0; n < 24; n++) { const i = (Z0 + Math.round((n + 0.5) * N / 24)) % N, lat = pick([-3.5, 0, 3.5]); const s = new T.Mesh(g, m); s.position.set(P[i].x + LEFT[i].x * lat, H[i] + 1.1, P[i].z + LEFT[i].z * lat); scene.add(s);
+    const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffb347, depthWrite: false, blending: T.AdditiveBlending })); gl.scale.set(3, 3, 1); s.add(gl); SPARKS.push({ i, s: i * DS, lat, m: s, taken: false }); } }
+const BLITZ = (CI[C_BACK0] + Math.round(0.7 * LB / DS)) % N;
+{ const i = BLITZ, p = P[i], l = LEFT[i], o = -(RUN - 0.6), x = p.x + l.x * o, z = p.z + l.z * o;
+  const box = new T.Mesh(new T.BoxGeometry(0.8, 1.4, 0.8), lam(0x3a3a48)); box.position.set(x, H[i] + 1.9, z); scene.add(box);
+  const pl = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 1.2, 6), lam(0x9a96ae)); pl.position.set(x, H[i] + 0.6, z); scene.add(pl);
+  glow(0xff3a3a, 2.2, x, H[i] + 2.2, z); }
+
+// ---------------- Gegner ----------------
+const FTP = 250; // angenommene FTP für die Vorschau
+const BOTS = [{ vi: 0, col: 0xe0742b, lane: 3.5, back: 6, P0: 262, name: 'Salim' }, { vi: 1, col: 0xffd21f, lane: -3.5, back: 10, P0: 248, name: 'Jonas' }, { vi: 5, col: 0x8f6bff, lane: 3.5, back: 14, P0: 270, name: 'Lina' }].map((b, n) => {
+  const r = new Rig(b.vi, { color: b.col, number: n + 2, soft: 0.22 }); r.root.rotation.order = 'YXZ'; scene.add(r.root); for (let k = 0; k < 3; k++) r.update({ v: 0, ax: 0, alat: 0, steer: 0 }, 0.016, true);
+  const s0 = ((Z0 * DS - b.back) % LAP + LAP) % LAP;
+  return { ...b, rig: r, s: s0, dist: -b.back, v: 0, P: b.P0 };
+});
+// Kurventempo: enge Kurven bremsen etwas (für alle gleich, relativ zum Grundtempo)
+const cornerF = k => 1 - clamp((Math.abs(k) - 0.012) * 9, 0, 0.32);
+function stepBot(b, dt, tt) {
+  const ob = at(b.s, {}); b.P += (b.P0 * (0.92 + 0.14 * Math.sin(tt * 0.35 + b.lane + b.back)) - b.P) * Math.min(1, dt * 0.8);
+  const kAhead = at(b.s + 25, {}).k, target = 17.5 * Math.sqrt(b.P / FTP) * (1 - clamp(ob.g * 6, -0.4, 0.55)) * cornerF(kAhead);
+  b.v += (target - b.v) * Math.min(1, dt * 0.7); b.s = (b.s + b.v * dt) % LAP; b.dist += b.v * dt; const o2 = at(b.s, {});
+  const lx = o2.tz, lz = -o2.tx; b.rig.root.position.set(o2.x + lx * b.lane, o2.y + 0.04, o2.z + lz * b.lane);
+  b.rig.root.rotation.set(Math.atan(o2.g), o2.yaw, 0);
+  b.rig.update({ v: b.v, ax: 0, alat: b.v * b.v * o2.k, steer: clamp(o2.k * 22, -1, 1), boost: false, sog: b.v > 12 }, dt, true);
+}
+
+// ---------------- Fahrzeug ----------------
+const rig = new Rig(2, { color: 0x12c9b5, number: 7, soft: 0.25 });
+rig.root.rotation.order = 'YXZ'; scene.add(rig.root);
+for (let i = 0; i < 3; i++) rig.update({ v: 0, ax: 0, alat: 0, steer: 0 }, 0.016, true);
+
+// ---------------- Musik: eigene Komposition, live erzeugt (Web Audio) ----------------
+// 118 BPM, Melodie in einer orientalisch gefärbten Tonleiter (Hijaz auf D), Darbuka-artige Trommel. Wird mit dem Tempo heller.
+const Music = (() => {
+  let ac = null, master = null, filt = null, on = false, timer = null, step = 0, nextT = 0, speed = 0, loop = 0, noise = null;
+  const BPM = 118, SPB = 60 / BPM / 4, hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const BASS = [38, 38, 36, 37]; // D D C C#
+  const LEAD = [[0, 74, 2], [2, 75, 2], [4, 78, 3], [7, 79, 1], [8, 81, 4], [12, 79, 2], [14, 78, 2], [16, 75, 3], [19, 74, 1], [20, 75, 2], [22, 78, 2], [24, 74, 8],
+    [32, 81, 2], [34, 82, 2], [36, 81, 2], [38, 79, 2], [40, 78, 4], [44, 79, 2], [46, 78, 2], [48, 75, 4], [52, 78, 2], [54, 75, 2], [56, 74, 8]];
+  const LEAD_AT = {}; LEAD.forEach(n => { LEAD_AT[n[0]] = n; });
+  function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
+  function tone(type, f, t, peak, dec, dest) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(g); g.connect(dest || master); env(g, t, 0.005, peak, dec); o.start(t); o.stop(t + dec + 0.05); return o; }
+  function hiss(t, type, f, peak, dec) { const s = ac.createBufferSource(); s.buffer = noise; const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; const g = ac.createGain(); s.connect(b); b.connect(g); g.connect(master); env(g, t, 0.002, peak, dec); s.start(t); s.stop(t + dec + 0.05); }
+  function dum(t) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.15); o.connect(g); g.connect(master); env(g, t, 0.002, 0.8, 0.35); o.start(t); o.stop(t + 0.4); }
+  function tek(t, p) { hiss(t, 'bandpass', 3200, 0.18 * p, 0.06); tone('triangle', 620, t, 0.05 * p, 0.04); }
+  function play(i, t) {
+    const bar = Math.floor(i / 16) % 4, s16 = i % 16, root = BASS[bar], fast = speed > 18;
+    if (s16 === 0 || s16 === 6 || s16 === 10) dum(t);              // Dum . . . . . Dum . . . Dum
+    if (s16 === 4 || s16 === 12) { hiss(t, 'bandpass', 1500, 0.3, 0.15); }
+    if ([2, 3, 8, 14, 15].includes(s16) || (fast && s16 % 2 === 1)) tek(t, s16 % 2 ? 0.6 : 1);
+    if ([0, 3, 6, 8, 10, 11, 14].includes(s16)) tone('sawtooth', hz(root - 12 + (s16 === 11 ? 12 : 0)), t, 0.2, SPB * 1.5, filt);
+    const arp = [0, 7, 12, 13][s16 % 4]; tone('square', hz(root + 12 + arp), t, fast ? 0.045 : 0.03, 0.1, filt);
+    if (loop % 2 === 0 || speed > 22) { const n = LEAD_AT[i % 64]; if (n) { const len = n[2] * SPB, o = ac.createOscillator(), g = ac.createGain(), vib = ac.createOscillator(), vg = ac.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(hz(n[1] - 1), t); o.frequency.exponentialRampToValueAtTime(hz(n[1]), t + 0.06); vib.frequency.value = 6; vg.gain.value = 6; vib.connect(vg); vg.connect(o.frequency);
+      o.connect(g); g.connect(master); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.02); g.gain.setValueAtTime(0.11, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.15);
+      o.start(t); vib.start(t); o.stop(t + len + 0.2); vib.stop(t + len + 0.2); } }
+  }
+  function tick() { if (!on) return; filt.frequency.setTargetAtTime(700 + clamp(speed, 0, 45) * 70, ac.currentTime, 0.3);
+    while (nextT < ac.currentTime + 0.12) { play(step, nextT); nextT += SPB; step++; if (step % 64 === 0) loop++; } }
+  return {
+    start() { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = 0.32; master.connect(comp); comp.connect(ac.destination);
+        filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 900; filt.Q.value = 5; filt.connect(master);
+        noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
+      ac.resume(); if (on) return; on = true; nextT = ac.currentTime + 0.05; timer = setInterval(tick, 25); },
+    stop() { on = false; clearInterval(timer); if (ac) ac.suspend(); },
+    toggle() { on ? this.stop() : this.start(); return on; },
+    get on() { return on; },
+    setSpeed(v) { speed = v; }
+  };
+})();
+let musicWanted = localStorage.getItem('ym-musik') !== '0';
+const firstGesture = () => { if (musicWanted) Music.start(); removeEventListener('keydown', firstGesture); removeEventListener('pointerdown', firstGesture); btns(); };
+addEventListener('keydown', firstGesture); addEventListener('pointerdown', firstGesture);
+
+// ---------------- Bedienung ----------------
+const st = { count: 4.2, dist: -2, boostT: 0, sparks: 0, lapT: 0, best: null, P: 120, s: ((S0 - 2) % LAP + LAP) % LAP, v: 0, lat: -3.5, latV: 0, speedMul: 1, pause: false, cam: 0, manual: true, duel: null };
+const keys = { up: false, down: false, left: false, right: false };
+const CAMS = ['Verfolger', 'Tief', 'Drohne', 'Übersicht', 'Achterbahn'];
+const ctl = document.getElementById('ctl');
+function btns() {
+  ctl.innerHTML = '';
+  const m = document.createElement('button'); m.textContent = st.manual ? 'Steuerung: Pfeiltasten' : 'Steuerung: Auto-Fahrer'; m.className = 'on'; m.onclick = () => { st.manual = !st.manual; btns(); }; ctl.appendChild(m);
+  CAMS.forEach((c, i) => { const b = document.createElement('button'); b.textContent = c; b.className = st.cam === i ? 'on' : ''; b.onclick = () => { st.cam = i; btns(); }; ctl.appendChild(b); });
+  if (!st.manual) [1, 2, 4].forEach(m2 => { const b = document.createElement('button'); b.textContent = '×' + m2; b.className = st.speedMul === m2 ? 'on' : ''; b.onclick = () => { st.speedMul = m2; btns(); }; ctl.appendChild(b); });
+  const p = document.createElement('button'); p.textContent = st.pause ? 'Weiter' : 'Pause'; p.className = st.pause ? 'on' : ''; p.onclick = () => { st.pause = !st.pause; btns(); }; ctl.appendChild(p);
+  const mu = document.createElement('button'); mu.textContent = Music.on ? 'Musik: an' : 'Musik: aus'; mu.className = Music.on ? 'on' : ''; mu.onclick = e => { e.stopPropagation(); musicWanted = Music.toggle(); try { localStorage.setItem('ym-musik', musicWanted ? '1' : '0'); } catch (x) { /* privat */ } btns(); }; ctl.appendChild(mu);
+  const r = document.createElement('button'); r.textContent = 'Zur langen Geraden'; r.onclick = () => { st.count = 0; st.s = ((CI[C_BACK0] - Math.round(120 / DS) + N) % N) * DS; st.v = 12; st.lat = 0; }; ctl.appendChild(r);
+}
+btns();
+const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+addEventListener('keydown', e => {
+  const k = KEYMAP[e.key]; if (k) { keys[k] = true; if (!st.manual) { st.manual = true; st.speedMul = 1; btns(); } e.preventDefault(); return; }
+  if (e.key === 'c' || e.key === 'C') { st.cam = (st.cam + 1) % CAMS.length; btns(); }
+  if (e.key === 'p' || e.key === 'P') { st.pause = !st.pause; btns(); }
+  if (e.key === 'f' || e.key === 'F') { st.manual = !st.manual; st.speedMul = 1; btns(); }
+  if (e.key === 'r' || e.key === 'R') ctl.lastChild.click();
+  if (e.key === 'm' || e.key === 'M') { musicWanted = Music.toggle(); btns(); }
+});
+addEventListener('keyup', e => { const k = KEYMAP[e.key]; if (k) keys[k] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const nameIn = document.getElementById('pname');
+nameIn.value = localStorage.getItem('gt-name') || 'Fahrer 1';
+nameIn.addEventListener('input', () => { try { localStorage.setItem('gt-name', nameIn.value.trim()); } catch (e) { /* privater Modus */ } });
+nameIn.addEventListener('keydown', e => e.stopPropagation());
+
+// Minikarte
+const mini = document.getElementById('mini'), mx = mini.getContext('2d');
+const mb = { x0: MINX - 60, x1: MAXX + 60, z0: MINZ - 110, z1: MAXZ + 160 };
+const msc = 440 / Math.max(mb.x1 - mb.x0, mb.z1 - mb.z0), mox = (480 - (mb.x1 - mb.x0) * msc) / 2, moz = (480 - (mb.z1 - mb.z0) * msc) / 2;
+const mp = (x, z) => [mox + (x - mb.x0) * msc, moz + (z - mb.z0) * msc];
+const miniBg = document.createElement('canvas'); miniBg.width = miniBg.height = 480;
+{ const c = miniBg.getContext('2d'), img = c.createImageData(480, 480);
+  for (let py = 0; py < 480; py += 1) for (let px = 0; px < 480; px += 1) { const x = mb.x0 + (px - mox) / msc, z = mb.z0 + (py - moz) / msc, k = (py * 480 + px) * 4; if (waterDepth(x, z) > 0) { img.data[k] = 24; img.data[k + 1] = 60; img.data[k + 2] = 110; img.data[k + 3] = 220; } }
+  c.putImageData(img, 0, 0);
+  c.fillStyle = 'rgba(216,30,42,.75)'; c.beginPath(); for (let a = 0; a <= 6.3; a += 0.1) { const r = PARK_R * (1 + 0.14 * Math.cos(3 * a)), q = mp(PARK.x + Math.cos(a) * r, PARK.z + Math.sin(a) * r); a ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.fill();
+  c.strokeStyle = '#ffd27a'; c.lineWidth = 2; c.beginPath(); COASTER.pts.forEach((p, k) => { const q = mp(p.x, p.z); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath(); c.stroke();
+  c.lineWidth = 9; c.lineJoin = 'round'; c.strokeStyle = '#2fd5ff'; c.beginPath(); P.forEach((p, k) => { const q = mp(p.x, p.z); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath(); c.stroke();
+  const h = mp(HP.x, HP.z); c.fillStyle = '#8f9bff'; c.beginPath(); c.arc(h[0], h[1], 10, 0, 7); c.fill();
+  const s0 = mp(P[Z0].x, P[Z0].z); c.fillStyle = '#fff'; c.fillRect(s0[0] - 3, s0[1] - 9, 6, 18); }
+function drawMini(s) {
+  mx.clearRect(0, 0, 480, 480); mx.drawImage(miniBg, 0, 0);
+  const cp = COASTER.curve.getPointAt(COASTER.st.s / COASTER.LEN % 1), cq = mp(cp.x, cp.z); mx.fillStyle = '#ff3a3a'; mx.beginPath(); mx.arc(cq[0], cq[1], 6, 0, 7); mx.fill();
+  BOTS.forEach(b => { const ob = at(b.s, {}), q = mp(ob.x, ob.z); mx.fillStyle = '#' + b.col.toString(16).padStart(6, '0'); mx.beginPath(); mx.arc(q[0], q[1], 6, 0, 7); mx.fill(); });
+  const oo = at(s, {}), q = mp(oo.x, oo.z); mx.fillStyle = '#ff8a3a'; mx.shadowColor = '#ff8a3a'; mx.shadowBlur = 14; mx.beginPath(); mx.arc(q[0], q[1], 9, 0, 7); mx.fill(); mx.shadowBlur = 0;
+}
+function section(oo) {
+  const i = oo.i;
+  if (Math.hypot(oo.x - HP.x, oo.z - HP.z) < 70) return 'Unter dem Hotel';
+  if (inRange(i, CI[C_BACK0], CI[C_BACK1])) return 'Lange Gerade an der Achterbahn';
+  if (inRange(i, CI[C_HAIR] - 30, CI[C_BACK0])) return 'Haarnadel';
+  if (inRange(i, CI[C_BACK1], CI[C_T9] + 20)) return 'Weite Linkskurve';
+  if (inRange(i, CI[C_T9] + 20, CI[C_CHI] - 25)) return 'Zweite Gerade';
+  if (inRange(i, CI[C_CHI] - 25, CI[C_CHI] + 30)) return 'Schikane';
+  if (inRange(i, CI[C_CHI] + 30, Z0)) return 'Hafenschleife';
+  if (inRange(i, Z0, CI[2])) return 'Start-Ziel-Gerade';
+  return 'Kurvenschlängel';
+}
+
+// Kurzmeldungen, Blitz, Zeitformat
+const toastEl = document.getElementById('toast'); let toastT = 0;
+function toast(msg, col) { toastEl.textContent = msg; toastEl.style.borderColor = col; toastEl.style.color = col; toastEl.classList.add('show'); toastT = 3.2; }
+const flashEl = document.getElementById('flash'); function flash() { flashEl.style.transition = 'none'; flashEl.style.opacity = '0.85'; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = '0'; }); }
+const fmtT = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0').replace('.', ',');
+const crossed = (a, b, x) => { const d1 = ((x - a) % LAP + LAP) % LAP, step = ((b - a) % LAP + LAP) % LAP; return step < 200 && d1 <= step && step > 0; };
+const BURSTS = [];
+function firework(x, y, z, col) {
+  const n = 140, pos = new Float32Array(n * 3), vel = [];
+  for (let k = 0; k < n; k++) { const a = rnd() * 6.283, e = Math.acos(2 * rnd() - 1), sp = 14 + rnd() * 6; vel.push([Math.sin(e) * Math.cos(a) * sp, Math.cos(e) * sp, Math.sin(e) * Math.sin(a) * sp]); pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.Points(g, new T.PointsMaterial({ color: col, size: 3.2, sizeAttenuation: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); scene.add(m); BURSTS.push({ m, vel, life: 0 });
+}
+function fireworksAt(x, z, y0, count) { for (let k = 0; k < count; k++) setTimeout(() => firework(x + (rnd() - 0.5) * 120, y0 + 50 + rnd() * 40, z + (rnd() - 0.5) * 120, pick([0xff2e9a, 0x2fd5ff, 0xffcf2a, 0xff4b3a, 0x7fff9a, 0xffffff])), k * 260); }
+
+// ---------------- Schleife ----------------
+const o = {}, ahead = {}, camPos = V(0, 20, 30), camLook = V(); let last = performance.now(), prevV = 0, t = 0;
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const el = id => document.getElementById(id);
+const LATMAX = ROAD - 1.4, gridCol = new T.Color();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now; const dt = (st.pause || st.count > 0) ? 0 : rdt * (st.manual ? 1 : st.speedMul); t += rdt;
+  if (st.count > 0 && !st.pause) { st.count -= rdt; const lit = Math.min(5, Math.floor((4.2 - st.count) / 0.7));
+    LIGHTS.forEach((L, k) => L.material.color.set(st.count <= 0 ? 0x38ff6a : k < lit ? 0xff2a2a : 0x331018));
+    if (st.count <= 0) { toast('LOS!', '#38ff6a'); st.lapT = 0; setTimeout(() => LIGHTS.forEach(L => L.material.color.set(0x331018)), 2500); } }
+  BOTS.forEach(b => stepBot(b, dt, t)); Music.setSpeed(st.v);
+  if (!st.pause) COASTER.step(rdt * (st.manual ? 1 : st.speedMul));
+  at(st.s, o);
+  // Leistung (simuliert): Pfeil hoch halten = mehr Watt, loslassen = locker treten. Später kommt sie vom Trainer.
+  if (st.manual) st.P += ((keys.up ? 650 : 110) - st.P) * Math.min(1, dt * (keys.up ? 0.9 : 1.6));
+  else st.P += ((200 + 25 * Math.sin(t * 0.3)) - st.P) * Math.min(1, dt * 0.8);
+  const rel = st.P / FTP, kAhead = at(st.s + 25, ahead).k;
+  const target = 17.5 * (st.boostT > 0 ? 1.2 : 1) * Math.sqrt(Math.max(0.05, rel)) * (1 - clamp(o.g * 6, -0.4, 0.55)) * (st.manual ? 1 : cornerF(kAhead));
+  if (st.manual && keys.down) st.v = Math.max(0, st.v - 12 * dt); else st.v += (target - st.v) * Math.min(1, dt * 0.7);
+  const steerIn = st.manual ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : -st.lat * 0.4;
+  st.latV += (steerIn * 7 - st.latV) * Math.min(1, dt * 6);
+  st.lat = clamp(st.lat + st.latV * dt, -LATMAX, LATMAX); if (Math.abs(st.lat) >= LATMAX) st.latV = 0;
+  const sPrev = st.s; st.s = (st.s + st.v * dt) % LAP; st.dist += st.v * dt; at(st.s, o);
+  st.boostT = Math.max(0, st.boostT - dt); if (dt > 0) st.lapT += dt;
+  for (const sp of SPARKS) { if (sp.taken) continue; const ds = Math.abs(((st.s - sp.s + LAP * 1.5) % LAP) - LAP / 2); if (ds < 2.4 && Math.abs(st.lat - sp.lat) < 1.7) { sp.taken = true; sp.m.visible = false; st.sparks++; st.boostT = Math.max(st.boostT, 0.9); } }
+  // Achterbahn-Duell: am Anfang der langen Geraden startet der Zug neben dir
+  if (crossed(sPrev, st.s, CI[C_BACK0] * DS) && COASTER.launch()) { st.duel = { t: 0 }; toast('Die Achterbahn startet neben dir! Halt mit, so lange du kannst.', '#ff5a3a'); }
+  if (st.duel) { st.duel.t += dt; if (crossed(sPrev, st.s, CI[C_BACK1] * DS) || st.duel.t > 40) { const cs = COASTER.st.s, behind = COASTER.st.phase === 'launch';
+      toast(behind ? 'Du bist schneller als die Achterbahn! 🎢' : 'Die Achterbahn war schneller. Sie schafft ' + Math.round(62 * 3.6) + ' km/h.', behind ? '#38ff6a' : '#ffb347'); st.duel = null; void cs; } }
+  if (crossed(sPrev, st.s, BLITZ * DS)) { const kmh = Math.round(st.v * 3.6); let rec = null; try { rec = JSON.parse(localStorage.getItem('ym-blitzer') || 'null'); } catch (e) { /* leer */ }
+    const nm = (nameIn.value || 'Fahrer 1').trim(); let msg = 'Geblitzt: ' + kmh + ' km/h';
+    if (!rec || kmh > rec.v) { try { localStorage.setItem('ym-blitzer', JSON.stringify({ v: kmh, n: nm })); } catch (e) { /* privat */ } msg += ' · neuer Blitzer-Rekord!'; } else msg += ' · Rekord ' + rec.v + ' km/h (' + rec.n + ')';
+    flash(); toast(msg, '#ffcf2a'); }
+  if (crossed(sPrev, st.s, Z0 * DS) && st.lapT > 20) { const tt = st.lapT, nb = !st.best || tt < st.best; if (nb) st.best = tt;
+    toast('Runde: ' + fmtT(tt) + (nb ? ' · Bestzeit!' : ' · Bestzeit ' + fmtT(st.best)) + ' · ' + st.sparks + ' Funken', '#2fd5ff'); st.lapT = 0; st.sparks = 0; SPARKS.forEach(q => { q.taken = false; q.m.visible = true; }); st.cheer = 4;
+    fireworksAt(P[Z0].x, P[Z0].z, H[Z0], 5); }
+  const ax = dt > 0 ? (st.v - prevV) / dt : 0; prevV = st.v;
+  const lx = o.tz, lz = -o.tx, cx = o.x + lx * st.lat, cz = o.z + lz * st.lat;
+  rig.root.position.set(cx, o.y + 0.04, cz);
+  rig.root.rotation.set(Math.atan(o.g), o.yaw + clamp(st.latV * 0.05, -0.3, 0.3), 0);
+  if (dt > 0) for (let k = 0, n = Math.max(1, Math.round(st.manual ? 1 : st.speedMul)); k < n; k++)
+    rig.update({ v: st.v, ax: clamp(ax, -6, 6), alat: st.v * st.v * o.k + st.latV * 2, steer: clamp(o.k * 22 + st.latV * 0.12, -1, 1), boost: st.boostT > 0 || (st.manual && keys.up && st.v > 15), sog: st.v > 12 }, dt / n, true);
+  // Umgebung bewegt sich
+  waterTex.offset.x = t * 0.004; waterTex.offset.y = t * 0.0025;
+  yachtsMoving.forEach(y => { const u = y.userData; u.a += u.v * rdt * 0.5; y.position.set(u.cx + Math.cos(u.a) * u.r, WATER, u.cz + Math.sin(u.a) * u.r * 0.5); y.rotation.y = -u.a + (u.v > 0 ? Math.PI : 0); });
+  blinkers.forEach((b, i) => { b.visible = ((t * 0.8 + i * 0.37) % 1) < 0.5; });
+  if (gridMat) gridMat.color.copy(gridCol.setHSL((0.6 + t * 0.02) % 1, 0.85, 0.55));
+  st.cheer = Math.max(0, (st.cheer || 0) - rdt);
+  { const dCar = Math.hypot(cx - P[Z0].x, cz - P[Z0].z), ex = clamp(1 - dCar / 120, 0, 1) + (st.cheer > 0 ? 1 : 0) + 0.15;
+    for (const f of FANS) f.m.position.y = f.base + Math.max(0, Math.sin(t * f.sp + f.ph)) * 0.4 * Math.min(1, ex); }
+  SPARKS.forEach((q, n) => { if (!q.taken) { q.m.rotation.y = t * 2 + n; q.m.position.y = H[q.i] + 1.1 + Math.sin(t * 3 + n) * 0.2; } });
+  for (let k = BURSTS.length - 1; k >= 0; k--) { const b = BURSTS[k]; b.life += rdt; const pa = b.m.geometry.attributes.position;
+    for (let q = 0; q < b.vel.length; q++) { const v = b.vel[q]; v[1] -= 9.81 * rdt * 0.6; v[0] *= 0.985; v[1] *= 0.985; v[2] *= 0.985; pa.array[q * 3] += v[0] * rdt; pa.array[q * 3 + 1] += v[1] * rdt; pa.array[q * 3 + 2] += v[2] * rdt; }
+    pa.needsUpdate = true; b.m.material.opacity = clamp(1.6 - b.life, 0, 1); if (b.life > 1.8) { scene.remove(b.m); b.m.geometry.dispose(); BURSTS.splice(k, 1); } }
+  if (toastT > 0) { toastT -= rdt; if (toastT <= 0) toastEl.classList.remove('show'); }
+  // Kamera
+  at(st.s + 14, ahead); const fx = o.tx, fz = o.tz; let want, look; const cy = o.y;
+  const shake = clamp((st.v - 14) / 30, 0, 0.12);
+  if (st.cam === 0) { const back = 6.5 + clamp(st.v * 0.12, 0, 5); want = V(cx - fx * back + (rnd() - 0.5) * shake, cy + 2.7 + (rnd() - 0.5) * shake, cz - fz * back); look = V(ahead.x + lx * st.lat * 0.5, ahead.y + 1.2, ahead.z + lz * st.lat * 0.5); }
+  else if (st.cam === 1) { want = V(cx - fx * 4 + lx * 3.5, cy + 1.1, cz - fz * 4 + lz * 3.5); look = V(ahead.x, ahead.y + 2.5, ahead.z); }
+  else if (st.cam === 2) { want = V(cx - fx * 40 + 25, cy + 45, cz - fz * 40 + 25); look = V(cx, cy, cz); }
+  else if (st.cam === 3) { const a = t * 0.05; want = V(CX + Math.cos(a) * 950, 480, CZ + Math.sin(a) * 950); look = V(CX, 0, CZ); }
+  else { const c0 = COASTER.cars[0].position, c4 = COASTER.cars[4].position, d = c0.clone().sub(c4).normalize(); want = c4.clone().addScaledVector(d, -4); want.y += 4; look = c0.clone().addScaledVector(d, 20); }
+  const kk = st.cam === 3 ? 0.04 : st.cam === 4 ? 1 - Math.pow(0.00001, rdt) : 1 - Math.pow(0.0015, rdt);
+  camPos.lerp(want, kk); camLook.lerp(look, st.cam === 3 ? 0.04 : st.cam === 4 ? kk : 1 - Math.pow(0.0005, rdt));
+  cam.fov += ((st.cam < 2 ? 64 + clamp((st.v - 8) * 0.9, 0, 24) : 62) - cam.fov) * Math.min(1, rdt * 3); cam.updateProjectionMatrix();
+  cam.position.copy(camPos); cam.lookAt(camLook);
+  // Sonnenglitzern: Streifen vom Betrachter Richtung Sonne auf dem Wasser
+  { const dx = SUN.x - camPos.x, dz = SUN.z - camPos.z, dl = Math.hypot(dx, dz), L = 3000; glitter.scale.set(160 + camPos.y * 0.4, 1, L);
+    glitter.position.set(camPos.x + dx / dl * (L / 2 + 30), WATER + 0.05, camPos.z + dz / dl * (L / 2 + 30)); glitter.rotation.y = Math.atan2(-dx, -dz); }
+  R.render(scene, cam);
+  el('sec').textContent = section(o);
+  el('spd').textContent = Math.round(st.v * 3.6) + ' km/h';
+  el('pw').textContent = Math.round(st.P) + ' W';
+  el('grd').textContent = (o.g * 100).toFixed(1).replace('.', ',') + ' %';
+  el('lap').textContent = Math.round(((st.s - S0) % LAP + LAP) % LAP) + ' / ' + LAP + ' m';
+  el('lt').textContent = fmtT(st.lapT) + (st.best ? ' (Best ' + fmtT(st.best) + ')' : ''); el('pl').textContent = (1 + BOTS.filter(b => b.dist > st.dist).length) + ' / ' + (BOTS.length + 1); el('spk').textContent = st.sparks + ' / ' + SPARKS.length;
+  drawMini(st.s);
+}
+requestAnimationFrame(frame);
+window.__ym = { Music, cam, rig, BOTS, COASTER, keys, at, o, st, N, DS, CI, H, scene, P };
+</script>
+
+</body>
+</html>

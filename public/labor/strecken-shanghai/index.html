@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streckenentwürfe: Shanghai bei Nacht</title>
+<style>
+  :root { --bg:#070716; --card:#0f0f2a; --ink:#e9e6ff; --dim:#9c97c9; --cyan:#2fd5ff; --pink:#ff2e9a; --gold:#ffcf5a; --red:#ff4b3a; --water:#0b2a4a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -200px,#1d1550,var(--bg)); color:var(--ink); font:15px/1.45 system-ui,Segoe UI,sans-serif; }
+  header { max-width:1240px; margin:0 auto; padding:32px 20px 8px; }
+  h1 { margin:0 0 6px; font-size:28px; letter-spacing:.5px; }
+  h1 span { color:var(--pink); text-shadow:0 0 12px var(--pink); }
+  header p { margin:4px 0; color:var(--dim); max-width:860px; }
+  .grid { max-width:1240px; margin:0 auto; padding:16px 20px 60px; display:grid; grid-template-columns:repeat(auto-fill,minmax(560px,1fr)); gap:22px; }
+  .card { background:linear-gradient(180deg,#14123a,var(--card)); border:1px solid #2a2660; border-radius:14px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  .sky { display:block; width:100%; height:92px; }
+  .body { padding:12px 16px 16px; }
+  .title { display:flex; align-items:baseline; gap:10px; }
+  .num { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; background:var(--pink); color:#fff; box-shadow:0 0 12px var(--pink); }
+  .title h2 { margin:0; font-size:20px; }
+  .vorbild { color:var(--gold); font-size:13px; margin:2px 0 8px 40px; }
+  .row { display:grid; grid-template-columns:1fr 210px; gap:14px; }
+  .map { width:100%; aspect-ratio:1/1; background:#0a0a20; border-radius:10px; border:1px solid #221f50; }
+  .facts { font-size:13px; color:var(--dim); }
+  .facts b { color:var(--ink); font-weight:600; }
+  .facts ul { margin:6px 0 0; padding-left:16px; }
+  .facts li { margin:3px 0; }
+  .blurb { margin:10px 0 6px; }
+  .prof { width:100%; height:70px; display:block; margin-top:8px; background:#0a0a20; border-radius:8px; border:1px solid #221f50; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:20px; border:1px solid var(--cyan); color:var(--cyan); font-size:12px; margin:2px 4px 0 0; }
+  footer { max-width:1240px; margin:0 auto; padding:0 20px 40px; color:var(--dim); font-size:13px; }
+  @media (max-width:620px){ .grid{grid-template-columns:1fr;} .row{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Streckenentwürfe: <span>Shanghai bei Nacht</span></h1>
+  <p>Zehn Entwürfe für eine Rundstrecke, angelehnt an echte Orte in Shanghai. Die Strecken sind frei gestaltet und nicht maßstabsgetreu. Jede Runde ist auf rund 3,15&nbsp;km skaliert (wie Neon-Stadt und Märchenwald, Beschluss Flo 06.12.2026, 16:37).</p>
+  <p>Karte: Start/Ziel ist der weiße Strich, die Fahrtrichtung zeigen die Pfeile. Darunter steht das Höhenprofil einer Runde. Steigungen, Abschnitte und Fahrzeug-Tipps sind Vorschläge von Claude, nichts davon ist ausbalanciert oder entschieden.</p>
+</header>
+<main class="grid" id="grid"></main>
+<footer>Labor-Vorschau auf Branch <code>version2</code>. Wird ein Entwurf ausgewählt, kommen die Kontrollpunkte (<code>ctrl</code>) in <code>public/labor/party/tracks.js</code>. Für Brücken, Tunnel und die Spirale braucht der Code dort ein frei vorgebbares Höhenprofil statt der heutigen Sinuswellen.</footer>
+
+<script>
+const LAP = 3150; // Meter pro Runde
+
+// Kontrollpunkte im Format von tracks.js (x, z); Höhen-Stützpunkte [Anteil der Runde, Höhe in m]
+const TRACKS = [
+  { name:'Bund-Promenade', vorbild:'Uferpromenade am Huangpu mit den alten Fassaden, gegenüber die Skyline',
+    blurb:'Eine lange, schnelle Gerade direkt am Fluss, rechts spiegelt sich die Skyline im Wasser. Danach geht es durch enge Gassen der Altbauviertel zurück.',
+    sections:['Uferpromenade: 900 m fast gerade, Windschatten-Zone','Zollhaus-Kurve: weite Rechtskurve','Gassen: Schikanen zwischen Altbauten','Kleiner Hügel am Park (bis 2 %)'],
+    vehicles:'Dampfwalze, Diesel', tags:['schnell','flach'],
+    river:[[215,-400],[340,-400],[340,400],[215,400]],
+    ctrl:[[170,-280],[175,-150],[170,0],[175,150],[165,280],[100,320],[30,300],[0,240],[-60,220],[-90,150],[-40,100],[-80,40],[-120,-20],[-70,-80],[-100,-160],[-60,-240],[20,-300],[100,-320]],
+    elev:[[0,0],[.3,1],[.5,0],[.62,4],[.75,1],[1,0]],
+    marks:[[280,-160,'pearl','Perlenturm (gegenüber)'],[290,40,'twist','Spiralturm'],[285,180,'opener','Turm mit Öffnung'],[-20,-140,'old','Altbaufassaden'],[-10,170,'lantern','Laternen']] },
+
+  { name:'Finanzviertel-Ring', vorbild:'Lujiazui mit dem kreisrunden Fußgängerring zwischen den Hochhäusern',
+    blurb:'Die Runde schlängelt sich zwischen den höchsten Türmen hindurch. Höhepunkt ist ein langer Bogen unter dem leuchtenden Fußgängerring.',
+    sections:['Hochhaus-Schlucht: Gerade zwischen den Türmen','Ring-Bogen: 270° Kurve unter dem Fußgängerring','Uferkurve am Fluss','Tiefgaragen-Rampe (bis 3 %)'],
+    vehicles:'Kolibri, Funke', tags:['kurvig','Hochhäuser'],
+    river:[[-400,-400],[-290,-400],[-290,400],[-400,400]],
+    ctrl:[[-220,-200],[0,-250],[200,-220],[260,-60],[200,60],[110,50],[40,90],[30,170],[90,215],[170,200],[200,260],[60,300],[-100,280],[-200,200],[-250,40],[-170,-40],[-90,-20],[-60,-90],[-140,-130]],
+    elev:[[0,0],[.2,2],[.35,0],[.55,3],[.8,-6],[.9,0],[1,0]],
+    marks:[[-40,40,'twist','Spiralturm'],[20,-110,'opener','Turm mit Öffnung'],[100,-90,'tower','Jinmao-artiger Stufenturm'],[100,135,'ring','Fußgängerring'],[-220,-20,'pearl','Perlenturm']] },
+
+  { name:'Brückenspirale', vorbild:'Die spiralförmige Auffahrt einer großen Huangpu-Brücke',
+    blurb:'Start hoch oben auf der Brücke über dem Fluss. Dann geht es die riesige Spiralrampe hinunter, durch das Hafenviertel und am Ende lang bergauf zurück auf die Brücke.',
+    sections:['Brückendeck: Gerade in 30 m Höhe','Spirale: fast eine volle Umdrehung bergab (bis 6 %)','Hafenstraße: flach','Rampe: 900 m bergauf (bis 5 %), Kraft-Tor'],
+    vehicles:'Bergziege (Rampe), Kolibri (Spirale)', tags:['Höhenmeter','Spirale'],
+    river:[[40,-400],[180,-400],[180,400],[40,400]],
+    ctrl:[[300,-20],[150,-20],[0,-20],[-90,-30],[-150,-85],[-230,-70],[-260,0],[-220,70],[-150,85],[-95,40],[-40,90],[0,140],[150,150],[300,120],[380,50]],
+    elev:[[0,30],[.22,30],[.47,0],[.72,0],[.88,18],[1,30]],
+    marks:[[110,-20,'bridge','Schrägseilbrücke'],[-175,0,'spiral','Spiralrampe'],[220,60,'crane','Hafenkräne'],[-10,210,'lantern','Laternen']] },
+
+  { name:'Drachensäulen-Kreuz', vorbild:'Das große Hochstraßenkreuz mit der verzierten Mittelsäule',
+    blurb:'Vier Schleifen um eine leuchtende Säule, die Fahrbahn wechselt ständig zwischen den Ebenen. Rauf, runter, rauf: ein Rhythmus wie eine Achterbahn.',
+    sections:['Vier Kleeblatt-Schleifen','Rampen zwischen den Ebenen (bis 5 %)','Kurze Geraden für Sprints','Mittelsäule im Blick'],
+    vehicles:'Funke, Schrottrakete', tags:['Rhythmus','mehrere Ebenen'],
+    ctrl:[[-60,-260],[60,-260],[90,-180],[170,-170],[230,-120],[200,-50],[110,-60],[70,0],[110,60],[200,50],[230,120],[170,180],[90,170],[60,260],[-60,260],[-90,180],[-170,170],[-230,120],[-200,50],[-110,60],[-70,0],[-110,-60],[-200,-50],[-230,-120],[-170,-180],[-90,-180]],
+    elev:[[0,0],[.0625,6],[.125,0],[.1875,6],[.25,0],[.3125,6],[.375,0],[.4375,6],[.5,0],[.5625,6],[.625,0],[.6875,6],[.75,0],[.8125,6],[.875,0],[.9375,6],[1,0]],
+    marks:[[0,0,'pillar','Drachensäule'],[0,-200,'tower','Bürotürme'],[0,200,'tower','Wohntürme']] },
+
+  { name:'Unter dem Fluss', vorbild:'Die Tunnel und Brücken, die beide Ufer des Huangpu verbinden',
+    blurb:'Zwei Hälften auf beiden Ufern. Hin geht es über eine hohe Brücke, zurück durch einen hell beleuchteten Tunnel unter dem Fluss.',
+    sections:['Brücke: 16 m hoch (bis 5 %)','Ostufer: Hochhäuser, Schikane','Tunnel: 14 m unter dem Fluss, Lichtband (Kadenz-Tor)','Westufer: Altstadt-Kurven'],
+    vehicles:'Diesel, Kolibri', tags:['Tunnel','Brücke'],
+    river:[[-45,-400],[45,-400],[45,400],[-45,400]],
+    ctrl:[[-250,-120],[-120,-150],[0,-160],[120,-150],[230,-130],[260,-60],[200,-10],[270,40],[260,120],[120,150],[0,160],[-120,150],[-230,140],[-300,60],[-240,10],[-310,-50]],
+    elev:[[0,0],[.16,16],[.32,0],[.5,0],[.65,-14],[.8,0],[1,0]],
+    marks:[[0,-160,'bridge','Brücke'],[0,160,'tunnel','Tunnel'],[190,-70,'twist','Hochhäuser'],[-190,80,'old','Altstadt']] },
+
+  { name:'Neonmeile', vorbild:'Die große Einkaufsstraße mit ihren Leuchtreklamen',
+    blurb:'Eine Gerade voller Schikanen zwischen leuchtenden Schildern, Bildschirmen und Laternen. Zurück geht es über die ruhigere Parallelstraße.',
+    sections:['Neonmeile: acht Schikanen, Sprint-Tore dazwischen','Platz am Ende: weite Wende','Parallelstraße: wellig','Volksplatz-Kurve'],
+    vehicles:'Kolibri, Funke', tags:['Neon','Schikanen'],
+    ctrl:[[-280,-40],[-200,-60],[-150,-30],[-100,-60],[-50,-30],[0,-60],[50,-30],[100,-60],[150,-30],[220,-50],[280,-20],[300,60],[240,100],[150,90],[60,110],[-30,90],[-120,110],[-200,90],[-280,80],[-320,20]],
+    elev:[[0,0],[.5,2],[.7,0],[.85,2],[1,0]],
+    marks:[[-60,-120,'neon','Leuchtreklamen'],[120,-120,'neon','Bildschirme'],[300,140,'tower','Kaufhäuser'],[-320,120,'park','Volksplatz']] },
+
+  { name:'Altstadt & Teegarten', vorbild:'Die Altstadt mit klassischem Garten, Teehaus und Zickzack-Brücke',
+    blurb:'Eng, verwinkelt, voller roter Laternen. Über einen Teich führt eine Zickzack-Brücke. Wer hier gewinnt, kann lenken.',
+    sections:['Basargassen: sehr eng','Zickzack-Brücke über den Teich','Pagoden-Kurve','Kleine Anstiege (bis 2 %)'],
+    vehicles:'Kolibri', tags:['eng','Laternen'],
+    pond:[-55,110,70,48],
+    ctrl:[[0,-200],[100,-210],[150,-150],[120,-90],[170,-40],[230,-60],[260,0],[220,60],[160,60],[130,110],[180,160],[120,220],[40,200],[0,165],[-25,135],[-60,120],[-40,90],[-80,75],[-110,95],[-150,80],[-220,40],[-200,-40],[-140,-60],[-170,-130],[-100,-190]],
+    elev:[[0,0],[.15,4],[.3,1],[.45,5],[.6,0],[.8,3],[1,0]],
+    marks:[[-55,110,'teahouse','Teehaus am Teich'],[200,-140,'pagoda','Pagode'],[60,-90,'lantern','Laternen'],[-140,170,'lantern','Laternen']] },
+
+  { name:'Magnetbahn-Gerade', vorbild:'Die Strecke entlang der Hochgeschwindigkeits-Magnetbahn zum Flughafen',
+    blurb:'Ein Dragrace: eine Gerade von fast einem Kilometer, daneben rauscht die Magnetbahn vorbei. An beiden Enden warten enge Haarnadeln.',
+    sections:['Magnetbahn-Gerade: 900 m, Sprint-Tor','Haarnadel Ost','Infield: wellige S-Kurven','Haarnadel West'],
+    vehicles:'Dampfwalze', tags:['Dragrace','Haarnadeln'],
+    rail:[[-420,-95],[420,-95]],
+    ctrl:[[-320,-40],[-100,-50],[100,-50],[320,-40],[360,20],[320,70],[200,60],[150,110],[60,90],[0,130],[-60,90],[-150,110],[-200,60],[-320,70],[-360,20]],
+    elev:[[0,0],[.3,3],[.45,0],[.7,2],[1,0]],
+    marks:[[0,-95,'train','Magnetbahn'],[0,40,'tower','Flughafen-Hotels']] },
+
+  { name:'Meeresbrücke & Containerhafen', vorbild:'Die lange Brücke über das Meer zum Tiefwasserhafen',
+    blurb:'Weit draußen auf dem Meer: eine lange, geschwungene Brücke mit hohem Bogen über der Fahrrinne, dann ein Labyrinth aus Containern und Kränen.',
+    sections:['Meeresbrücke: weiter Bogen (bis 5 %)','Containerlabyrinth: rechtwinklige Kurven','Kranstraße','Zweite Brücke zurück'],
+    vehicles:'Diesel, Bergziege', tags:['Meer','Hafen'],
+    sea:true, islands:[[-330,30,70],[300,-10,90]],
+    ctrl:[[-320,0],[-220,-60],[-100,-80],[0,-60],[100,-90],[200,-70],[260,-120],[320,-90],[300,-40],[340,0],[300,50],[250,30],[220,80],[150,90],[50,60],[-50,90],[-150,70],[-250,80],[-330,60]],
+    elev:[[0,0],[.25,20],[.46,0],[.56,0],[.7,9],[.84,0],[1,0]],
+    marks:[[300,-40,'container','Container'],[330,40,'crane','Kräne'],[0,-60,'bridge','Fahrrinne']] },
+
+  { name:'Huangpu-Grand-Tour', vorbild:'Beide Ufer an einem Abend: Promenade, Brücke, Finanzviertel und Tunnel',
+    blurb:'Das Beste aus allem: die Promenade entlang, über die Brücke ins Finanzviertel, zwischen den Türmen hindurch und durch den Tunnel zurück.',
+    sections:['Promenade: lange Gerade','Brücke über den Fluss (bis 5 %)','Finanzviertel: Kurven zwischen den Türmen','Tunnel zurück (Kadenz-Tor)'],
+    vehicles:'alle, ausgeglichen', tags:['abwechslungsreich','Best of'],
+    river:[[-70,-400],[30,-400],[30,400],[-70,400]],
+    ctrl:[[-120,250],[-130,100],[-120,-60],[-130,-200],[-60,-280],[60,-280],[140,-220],[120,-140],[200,-100],[240,-20],[180,40],[220,120],[160,200],[60,260],[-40,290]],
+    elev:[[0,0],[.26,0],[.36,10],[.46,0],[.6,3],[.72,0],[.78,0],[.87,-9],[.96,0],[1,0]],
+    marks:[[-200,0,'old','Promenade'],[-20,-280,'bridge','Brücke'],[150,-40,'pearl','Perlenturm'],[230,60,'twist','Spiralturm'],[-15,275,'tunnel','Tunnel']] }
+];
+
+// ---------- Geometrie ----------
+function crPoint(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  const f = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+  return [f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])];
+}
+function sampleClosed(ctrl, per = 30) {
+  const n = ctrl.length, out = [];
+  for (let i = 0; i < n; i++) for (let k = 0; k < per; k++)
+    out.push(crPoint(ctrl[(i - 1 + n) % n], ctrl[i], ctrl[(i + 1) % n], ctrl[(i + 2) % n], k / per));
+  return out;
+}
+const polyLen = pts => { let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; };
+function elevAt(keys, f) {
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [f0, h0] = keys[i], [f1, h1] = keys[i + 1];
+    if (f >= f0 && f <= f1) { const t = (f - f0) / (f1 - f0 || 1); const s = t * t * (3 - 2 * t); return h0 + (h1 - h0) * s; }
+  }
+  return keys[keys.length - 1][1];
+}
+function profile(keys, n = 400) {
+  const h = []; for (let i = 0; i <= n; i++) h.push(elevAt(keys, i / n));
+  let g = 0; for (let i = 0; i < n; i++) g = Math.max(g, Math.abs(h[i + 1] - h[i]) / (LAP / n));
+  return { h, gMax: g, hMin: Math.min(...h), hMax: Math.max(...h) };
+}
+
+// ---------- Zeichnen ----------
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const rng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+function drawSkyline(svg, idx, marks) {
+  const W = 600, H = 92, r = rng(idx * 97 + 13);
+  el('rect', { x: 0, y: 0, width: W, height: H, fill: 'url(#skyg' + idx + ')' }, svg);
+  const defs = el('defs', {}, svg);
+  const g = el('linearGradient', { id: 'skyg' + idx, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: '0', 'stop-color': '#1a1250' }, g); el('stop', { offset: '1', 'stop-color': '#3a1450' }, g);
+  for (let i = 0; i < 40; i++) el('circle', { cx: r() * W, cy: r() * 40, r: r() * 1.1 + .2, fill: '#fff', opacity: .6 }, svg);
+  // Hintergrund-Türme
+  let x = 0; while (x < W) { const w = 14 + r() * 26, h = 22 + r() * 50; el('rect', { x, y: H - h, width: w - 2, height: h, fill: '#120e33' }, svg);
+    for (let k = 0; k < 6; k++) el('rect', { x: x + 3 + r() * (w - 9), y: H - h + 4 + r() * (h - 8), width: 2, height: 2, fill: ['#ffcf5a', '#2fd5ff', '#ff2e9a'][k % 3], opacity: .8 }, svg); x += w; }
+  // markante Silhouetten passend zur Strecke
+  const types = [...new Set(marks.map(m => m[2]))];
+  types.forEach((t, i) => landmarkGlyph(svg, 80 + i * (440 / Math.max(1, types.length - 1 || 1)), H, t, 1));
+  // Wasser-Spiegelung
+  el('rect', { x: 0, y: H - 6, width: W, height: 6, fill: '#0b2a4a', opacity: .9 }, svg);
+  el('line', { x1: 0, y1: H - 6, x2: W, y2: H - 6, stroke: '#2fd5ff', 'stroke-width': 1, opacity: .5 }, svg);
+}
+function landmarkGlyph(svg, x, base, type, s) {
+  const g = el('g', { transform: `translate(${x},${base}) scale(${s})` }, svg);
+  const glow = { fill: '#1a1446', stroke: '#ff2e9a', 'stroke-width': 1.4 };
+  const cy = { fill: '#1a1446', stroke: '#2fd5ff', 'stroke-width': 1.4 };
+  switch (type) {
+    case 'pearl': el('rect', { x: -1.5, y: -86, width: 3, height: 86, ...glow }, g); el('circle', { cx: 0, cy: -30, r: 9, ...glow }, g); el('circle', { cx: 0, cy: -62, r: 6, ...glow }, g); el('circle', { cx: 0, cy: -76, r: 2.5, ...glow }, g); break;
+    case 'twist': el('path', { d: 'M-9 0 L-7 -60 Q0 -80 6 -84 L9 0 Z', ...cy }, g); el('path', { d: 'M-8 -20 Q0 -26 8 -32 M-7 -42 Q0 -48 7 -56', fill: 'none', stroke: '#2fd5ff', 'stroke-width': 1 }, g); break;
+    case 'opener': el('path', { d: 'M-10 0 L-8 -78 L8 -78 L10 0 Z', ...cy }, g); el('rect', { x: -5, y: -76, width: 10, height: 7, fill: '#3a1450', stroke: '#2fd5ff' }, g); break;
+    case 'tower': el('path', { d: 'M-9 0 L-9 -40 L-6 -40 L-6 -58 L-3 -58 L-3 -70 L0 -76 L3 -70 L3 -58 L6 -58 L6 -40 L9 -40 L9 0 Z', fill: '#1a1446', stroke: '#ffcf5a', 'stroke-width': 1.2 }, g); break;
+    case 'ring': el('ellipse', { cx: 0, cy: -14, rx: 22, ry: 6, fill: 'none', stroke: '#2fd5ff', 'stroke-width': 2.5 }, g); break;
+    case 'pillar': el('rect', { x: -5, y: -46, width: 10, height: 46, fill: '#1a1446', stroke: '#ffcf5a', 'stroke-width': 1.4 }, g); el('path', { d: 'M-5 -40 Q5 -34 -5 -28 Q5 -22 -5 -16 Q5 -10 -5 -4', fill: 'none', stroke: '#ffcf5a', 'stroke-width': 1.2 }, g); el('rect', { x: -40, y: -50, width: 80, height: 4, fill: '#2fd5ff', opacity: .8 }, g); break;
+    case 'bridge': el('path', { d: 'M-50 -16 L50 -16', stroke: '#2fd5ff', 'stroke-width': 3 }, g); el('path', { d: 'M-18 -16 L-18 -60 M18 -16 L18 -60', stroke: '#ffcf5a', 'stroke-width': 3 }, g); el('path', { d: 'M-18 -60 L-46 -16 M-18 -60 L-4 -16 M18 -60 L4 -16 M18 -60 L46 -16', stroke: '#ffcf5a', 'stroke-width': .8 }, g); break;
+    case 'spiral': for (let k = 0; k < 4; k++) el('ellipse', { cx: 0, cy: -8 - k * 9, rx: 22, ry: 5, fill: 'none', stroke: '#2fd5ff', 'stroke-width': 1.6 }, g); break;
+    case 'lantern': for (let k = 0; k < 5; k++) el('ellipse', { cx: -24 + k * 12, cy: -30 - (k % 2) * 4, rx: 4, ry: 5, fill: '#ff4b3a', opacity: .95 }, g); el('path', { d: 'M-30 -36 Q0 -28 30 -36', fill: 'none', stroke: '#ffcf5a', 'stroke-width': .8 }, g); break;
+    case 'old': el('path', { d: 'M-30 0 L-30 -26 L-20 -32 L-10 -26 L-10 -30 L0 -38 L10 -30 L10 -26 L20 -32 L30 -26 L30 0 Z', fill: '#2a1a3a', stroke: '#ffcf5a', 'stroke-width': 1 }, g); break;
+    case 'pagoda': for (let k = 0; k < 4; k++) el('path', { d: `M${-16 + k * 3} ${-k * 12 - 4} L${16 - k * 3} ${-k * 12 - 4} L${10 - k * 3} ${-k * 12 - 12} L${-10 + k * 3} ${-k * 12 - 12} Z`, fill: '#3a1430', stroke: '#ff4b3a', 'stroke-width': 1.2 }, g); break;
+    case 'teahouse': el('path', { d: 'M-22 -14 L22 -14 L14 -26 L-14 -26 Z M-12 -14 L-12 0 M12 -14 L12 0', fill: '#3a1430', stroke: '#ff4b3a', 'stroke-width': 1.2 }, g); break;
+    case 'neon': for (let k = 0; k < 4; k++) el('rect', { x: -26 + k * 14, y: -50 + (k % 2) * 10, width: 8, height: 26, fill: 'none', stroke: ['#ff2e9a', '#2fd5ff', '#ffcf5a', '#ff4b3a'][k], 'stroke-width': 1.6 }, g); break;
+    case 'crane': el('path', { d: 'M0 0 L0 -50 L-30 -50 M0 -50 L22 -50 M0 -50 L-30 -50 M-26 -50 L-26 -36', fill: 'none', stroke: '#ffcf5a', 'stroke-width': 2 }, g); break;
+    case 'container': [['#ff4b3a', 0], ['#2fd5ff', 1], ['#ffcf5a', 2]].forEach(([c, k]) => el('rect', { x: -24 + k * 16, y: -10 - (k % 2) * 8, width: 15, height: 8, fill: c, opacity: .8 }, g)); break;
+    case 'train': el('path', { d: 'M-40 -10 L30 -10 Q44 -10 46 -4 L-40 -4 Z', fill: '#e9e6ff', stroke: '#2fd5ff' }, g); el('line', { x1: -60, y1: -2, x2: 60, y2: -2, stroke: '#2fd5ff', 'stroke-width': 1.5 }, g); break;
+    case 'tunnel': el('path', { d: 'M-18 0 L-18 -12 Q0 -26 18 -12 L18 0', fill: '#05050f', stroke: '#2fd5ff', 'stroke-width': 1.6 }, g); break;
+    case 'park': for (let k = 0; k < 3; k++) el('circle', { cx: -14 + k * 14, cy: -10, r: 7, fill: '#1f5a3a', stroke: '#6bffb0', 'stroke-width': .8 }, g); break;
+  }
+}
+
+function drawMap(svg, t, pts) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = 46, size = Math.max(x1 - x0, y1 - y0) + 2 * pad, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  svg.setAttribute('viewBox', `${cx - size / 2} ${cy - size / 2} ${size} ${size}`);
+  const vb = { x: cx - size / 2, y: cy - size / 2, w: size };
+  // Raster
+  for (let gx = Math.ceil(vb.x / 40) * 40; gx < vb.x + size; gx += 40) el('line', { x1: gx, y1: vb.y, x2: gx, y2: vb.y + size, stroke: '#16143a', 'stroke-width': 1 }, svg);
+  for (let gy = Math.ceil(vb.y / 40) * 40; gy < vb.y + size; gy += 40) el('line', { x1: vb.x, y1: gy, x2: vb.x + size, y2: gy, stroke: '#16143a', 'stroke-width': 1 }, svg);
+  if (t.sea) el('rect', { x: vb.x, y: vb.y, width: size, height: size, fill: '#0b2a4a', opacity: .75 }, svg);
+  (t.islands || []).forEach(([x, y, r]) => el('circle', { cx: x, cy: y, r, fill: '#141235', stroke: '#2a2660' }, svg));
+  if (t.river) el('polygon', { points: t.river.map(p => p.join(',')).join(' '), fill: '#0b2a4a', opacity: .85 }, svg);
+  if (t.pond) el('ellipse', { cx: t.pond[0], cy: t.pond[1], rx: t.pond[2], ry: t.pond[3], fill: '#0b2a4a', stroke: '#2fd5ff', 'stroke-opacity': .3 }, svg);
+  if (t.rail) { el('line', { x1: t.rail[0][0], y1: t.rail[0][1], x2: t.rail[1][0], y2: t.rail[1][1], stroke: '#e9e6ff', 'stroke-width': 3, 'stroke-dasharray': '10 5', opacity: .6 }, svg); }
+  // Strecke: Leuchten, Fahrbahn, Mittellinie
+  const d = 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + ' Z';
+  el('path', { d, fill: 'none', stroke: '#ff2e9a', 'stroke-width': 18, opacity: .18, 'stroke-linejoin': 'round' }, svg);
+  el('path', { d, fill: 'none', stroke: '#262244', 'stroke-width': 11, 'stroke-linejoin': 'round' }, svg);
+  el('path', { d, fill: 'none', stroke: '#2fd5ff', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, svg);
+  // Höhe als Farbe am Rand (hoch = gold, tief = cyan)
+  const pr = profile(t.elev, pts.length);
+  for (let i = 0; i < pts.length; i += 3) {
+    const a = pts[i], b = pts[(i + 3) % pts.length], h = pr.h[i];
+    const k = (h - pr.hMin) / (pr.hMax - pr.hMin || 1);
+    if (pr.hMax - pr.hMin > 3 && (k > .66 || k < .2)) el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: k > .66 ? '#ffcf5a' : '#6b7bff', 'stroke-width': 4, opacity: .75, 'stroke-linecap': 'round' }, svg);
+  }
+  // Pfeile für die Fahrtrichtung
+  for (let f = 0.12; f < 1; f += 0.22) {
+    const i = Math.floor(f * pts.length), a = pts[i], b = pts[(i + 2) % pts.length], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    el('path', { d: 'M-5 -5 L5 0 L-5 5', fill: 'none', stroke: '#ffcf5a', 'stroke-width': 2.2, transform: `translate(${a[0]},${a[1]}) rotate(${ang})` }, svg);
+  }
+  // Start/Ziel
+  { const a = pts[0], b = pts[1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    el('rect', { x: -2, y: -9, width: 4, height: 18, fill: '#fff', transform: `translate(${a[0]},${a[1]}) rotate(${ang})` }, svg); }
+  // Wahrzeichen
+  t.marks.forEach(([x, y, type, label]) => {
+    landmarkGlyph(svg, x, y + 10, type, 0.45);
+    const tx = el('text', { x, y: y + 22, 'text-anchor': 'middle', fill: '#c9c4ff', 'font-size': 11, 'font-family': 'system-ui,sans-serif', 'paint-order': 'stroke', stroke: '#0a0a20', 'stroke-width': 3 }, svg);
+    tx.textContent = label;
+  });
+}
+
+function drawProfile(svg, keys) {
+  const pr = profile(keys, 300), W = 600, H = 70, pad = 6;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
+  const lo = Math.min(pr.hMin, -2), hi = Math.max(pr.hMax, 8);
+  const y = h => H - pad - (h - lo) / (hi - lo) * (H - 2 * pad);
+  const pts = pr.h.map((h, i) => `${(i / 300 * W).toFixed(1)},${y(h).toFixed(1)}`);
+  el('polygon', { points: `0,${H} ${pts.join(' ')} ${W},${H}`, fill: '#ff2e9a', opacity: .18 }, svg);
+  el('polyline', { points: pts.join(' '), fill: 'none', stroke: '#ff2e9a', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, svg);
+  el('line', { x1: 0, y1: y(0), x2: W, y2: y(0), stroke: '#2fd5ff', 'stroke-dasharray': '4 4', opacity: .4, 'vector-effect': 'non-scaling-stroke' }, svg);
+  return pr;
+}
+
+// ---------- Karten aufbauen ----------
+const grid = document.getElementById('grid');
+TRACKS.forEach((t, i) => {
+  const pts = sampleClosed(t.ctrl), raw = polyLen(pts), scale = LAP / raw;
+  const card = document.createElement('article'); card.className = 'card';
+  card.innerHTML = `
+    <svg class="sky" viewBox="0 0 600 92" preserveAspectRatio="xMidYMax slice"></svg>
+    <div class="body">
+      <div class="title"><div class="num">${i + 1}</div><h2>${t.name}</h2></div>
+      <div class="vorbild">Vorbild: ${t.vorbild}</div>
+      <div class="row">
+        <svg class="map"></svg>
+        <div class="facts">
+          <div><b>Runde:</b> ${(LAP / 1000).toFixed(2)} km</div>
+          <div><b>Max. Steigung:</b> <span class="g"></span></div>
+          <div><b>Höhenunterschied:</b> <span class="hd"></span></div>
+          <div><b>Kurven:</b> ${t.ctrl.length} Kontrollpunkte</div>
+          <div style="margin-top:6px"><b>Abschnitte</b></div>
+          <ul>${t.sections.map(s => `<li>${s}</li>`).join('')}</ul>
+          <div style="margin-top:6px"><b>Liegt:</b> ${t.vehicles}</div>
+          <div style="margin-top:6px">${t.tags.map(x => `<span class="tag">${x}</span>`).join('')}</div>
+        </div>
+      </div>
+      <p class="blurb">${t.blurb}</p>
+      <svg class="prof"></svg>
+    </div>`;
+  grid.appendChild(card);
+  drawSkyline(card.querySelector('.sky'), i + 1, t.marks);
+  drawMap(card.querySelector('.map'), t, pts);
+  const pr = drawProfile(card.querySelector('.prof'), t.elev);
+  card.querySelector('.g').textContent = (pr.gMax * 100).toFixed(1).replace('.', ',') + ' %';
+  card.querySelector('.hd').textContent = Math.round(pr.hMax - pr.hMin) + ' m';
+  card.dataset.scale = scale.toFixed(3);
+});
+window.__strecken = TRACKS;
+</script>
+</body>
+</html>
