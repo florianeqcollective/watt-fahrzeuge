@@ -5,6 +5,13 @@ Diese Datei gilt für jedes KI-Werkzeug (Claude, Copilot, Codex, Cursor, Gemini 
 ## Rolle der KI
 Beide Gründer nutzen Claude als Bedienoberfläche. Die KI im Hintergrund sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Details: [docs/zusammenarbeit.md](docs/zusammenarbeit.md) und [docs/prozess.md](docs/prozess.md). Vor jeder Arbeit aktuellen Stand holen, nie Force-Push, alles Entschiedene ins Repo.
 
+## Backlog (Beschluss Flo, 06.12.2026, 16:46 und 16:48)
+- Das **Backlog sind die offenen Issues** dieses Repos. Beide Gründer befüllen es („leg das ins Backlog“: Issue mit Titel, Ziel, Abnahme anlegen).
+- Sagt ein Gründer **„zeig mir das Backlog“**, listet die KI die offenen Issues kurz auf (Nummer, Titel, Ziel in einem Satz, zugewiesen ja/nein, offene Frage ja/nein) und **fragt, was umgesetzt werden soll**. Sie fängt nichts von selbst an.
+- Was der Gründer freigibt, macht die KI **komplett selbst**: entwickeln, testen, zusammenführen (CI grün), veröffentlichen, Issue schließen, kurz berichten. Vorher prüfen, ob die Aufgabe schon jemandem zugewiesen ist, und sich selbst zuweisen.
+- Unklar oder entscheidungsbedürftig: nicht raten, Frage ins Issue und dem Gründer sagen.
+- Einzelheiten: [docs/pr-warteschlange.md](docs/pr-warteschlange.md).
+
 ## Projekt in drei Sätzen
 Browser-Spiel für Smarttrainer (Watt und Kadenz treiben Fahrzeuge). Reine Spiellogik liegt in `src/core` und ist ohne Browser testbar; Darstellung (Three.js, Canvas, DOM) liegt in `src/render`, `src/ui`, `src/input`. Vorrang haben Fairness (jeder soll gewinnen können) und Fahrertyp vor Fahrzeug (siehe ADR-0002 und ADR-0003).
 
@@ -37,6 +44,7 @@ npm run dev         # lokal ansehen
 |---|---|
 | verstehen, was das Produkt soll | `docs/req42/00-vision-ziele.md` |
 | wissen, was gebaut sein soll | `docs/req42/03-backlog.md` |
+| wissen, was als Nächstes ansteht | offene Issues, Regel in `docs/pr-warteschlange.md` |
 | die Architektur sehen | `docs/arc42/` |
 | wissen, warum etwas so ist | `docs/adr/` |
 | Spielregeln ändern | `src/core/challenges.js`, `src/core/race.js`, `src/core/bots.js` |
@@ -45,4 +53,4 @@ npm run dev         # lokal ansehen
 | den Prozess kennen | `docs/prozess.md` (Prototypphase: direkt auf `main`, CI ist das Tor) |
 
 ## Ehrlichkeit
-Was nicht getestet wurde, wird im PR so benannt (z. B. „nicht mit echtem Trainer getestet"). Keine erfundenen Messwerte in der Doku.
+Was nicht getestet wurde, wird im PR so benannt (z. B. „nicht mit echtem Trainer getestet“). Keine erfundenen Messwerte in der Doku.
