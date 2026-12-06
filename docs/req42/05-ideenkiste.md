@@ -38,7 +38,7 @@ Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung gekl
 - **Tutorial:** Pflicht beim ersten Start, jederzeit wiederholbar?
 
 ## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
-Quelle: Flo, 06.12.2026, 13:50 und 13:58. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
+Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
 
 **Richtung (Flo):** Der Stil der Fahrzeuge und ihr Verhalten in dem Beitrag gefällt ihm sehr. Das Spiel orientiert sich nur daran und baut es **nicht nach**: eigene Fahrzeuge, eigene Gestaltung.
 
@@ -49,13 +49,16 @@ Quelle: Flo, 06.12.2026, 13:50 und 13:58. Flo verweist auf einen Reddit-Beitrag 
 - Große, einfache Fläche als Bühne, Tag und Nacht mit Laternen und Sternenhimmel. Die Kamera hängt dicht hinter oder neben dem Fahrzeug, das Fahrzeug steht im Mittelpunkt (nicht die Strecke).
 - Nicht übernehmen: die konkrete Fahrzeugform, Figur, Farben, Anbauteile und alles, was als Marke oder Name des Dritten zu sehen ist.
 
+**Beobachtung aus dem Video (Flo, 13:59):** Der Buggy ist weich gefedert, und der Fahrer bewegt sich sehr natürlich passend zur jeweiligen Fahrsituation. Das Bewegungsverhalten ist es, was Flo am meisten gefällt. Claude hat das Video nicht gesehen, das ist Flos Beschreibung.
+
 **Ideen (Flo, noch nicht entschieden):**
 - Beim Schalten schaltet auch der Fahrer im Fahrzeug sichtbar mit („witzig").
 - Eine weiche Federung lässt die Fahrzeuge schön anzusehen wirken und macht das Verhalten zu etwas komplett anderem als ein Fahrrad. Das stützt QR-08 (eigenständiger Spielcharakter).
+- Der Fahrer reagiert sichtbar auf die Fahrsituation (Beschleunigen, Bremsen, Kurven, Anstiege, Boost) statt starr zu sitzen.
 
 **Einordnung (Vorschlag Claude, nicht entschieden):**
-- Betrifft Darstellung und Gefühl (`src/render/vehicles.js`), nicht die Spielregeln. Die Fahrphysik in `src/core` bleibt davon unberührt; Federung wäre reine Optik.
-- Der Fahrer im Fahrzeug braucht ein Signal vom Spielkern, wann geschaltet wird. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden.
+- Betrifft Darstellung und Gefühl (`src/render/vehicles.js`), nicht die Spielregeln. Die Fahrphysik in `src/core` bleibt davon unberührt; Federung und Fahrerbewegung wären reine Optik.
+- Fahrer und Federung bräuchten Signale vom Spielkern (Beschleunigung, Steigung, Boost, Schalten). Welche davon heute schon vorliegen, ist zu prüfen. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden.
 - Das Boost-Gefühl (Flammen, Lichtstreifen) passt zu den Bonus-Toren (Sprint = Nitro), ist aber reine Optik.
 - Wichtig: kein Nachbau von Figuren, Fahrzeugen oder Gestaltung des Beitrags. Eigene Entwürfe.
 
@@ -63,3 +66,4 @@ Quelle: Flo, 06.12.2026, 13:50 und 13:58. Flo verweist auf einen Reddit-Beitrag 
 - Was bedeutet Schalten im Spiel: echte Gangwahl, Kadenzwechsel, Sprint?
 - Wie sieht der Fahrer aus, ohne wie ein Radfahrer zu wirken (QR-08)?
 - Welche Fahrzeuge bekommen eine Federung, alle vier?
+- Wie aufwändig darf die Fahrerbewegung sein, ohne QR-03 (30 Bilder pro Sekunde auf einem Mittelklasse-Laptop) zu gefährden?
