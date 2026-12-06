@@ -11,6 +11,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ### Geändert
 - **Stage (Flo, 06.12.2026, 16:23 und 16:50):** Der Party-Prototyp ist die Startseite und die **einzige veröffentlichte Seite**: https://florianeqcollective.github.io/watt-fahrzeuge/ (`public/index.html`). Das ältere Spiel 0.3.0 (Einstieg `spiel.html`, Code in `src/`) wird weiter gebaut und getestet, aber nach dem Bau aus `dist` entfernt (Plugin in `vite.config.js`) und nicht mehr veröffentlicht. Das alte `index.html` im Wurzelverzeichnis entfällt.
+- Trainer-Wiederverbindung (Log von Flo, 06.12.2026, 17:12): Es läuft immer nur eine Wiederverbindung gleichzeitig, ein erneuter Klick auf „Trainer suchen“ bricht eine laufende ab und entfernt die alten Ereignis-Handler; der erste Versuch startet nach 0,3 s statt 1,2 s; die Dienstliste wird nur beim ersten Verbinden geschrieben. Während der Wiederverbindung gilt der Trainer weiter als verbunden, und Werte gelten bis 7 s statt 3 s als frisch, damit das Fahrzeug bei kurzen Abbrüchen nicht auf den Auto-Fahrer umschaltet (nach 7 s ohne Daten 0 W). „Log kopieren“ bestätigt jeden Klick mit Zeilenzahl und Uhrzeit. Nur gegen einen simulierten Trainer getestet.
 - ESLint ignoriert `public/labor/` (Wegwerf-Prototypen ohne Build, globales three.js).
 
 ### Entfernt
@@ -19,9 +20,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 ### Behoben
 - Start-/Ziel-Tor und Startlinie standen um 90° gedreht und liegen jetzt quer zur Straße (Hinweis von Flo, 06.12.2026, 16:28).
 - Im Märchenwald ragten die Horizont-Hügel in die Strecke, und eine Bodenfläche am Rand lag über der Kamera und wirkte wie grüne Wände; Gelände folgt jetzt weich der Streckenhöhe und reicht bis in den Nebel (Hinweise von Flo, 06.12.2026, 16:30 und 16:36).
+- Trainer: Bei erneutem Klick während einer Wiederverbindung liefen zwei Wiederverbindungen parallel (Log von Flo, 17:12).
 
 ### Bekannt
-- **Trainer (erster echter Test, Flo, 06.12.2026, 17:02):** Wahoo Kickr Core, Chrome auf Windows: Kopplung über FTMS gelingt, Daten kommen im Sekundentakt, die Verbindung trennt aber ca. 5 s nach jedem Abonnement; Wiederverbindung klappt (ca. 5 s). Ursache offen (Issue #7). Cycling Power mit dem Gerät noch nicht getestet.
+- **Trainer (echte Tests, Flo, 06.12.2026, 17:02 bis 17:12):** Wahoo Kickr Core, Chrome auf Windows, Garmin-Uhr ebenfalls mit dem Trainer verbunden: Kopplung gelingt mit FTMS und mit Cycling Power, Daten kommen im Sekundentakt, die Verbindung trennt aber alle 3 bis 10 s; Wiederverbindung klappt (ca. 3 bis 6 s, manchmal „Connection attempt failed“). Ursache offen (Issue #7).
 - Party-Prototyp: keine Bildrate auf echter Grafikkarte gemessen (QR-03), Lobby nur simuliert (kein Server), Bots erfüllen Aufgaben fast fehlerfrei, Fahrzeugwerte nur grob abgestimmt (Stauchung der Werte ist ein Vorschlag von Claude). Steigungswerte (6 % und 10 % Maximum, Wirkfaktor auf das Tempo) und Streckenlänge sind Vorschläge von Claude.
 - Aufgaben abhängig vom Rang und Fahrzeugwerte stehen im Spannungsverhältnis zum Fair-Modus (ADR-0003, FR-04); Entscheidung offen.
 
