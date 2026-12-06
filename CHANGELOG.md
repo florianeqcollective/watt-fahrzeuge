@@ -3,12 +3,16 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/) (vor 1.0 ohne Garantie).
 
 ## [Unveröffentlicht]
+### Hinzugefügt
+- `labor/buggy.html`: Vorschau eines gefederten Buggys mit beweglichem Fahrer (eigener Entwurf), mit Auto-Demo und Reglern. Nicht Teil des Spiels, nicht gebaut, nicht getestet auf echter Grafikkarte.
+
 ### Dokumentation
 - Produktvision erweitert um die Party-Sitzung (Endlosfolge von Challenges, gemeinsame Sitzung, Sprachchat, Punkte, Tutorial) und den eigenständigen Spielcharakter.
 - Backlog: FR-18 bis FR-21 (Sprachchat, Sitzung, Punkte, Tutorial), QR-07 (verantwortungsvolle Belastung), QR-08 (eigenständiger Spielcharakter). Sprachchat ist Sprechen, kein reiner Textchat (FR-18).
 - Sitzungsgröße: höchstens 6 Personen einschließlich Gastgeber statt bisher 5 Personen (FR-12, FR-19); „Endlos" meint die Dauer.
 - ADR-0008: Verantwortungsvolle Belastung als Kernprinzip (Grenzwerte noch offen).
-- Ideenkiste: I-02 (Abstimmung über die nächste Challenge), I-03 (offene Fragen zur Sitzung), I-04 (Stilreferenz mit Standbildern, Fahrer schaltet und bewegt sich sichtbar, weiche Federung), I-05 (Engine: Browser-3D oder Unity, nicht entschieden); I-01 abgegrenzt.
+- ADR-0009: Bei Browser-3D (three.js) bleiben, Unity zurückgestellt (Flo, 06.12.2026, 14:05).
+- Ideenkiste: I-02 (Abstimmung über die nächste Challenge), I-03 (offene Fragen zur Sitzung), I-04 (Stilreferenz mit Standbildern, Fahrer schaltet und bewegt sich sichtbar, weiche Federung), I-05 (Engine, entschieden); I-01 abgegrenzt.
 - Risiken R-11 (Sprachchat) und R-12 (Verträglichkeit der heutigen Challenges) neu, R-01 auf den Wahoo Kickr des Gründers angepasst.
 - Scope: Sprachchat ist nicht mehr außerhalb des Scopes.
 

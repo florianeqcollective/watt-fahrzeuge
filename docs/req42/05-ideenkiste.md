@@ -41,6 +41,8 @@ Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung gekl
 ## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
 Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
 
+**Stand 14:05:** Eine erste Vorschau (eigener Entwurf, Federung, bewegter Fahrer, Schalthebel) liegt in [`labor/`](../../labor/README.md). Flo hat sie noch nicht beurteilt. Die Ideen unten bleiben unentschieden.
+
 **Richtung (Flo):** Der Stil der Fahrzeuge und ihr Verhalten in dem Beitrag gefällt ihm sehr. Das Spiel orientiert sich nur daran und baut es **nicht nach**: eigene Fahrzeuge, eigene Gestaltung.
 
 **Stilmerkmale aus den Standbildern (Beobachtung Claude, zur Orientierung):**
@@ -59,7 +61,7 @@ Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-B
 
 **Einordnung (Vorschlag Claude, nicht entschieden):**
 - Betrifft Darstellung und Gefühl (`src/render/vehicles.js`), nicht die Spielregeln. Die Fahrphysik in `src/core` bleibt davon unberührt; Federung und Fahrerbewegung wären reine Optik.
-- Fahrer und Federung bräuchten Signale vom Spielkern (Beschleunigung, Steigung, Boost, Schalten). Welche davon heute schon vorliegen, ist zu prüfen. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden.
+- Fahrer und Federung bräuchten Signale vom Spielkern (Beschleunigung, Steigung, Boost, Schalten). Welche davon heute schon vorliegen, ist zu prüfen. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden. Die Vorschau löst den Schalthebel bei einem Kadenz-Stufenwechsel aus, als Beispiel.
 - Das Boost-Gefühl (Flammen, Lichtstreifen) passt zu den Bonus-Toren (Sprint = Nitro), ist aber reine Optik.
 - Wichtig: kein Nachbau von Figuren, Fahrzeugen oder Gestaltung des Beitrags. Eigene Entwürfe.
 
@@ -69,26 +71,9 @@ Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-B
 - Welche Fahrzeuge bekommen eine Federung, alle vier?
 - Wie aufwändig darf die Fahrerbewegung sein, ohne QR-03 (30 Bilder pro Sekunde auf einem Mittelklasse-Laptop) zu gefährden?
 
-## I-05 Engine: bei Browser-3D (three.js) bleiben oder Unity?
-Quelle: Flo, 06.12.2026, 14:00 („brauchen wir vielleicht doch was Besseres als WebGL? doch eher Unity?"). **Nicht entschieden.** Fiele die Entscheidung für einen Wechsel, wäre sie ein ADR (ändert ADR-0001).
+## I-05 Engine: entschieden, siehe ADR-0009
+Flo, 06.12.2026, 14:05: „dann starten wir mit der WebGL". Wir bleiben bei Browser-3D (three.js), Unity ist zurückgestellt. Begründung, Alternativen und Anlass zur Neubewertung stehen in [ADR-0009](../adr/0009-browser-3d-bleibt.md).
 
-**Anlass:** Der Stil aus I-04 gefällt Flo. Laut dem Text in einem Standbild ist der Beitrag mit Unity entstanden.
-
-**Einordnung (Vorschlag Claude, nicht entschieden):**
-- Den Look dort tragen vor allem Kunst und Bewegung: gezeichnete Fahrzeugmodelle, eine bewegte Fahrerfigur, Federung, Licht und Effekte. Das sind Inhalte, keine Eigenschaft der Engine. Browser-3D kann das im Kern auch (Modelle mit Skelett, Federn per Berechnung, Partikel, Nachbearbeitung der Bilder), mit mehr Handarbeit im Code.
-- Gegen Unity spricht für dieses Projekt: Das Spiel läuft heute als Link ohne Installation (Freunde klicken und fahren), mit Web Bluetooth für den Kickr; das gleiche wollen wir für den Sprachchat. Ein Unity-Web-Export ist größer und lädt langsamer und bräuchte für Bluetooth und Sprache jeweils eine Brücke zu JavaScript; eine Unity-Desktop-App bräuchte Installation und ein Bluetooth-Plugin. Der heutige Prozess (Text-Code, Tests und CI, Doku im Repo, Claude als Bedienoberfläche, ADR-0007) hängt an textbasiertem Code; Unity arbeitet viel im Editor und mit Szenendateien. Lizenzbedingungen von Unity wären zu prüfen (nicht geprüft).
-- Für Unity spricht: Editor mit Animation, Federung und Effekten zum Ausprobieren, viele fertige Bausteine, gutes Gefühl für Fahrverhalten schnell testbar.
-- Der eingesetzte three.js ist mit Version 0.128.0 alt (ADR-0001, fest gepinnt). Ein Update würde Effekte erleichtern und wäre eine eigene, kleine Entscheidung.
-
-**Optionen:**
-- A: bei Browser-3D bleiben, Optik über Kunst und Bewegung verbessern.
-- B: Unity mit Web-Export.
-- C: Unity als Desktop-App.
-- D: andere Engine (z. B. Godot, PlayCanvas, Babylon.js); nicht geprüft.
-
-**Vorschlag zum Vorgehen:** Vor einer Entscheidung ein kurzer, zeitlich begrenzter Test: ein Fahrzeug mit weicher Federung und bewegtem Fahrer in der bestehenden Browser-Fassung bauen und beurteilen, ob der Look ausreicht. Ergebnis und Entscheidung dann als ADR.
-
-**Offene Fragen:**
-- Wie wichtig ist der Link ohne Installation gegenüber der Optik?
-- Wie viel Zeit darf der Test kosten (Zeitbudget 10 bis 20 Stunden pro Woche)?
+**Offen bleibt:**
 - Wer erstellt die Fahrzeugmodelle und die Fahrerfigur (selbst, Zukauf, Auftrag)? Das ist für jede Engine der größte Aufwand.
+- Reicht der Look der Vorschau (`labor/buggy.html`), oder wird neu bewertet?
