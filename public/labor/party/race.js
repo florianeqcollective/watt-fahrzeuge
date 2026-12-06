@@ -3,6 +3,7 @@ import { VEH } from './vehicles.js';
 import { Brain } from './bots.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
+import { speedAt, startDuel, stepDuel, DUEL_LEN } from './duel.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const STEP = 1 / 60;
@@ -31,7 +32,7 @@ export class Race {
     // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
     const n = this.R.length; this.R.forEach((r, i) => { r.p01 = n > 1 ? i / (n - 1) : 0; r.s = -(8 + Math.floor(i / 2) * 12 + (i % 2) * 5); r.lat = (i % 2 ? 1 : -1) * 2.3; r.latT = r.lat; r.v = 0; r.tr = 0; });
   }
-  emit(text, kind, who) { const e = { t: this.t, text, kind: kind || 'info', who }; this.events.push(e); if (this.events.length > 40) this.events.shift(); this.listeners.forEach(f => f(e)); }
+  emit(text, kind, who, data) { const e = { t: this.t, text, kind: kind || 'info', who, data }; this.events.push(e); if (this.events.length > 40) this.events.shift(); this.listeners.forEach(f => f(e)); }
   // Zeit, zu der Fahrer r die Marke k (alle 10 m) überschritten hat
   timeGap(me, ahead) { // Abstand in Sekunden anhand der Spur: Wann war der Vordermann dort, wo ich jetzt bin?
     const k = Math.floor(me.s / 10); const ta = ahead.trace[k]; if (ta == null) return (ahead.s - me.s) / Math.max(ahead.v, 8); return Math.max(0, this.t - ta);
@@ -68,7 +69,7 @@ export class Race {
       const effR = rr * (1 + 0.32 * r.drafting);
       if (r.drafting > 0.2 && lead) r.stats.draftT += dt;
       // Zielgeschwindigkeit
-      let vt = (6 + 22 * Math.pow(clamp(effR, 0, 2.4) * 0.9, 0.7)) * topE * (o.watts < 5 ? 0.0 : 1);
+      let vt = speedAt(effR, topE) * (o.watts < 5 ? 0.0 : 1);
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
       const aa = tr.at(r.s + r.v * 0.25, tmpAt);
@@ -83,6 +84,7 @@ export class Race {
       if (r.air) r.ax = 0; else { r.ax = a; r.v = Math.max(0, r.v + a * dt); } // in der Luft bleibt das Tempo
       r.s += r.v * dt;
       if (J) this.flight(r, dt, lp0, lapPos(r.s));
+      if (tr.sprint && r.isPlayer) this.duelStep(r, dt, lp0, lapPos(r.s), topE);
       // Spur-Zeit alle 10 m
       const k = Math.floor(r.s / 10); while (r.trace.length <= k) r.trace.push(this.t);
       // Effekt-Timer
@@ -114,8 +116,17 @@ export class Race {
     r.vy -= G * dt; r.y += r.vy * dt;
     const inGap = lp1 > J.s0 && lp1 < J.s1, road = inGap ? -1e9 : tr.at(r.s, tmpAt).y;
     const short = !inGap && r.y < road - 1.0; // unter der Landekante angekommen: zu kurz, ab in den Fluss
-    if (r.y <= road && !short) { r.air = false; r.y = road; const d = r.s - r.jumpS0; r.jumps.push(d); if (r.isPlayer) this.emit('Sprung über den Huangpu: ' + d.toFixed(1).replace('.', ',') + ' m (Anlauf ' + Math.round(r.jumpRel * 100) + ' % FTP)', 'jump', r); }
-    else if (short || (inGap && r.y < J.water)) { r.air = false; r.splash = 1.6; r.v = 0; this.emit(r.isPlayer ? 'Platsch! Zu wenig Schwung im Anlauf (' + Math.round(r.jumpRel * 100) + ' % FTP)' : r.name + ' fällt in den Huangpu', 'fail', r); }
+    if (r.y <= road && !short) { r.air = false; r.y = road; const d = r.s - r.jumpS0; r.jumps.push(d); if (r.isPlayer) this.emit('Sprung über den Huangpu: ' + d.toFixed(1).replace('.', ',') + ' m (Anlauf ' + Math.round(r.jumpRel * 100) + ' % FTP)', 'jump', r, { d, rel: r.jumpRel, w: r.jumpRel * r.ftp }); }
+    else if (short || (inGap && r.y < J.water)) { r.air = false; r.splash = 1.6; r.v = 0; this.emit(r.isPlayer ? 'Platsch! Zu wenig Schwung im Anlauf (' + Math.round(r.jumpRel * 100) + ' % FTP)' : r.name + ' fällt in den Huangpu', r.isPlayer ? 'splash' : 'fail', r, { rel: r.jumpRel }); }
+  }
+  // Sprint gegen die Achterbahn (nur für den eigenen Spieler): Start am Anfang der langen Geraden, Ziel am Ende
+  duelStep(r, dt, lp0, lp1, topE) {
+    const SP = this.track.sprint, len = Math.min(DUEL_LEN, SP.s1 - SP.s0);
+    if (!this.duel || (this.duel.done && this.duel.show <= 0)) { if (this.duel && this.duel.done) this.duel = null;
+      if (lp0 < SP.s0 && lp1 >= SP.s0 && lp1 - lp0 < 50) { this.duel = startDuel(len, topE, r.v); this.duel.s0 = r.s - (lp1 - SP.s0); this.emit('Die Achterbahn startet neben dir: Sprint über ' + Math.round(len) + ' m!', 'duel-start', r); }
+      return; }
+    const d = this.duel, was = d.done; stepDuel(d, dt, r.s - d.s0, r.v);
+    if (d.done && !was) { const m = d.margin.toFixed(1).replace('.', ','); this.emit(d.win ? 'Achterbahn geschlagen! ' + m + ' s Vorsprung' : 'Die Achterbahn war ' + m + ' s schneller', 'duel', r, { win: d.win, margin: d.margin, t: d.t }); }
   }
   // Ferner Fahrer (Online): keine eigene Physik, Position kommt vom Netz (r.net = { s, lat, v, age }), dazwischen Hochrechnung und weiches Nachziehen
   remoteMove(r, dt) {

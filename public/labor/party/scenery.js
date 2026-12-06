@@ -228,12 +228,20 @@ export function yasScenery(env) {
       const cars = []; for (let c = 0; c < 5; c++) { const g = new T.Group(); const body = new T.Mesh(new T.BoxGeometry(2.3, 1.1, 3.3), lam(0xe8102a)); body.position.y = 1.0; g.add(body); const seat = new T.Mesh(new T.BoxGeometry(2.0, 0.5, 1.6), lam(0x1a1420)); seat.position.set(0, 1.7, 0.3); g.add(seat); group.add(g); cars.push(g); }
       let le = 0; { const tgt = toW(0.6 * L, 0, 3); let best = 1e9; for (let k = 0; k < NS; k++) { const d = pts[k].distanceTo(tgt); if (d < best) { best = d; le = k * LEN / NS; } } }
       const st = { s: 0, v: 0, phase: 'wait', wait: 0, E: 0 }, yAt = s => curve.getPointAt(((s / LEN) % 1 + 1) % 1).y, ta = V(), tb = V();
+      // Zuordnung Abstand entlang der Geraden (u) -> Bahnposition s, für das Duell auf der Abschussgeraden
+      const US = []; for (let k = 0; k < NS / 2; k++) { const q = pts[k].clone().sub(BB), u = q.x * dB.x + q.z * dB.z, w = q.x * nB.x + q.z * nB.z; if (Math.abs(w) < 1.5 && pts[k].y < 5 && (!US.length || u > US[US.length - 1][0])) US.push([u, k * LEN / NS]); }
+      const sOfU = u => { if (!US.length) return 0; if (u <= US[0][0]) return Math.max(0, US[0][1] - (US[0][0] - u)); for (let k = 1; k < US.length; k++) if (u <= US[k][0]) { const a = US[k - 1], b = US[k], f = (u - a[0]) / (b[0] - a[0]); return a[1] + f * (b[1] - a[1]); } const l = US[US.length - 1]; return l[1] + (u - l[0]); };
+      const place = () => cars.forEach((g, c) => { const u = (((st.s - c * 3.6) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI); });
       return { st, launch() { if (st.phase === 'wait') { st.phase = 'launch'; st.v = 0; } },
+        // Duell: Der Zug steht dort, wo die Rennlogik ihn rechnet (u Meter ab dem Bezugspunkt der Geraden)
+        follow(u, v) { st.phase = 'duel'; st.s = sOfU(u); st.v = v; place(); },
+        release() { st.phase = 'ride'; st.E = 0.5 * st.v * st.v + 9.81 * yAt(st.s); },
         step(dt) {
+          if (st.phase === 'duel') return;
           if (st.phase === 'wait') { st.wait += dt; if (st.wait > 25) this.launch(); }
           else if (st.phase === 'launch') { st.v = Math.min(62, st.v + 17 * dt); st.s += st.v * dt; if (st.s >= le) { st.phase = 'ride'; st.E = 0.5 * st.v * st.v + 9.81 * yAt(st.s); } }
           else { st.E -= (0.004 * st.v * st.v + 0.05) * dt * st.v * 0.5; st.v = Math.sqrt(Math.max(36, 2 * (st.E - 9.81 * yAt(st.s)))); if (st.s > LEN - 160) st.v = Math.max(4, st.v - (st.v - 4) * Math.min(1, dt * 1.2)); st.s += st.v * dt; if (st.s >= LEN) { st.s = 0; st.v = 0; st.phase = 'wait'; st.wait = 0; } }
-          cars.forEach((g, c) => { const u = (((st.s - c * 3.6) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI); });
+          place();
         } };
     })();
 
@@ -257,7 +265,6 @@ export function yasScenery(env) {
       palms(group, spots, groundH, rnd);
       for (let k = 0; k < 30; k++) { const x = bx0 + rnd() * (bx1 - bx0), z = bz1 + 230 + rnd() * 280, w = 30 + rnd() * 50, d = 25 + rnd() * 40; if (!free(x, z, Math.max(w, d) / 1.4)) continue; placed.push([x, z, Math.max(w, d) / 1.4]); facBox(w, 10 + rnd() * 35, d, pick(['resid', 'hotel', 'office']), x, groundH(x, z) - 0.5, z, rnd() * 0.5); } }
   }
-  let launchedFor = -1;
   return {
     groundMod, build, far: 3200,
     theme(n, ctx) {
@@ -268,11 +275,12 @@ export function yasScenery(env) {
       water.material.color.set(n ? 0x183058 : 0x2a7ab0); K.facMats.forEach(m => m.color.set(n ? 0xffffff : 0xb8bccc));
     },
     // Die Achterbahn startet, wenn der Spieler auf die lange Gerade fährt
-    update(px, pz, t, dt) {
+    update(px, pz, t, dt, duel) {
       if (water) { water.material.map.offset.x = t * 0.004; water.material.map.offset.y = t * 0.0025; }
       yachtsMoving.forEach(y => { const u = y.userData; u.a += u.v * dt * 0.5; y.position.set(u.cx + Math.cos(u.a) * u.r, WATER, u.cz + Math.sin(u.a) * u.r * 0.5); y.rotation.y = -u.a + (u.v > 0 ? Math.PI : 0); });
       if (gridMat) gridMat.color.setHSL((0.6 + t * 0.02) % 1, 0.85, 0.55);
-      if (coaster) { const b0 = PTS[ci(C.back0)], lap = Math.floor(t / 1e6); if (Math.hypot(px - b0.x, pz - b0.z) < 25 && launchedFor !== Math.floor(t / 20)) { launchedFor = Math.floor(t / 20); coaster.launch(); } void lap; coaster.step(dt); }
+      // Achterbahn: im Sprint-Duell fährt der Zug genau neben dem Spieler (Bezugspunkt der Geraden liegt 30 m hinter ihrem Anfang), sonst eigener Rhythmus
+      if (coaster) { if (duel && !duel.done) coaster.follow(duel.cs - 30, duel.cv); else if (coaster.st.phase === 'duel') coaster.release(); coaster.step(dt); }
     }
   };
 }

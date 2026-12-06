@@ -262,12 +262,12 @@ export function buildTrack(def) {
     if (land) land.theme(n, ctx);
     if (ctx.camera) { ctx.camera.far = land ? land.far : 900; ctx.camera.updateProjectionMatrix(); }
   }
-  function update(px, pz, t, dt, py) {
+  function update(px, pz, t, dt, py, duel) {
     stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
     const pa = ffGeo.attributes.position;
     for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
     pa.needsUpdate = true;
-    if (land) land.update(px, pz, t, dt);
+    if (land) land.update(px, pz, t, dt, duel);
   }
   // Minikarte: Umrisse auf 0..1
   let mx0 = 1e9, mx1 = -1e9, mz0 = 1e9, mz1 = -1e9; PTS.forEach(p => { mx0 = Math.min(mx0, p.x); mx1 = Math.max(mx1, p.x); mz0 = Math.min(mz0, p.z); mz1 = Math.max(mz1, p.z); });
@@ -280,5 +280,9 @@ export function buildTrack(def) {
     const s0 = mini(PTS[0].x, PTS[0].z, w, h, pad); ctx.fillStyle = '#fff'; ctx.fillRect(s0[0] - 2, s0[1] - 6, 4, 12);
   }
   let minClear = 1e9; for (let i = 0; i < N; i += 3) for (let j = i + 1; j < N; j += 3) { const di = Math.min(j - i, N - (j - i)); if (di < N / 12) continue; minClear = Math.min(minClear, Math.hypot(PTS[i].x - PTS[j].x, PTS[i].z - PTS[j].z)); }
-  return { def, group, jump: JUMP, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  // Sprint gegen die Achterbahn: von der ersten zur letzten Markierung der langen Geraden (nur Strecken mit marks.back0/back1)
+  let SPRINT = null;
+  if (def.marks && def.marks.back0 != null) { const near = k => { const c = def.ctrl[k]; let mi = 0, m = 1e18; PTS.forEach((p, i) => { const d = (p.x - c[0] * def.scale) ** 2 + (p.z - c[1] * def.scale) ** 2; if (d < m) { m = d; mi = i; } }); return mi; };
+    const a = near(def.marks.back0), b = near(def.marks.back1); SPRINT = { s0: a * DS, s1: (b < a ? b + N : b) * DS, i0: a, i1: b }; }
+  return { def, group, jump: JUMP, sprint: SPRINT, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

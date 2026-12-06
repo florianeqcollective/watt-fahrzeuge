@@ -14,6 +14,56 @@ import { bindRace } from './net/race-bind.js';
 import { arcHeight } from './jump.js';
 import { Music } from './music.js';
 const music = new Music();
+
+// ---------- Ergebnisfenster für Sprung und Achterbahn-Duell, mit Bestenliste im Browser ----------
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt1 = x => x.toFixed(1).replace('.', ',');
+const pop = (() => {
+  const st = document.createElement('style'); st.textContent = `
+#wfPop{position:fixed;left:50%;top:15%;transform:translate(-50%,-14px) scale(.94);opacity:0;pointer-events:none;transition:all .25s ease;display:flex;gap:14px;z-index:60;font-family:system-ui,sans-serif}
+#wfPop.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#wfPop .bx{background:rgba(16,10,44,.9);border:2px solid #ffd21f;border-radius:16px;padding:12px 18px;color:#fff;box-shadow:0 0 24px rgba(255,210,31,.3)}
+#wfPop .nm{color:#ffd21f;font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+#wfPop .big{font-size:54px;font-weight:900;line-height:1.05;text-shadow:0 0 18px #ff2e9a;font-variant-numeric:tabular-nums}
+#wfPop .sub{color:#48e8ff;font-weight:700;font-size:14px;max-width:300px}
+#wfPop h3{margin:0 0 6px;font-size:13px;color:#ffd21f;text-transform:uppercase;letter-spacing:1px}
+#wfPop ol{margin:0;padding-left:20px;min-width:170px;font-size:14px}#wfPop li{margin:2px 0}#wfPop li.new{color:#ff2e9a;font-weight:800}#wfPop li span{color:#b8b0e0;font-size:12px}
+#wfDuel{position:fixed;left:50%;top:9%;transform:translateX(-50%);width:min(520px,70vw);z-index:59;display:none;font:800 13px system-ui,sans-serif;color:#fff;background:rgba(16,10,44,.85);border:2px solid #ff3a3a;border-radius:14px;padding:8px 12px}
+#wfDuel .tr{position:relative;height:14px;margin-top:6px;background:#2a2260;border-radius:7px}
+#wfDuel .tr i{position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;margin-left:-10px;box-shadow:0 0 8px currentColor}
+#wfDuel .fin{position:absolute;right:0;top:-4px;width:4px;height:22px;background:repeating-linear-gradient(#fff 0 4px,#000 4px 8px)}`;
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'wfPop'; document.body.appendChild(el);
+  const bar = document.createElement('div'); bar.id = 'wfDuel'; bar.innerHTML = '<div id="wfDuelT"></div><div class="tr"><span class="fin"></span><i id="wfDuelC" style="background:#ff3a3a;color:#ff3a3a"></i><i id="wfDuelP" style="background:#48e8ff;color:#48e8ff"></i></div>'; document.body.appendChild(bar);
+  let timer = 0;
+  const load = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+  return {
+    // Eintrag in die Bestenliste (Top 5): better(a, b) > 0, wenn a besser ist
+    show(title, big, sub, key, entry, better, fmtE) {
+      let list = load(key), rank = -1;
+      if (entry) { const now = new Date(); entry.n = (S.name || 'Du').slice(0, 16); entry.t = now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        list.push(entry); list.sort((a, b) => better(b, a)); rank = list.indexOf(entry); list = list.slice(0, 5); try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* privat */ } }
+      const rk = rank === 0 ? 'Neuer Rekord!' : rank > 0 && rank < 5 ? 'Platz ' + (rank + 1) + ' der Bestenliste' : '';
+      el.innerHTML = `<div class="bx"><div class="nm">${escH(title)}</div><div class="big">${escH(big)}</div><div class="sub">${escH(sub)}${rk ? '<br>' + rk : ''}</div></div>` +
+        `<div class="bx"><h3>Bestenliste</h3><ol>${list.length ? list.map((e, i) => `<li class="${i === rank ? 'new' : ''}">${escH(fmtE(e))} <i>${escH(e.n)}</i><br><span>${escH(e.t)}</span></li>`).join('') : '<li><span>noch keine Einträge</span></li>'}</ol></div>`;
+      el.classList.add('show'); clearTimeout(timer); timer = setTimeout(() => el.classList.remove('show'), 5000);
+    },
+    duel(d) {
+      if (!d || d.done) { bar.style.display = 'none'; return; }
+      bar.style.display = 'block'; const gap = d.ps - d.cs;
+      document.getElementById('wfDuelT').textContent = 'Sprint gegen die Achterbahn · ' + (gap >= 0 ? 'Du führst +' : 'Zug vorn ') + Math.abs(gap).toFixed(0) + ' m · noch ' + Math.max(0, d.len - Math.max(d.ps, d.cs)).toFixed(0) + ' m';
+      document.getElementById('wfDuelP').style.left = clamp(d.ps / d.len, 0, 1) * 100 + '%'; document.getElementById('wfDuelC').style.left = clamp(d.cs / d.len, 0, 1) * 100 + '%';
+    },
+    hide() { el.classList.remove('show'); bar.style.display = 'none'; }
+  };
+})();
+function onRaceEvent(e) {
+  if (!race || e.who !== player || !e.data) return;
+  const id = race.track.def.id;
+  if (e.kind === 'jump') pop.show('Sprung über den Huangpu', fmt1(e.data.d) + ' m', 'Anlauf mit Ø ' + Math.round(e.data.rel * 100) + ' % FTP', 'wf-sprung-' + id, { d: +e.data.d.toFixed(1), p: Math.round(e.data.rel * 100) }, (a, b) => a.d - b.d, x => fmt1(x.d) + ' m · ' + x.p + ' %');
+  else if (e.kind === 'splash') pop.show('Sprung über den Huangpu', 'Platsch!', 'Zu wenig Schwung: Anlauf mit Ø ' + Math.round(e.data.rel * 100) + ' % FTP, ab 60 % klappt es', 'wf-sprung-' + id, null, null, x => fmt1(x.d) + ' m · ' + x.p + ' %');
+  else if (e.kind === 'duel') { const m = (e.data.win ? 1 : -1) * e.data.margin; pop.show('Sprint gegen die Achterbahn', e.data.win ? 'Gewonnen!' : 'Verloren', e.data.win ? fmt1(e.data.margin) + ' s vor dem Zug' : 'Der Zug war ' + fmt1(e.data.margin) + ' s schneller. Tipp: Sprint (Leertaste) halten', 'wf-duell-' + id, { m: +m.toFixed(2) }, (a, b) => a.m - b.m, x => (x.m >= 0 ? '+' : '−') + fmt1(Math.abs(x.m)) + ' s'); }
+}
 const T = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -83,7 +133,7 @@ function startRace(lobby, ti) {
   const night = S.night == null ? def.defaultNight : S.night;
   track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
-  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6 });
+  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6 }); race.listeners.push(onRaceEvent); pop.hide();
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
@@ -102,7 +152,7 @@ function startRace(lobby, ti) {
   requestAnimationFrame(frame);
 }
 function stopRace() {
-  music.stop();
+  music.stop(); pop.hide();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
@@ -156,7 +206,7 @@ function frame(ts) {
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
   }
-  tel.tick(dt); music.setSpeed(player.v);
+  tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
@@ -177,7 +227,7 @@ function frame(ts) {
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
   camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10, rp.position.y + 1.5 + (player.grade || 0) * 10, rp.position.z - Math.cos(cam.yaw) * 10);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
-  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y);
+  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel);
   renderer.render(scene, camera);
   hud.swing(dt, player, hacc);
   hud.update(race, player, cam, r => {
