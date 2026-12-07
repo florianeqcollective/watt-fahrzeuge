@@ -8,7 +8,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const css = c => '#' + new THREE.Color(c).getHexString();
 
-function canvasTex(w, h, draw, K) {
+export function canvasTex(w, h, draw, K) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (K && K.srgb) t.encoding = THREE.sRGBEncoding;
@@ -18,7 +18,7 @@ function canvasTex(w, h, draw, K) {
 // ---------- Rennrad mit Fahrerin ----------
 function lathe(prof, seg = 18) { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.translate(0, -0.5, 0); return g; }
 const kitTexCache = new Map();
-function jerseyTex(K, base, accent, style) {
+export function jerseyTex(K, base, accent, style) {
   const key = base + '|' + accent + '|' + style + '|' + !!K.srgb;
   if (kitTexCache.has(key)) return kitTexCache.get(key);
   const t = canvasTex(256, 256, (g, w, h) => {
@@ -45,10 +45,10 @@ function helmetTex(K, base, accent) {
     for (let k = 0; k < 7; k++) { const x = 6 + k * 17; g.beginPath(); g.ellipse(x + 6, 82, 4, 16, 0, 0, 7); g.fill(); }
   }, K);
 }
-function nameTex(K, name, accent) {
+export function nameTex(K, name, accent) {
   return canvasTex(256, 96, (g, w, h) => { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, w, h); g.fillStyle = css(accent ?? 0xffffff); g.font = 'bold 64px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(name).toUpperCase().slice(0, 10), w / 2, h / 2 + 3, w - 10); }, K);
 }
-function numberTex(K, n) {
+export function numberTex(K, n) {
   return canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = 'bold 64px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 4); }, K);
 }
 export function makeRider(K, o = {}) {

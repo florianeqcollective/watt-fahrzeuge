@@ -10,7 +10,7 @@ const MIST = {
   sky: { zen: 0x9aa8a8, hor: 0xd8dcd0, sunC: 0xfff0c8, cover: 0.4, sunGlow: 1.6 }, sun: { elev: 14, az: 5, c: 0xfff0d0, i: 2.2 }, hemi: 0.8,
   fog: 0.02, fogC: 0xcfd4c8, pal: { foliage: [0x3a5a3a, 0x4a6a42, 0x2a4a32] },
 };
-const G0 = { exp: 1.0, sat: 0.75, tint: [0.98, 1.02, 0.98], bloom: 0.8, rays: 2.2, vig: 0.6 };
+const G0 = { exp: 1.0, sat: 0.75, tint: [0.98, 1.02, 0.98], bloom: 0.35, rays: 2.2, vig: 0.6 };
 const mist = (o = {}) => ({ ...MIST, ...o, pal: { ...MIST.pal, ...(o.pal || {}) }, grade: { ...G0, ...(o.grade || {}) } });
 
 // ---------- Baumformen ----------

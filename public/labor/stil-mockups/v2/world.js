@@ -2,6 +2,7 @@
 // (Materialien, Farben) und Optionen O; zurück kommt W mit update(t, dt).
 const THREE = window.THREE;
 import { buildRoute, buildTerrain, buildRoadMesh, terrainMaterial, forestMask, fbm, noise, rng, smooth, ellR } from './terrain.js';
+import { makeRiderPro } from './rider2.js';
 import { makeRider, makeHouse, makeChurch, makeMaypole, plantTrees, makeCow, makePerson, makeCar, makeTownSign, makeInfoBoard, makeBench } from './props.js';
 
 export const VILLAGES = [
@@ -117,9 +118,10 @@ export function buildWorld(K, O = {}) {
     const ib2 = makeInfoBoard(K, ['Wiesenthal · Ortsgeschichte', 'Erste Erwähnung 1141', 'Sehenswert: Kirche St. Veit, Mühle']); place(ib2, vil[1].s - 60, -6.4, -0.5); scene.add(ib2); }
 
   // Fahrerin und Mitfahrende
-  W.rider = makeRider(K, O.rider || {}); scene.add(W.rider);
+  const mkR = O.pro ? makeRiderPro : makeRider;
+  W.rider = mkR(K, O.rider || {}); scene.add(W.rider);
   const mates = (O.mates ?? [{ ds: 18, off: -1.2, jersey: K.col('mateA'), jersey2: 0xffffff, style: 1, helmet: 0x1a1a1a, number: 12 }, { ds: 26, off: -2.3, jersey: K.col('mateB'), jersey2: 0x4fd0e0, style: 2, helmet: 0xffffff, number: 41 }, { ds: 70, off: -1.6, jersey: K.col('mateC'), jersey2: 0x1a1a1a, style: 0, helmet: 0xf2c230, number: 8 }]);
-  W.mates = mates.map((m, i) => { const r = makeRider(K, { jersey: m.jersey, jersey2: m.jersey2, style: m.style, helmet: m.helmet, number: m.number, sock: 0xffffff, lowDetail: true }); scene.add(r); return { r, ...m, ph: i * 1.3 }; });
+  W.mates = mates.map((m, i) => { const r = mkR(K, { jersey: m.jersey, jersey2: m.jersey2, style: m.style, helmet: m.helmet, number: m.number, sock: 0xffffff, lowDetail: true }); scene.add(r); return { r, ...m, ph: i * 1.3 }; });
 
   // Gegenverkehr
   const carCols = [].concat(K.col('carBody'));

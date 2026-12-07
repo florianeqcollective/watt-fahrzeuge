@@ -3,7 +3,7 @@
 // und Nachbearbeitung.
 const THREE = window.THREE;
 import { buildWorld, followCam } from '../v2/world.js';
-import { makeRider } from '../v2/props.js';
+import { makeRiderPro as makeRider } from '../v2/rider2.js';
 
 // Eigene Fahrerin / eigener Fahrer: Einstellungen aus dem Editor in Optionen für makeRider
 const hx = s => typeof s === 'string' ? parseInt(s.replace('#', ''), 16) : s;
@@ -174,7 +174,7 @@ export function buildLook(renderer, D, av, camMode) {
   const rtex = roadTexture({ asphalt: D.asphalt || '#3e4045', line: D.line || '#f2f2ee' }); rtex.encoding = THREE.sRGBEncoding;
   K.roadMat = () => gm ? new THREE.MeshToonMaterial({ map: rtex, gradientMap: gm }) : new THREE.MeshStandardMaterial({ map: rtex, roughness: D.roadRough ?? 0.9 });
   if (D.fieldHook) K.fieldHook = D.fieldHook;
-  const W = buildWorld(K, { speed: 9, treeShadows: !!D.treeShadows, terrainSeg: D.seg || 220, treeStep: D.treeStep || 14, maxTrees: 5000, rider: riderOpts(av), mateSlots: [21, 18, 15, 12] });
+  const W = buildWorld(K, { speed: 9, treeShadows: !!D.treeShadows, terrainSeg: D.seg || 220, treeStep: D.treeStep || 14, maxTrees: 5000, rider: riderOpts(av), mateSlots: [21, 18, 15, 12], pro: true });
   const { scene } = W;
   if (D.terrace) { // Gelände in Stufen (Voxel-Anmutung), Straßennähe bleibt glatt
     const g = W.terrain.geometry, p = g.attributes.position, ar = g.attributes.aRoad;
