@@ -63,7 +63,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; col
 .overlay h2 { margin: 0 0 4px; } .overlay h3 { margin: 16px 0 8px; font-size: 15px; color: #9fb3c8; letter-spacing: 1px; }
 .sub { color: #cfe0ef; margin: 0 0 12px; }
 #introWorld, #bigWorld { width: 100%; height: auto; border-radius: 12px; border: 2px solid #000; display: block; }
-.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 10px 0 14px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin: 10px 0 14px; }
 .lbl { font-size: 11px; letter-spacing: 2px; color: #9fb3c8; font-weight: 700; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .foot { margin-top: 16px; font-size: 11px; }

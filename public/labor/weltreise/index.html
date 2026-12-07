@@ -74,6 +74,9 @@
       <div><div class="lbl">REISETEMPO</div>
         <div class="chips"><button class="chip" data-scale="1">×1</button><button class="chip" data-scale="2">×2</button><button class="chip" data-scale="4">×4</button><button class="chip" data-scale="8">×8</button></div>
         <div class="muted" id="scaleInfo"></div></div>
+      <div><div class="lbl">GRAFIK</div>
+        <div class="chips"><button class="chip" data-gfx="hoch">Hoch</button><button class="chip" data-gfx="schnell">Schnell</button></div>
+        <div class="muted">Hoch: echtes Licht, Himmel, spiegelnde Seen, Filmlook. Schnell: für schwächere Rechner. Wechsel lädt die Seite neu.</div></div>
     </div>
     <div class="row"><button class="btn main" id="goBtn">Losfahren</button><button class="btn cy" id="testBtn" title="Strecke ansehen: Pfeil hoch beschleunigt bis 700 km/h, Pfeil runter bremst und fährt rückwärts. Zählt nicht für die Reise.">Strecke testen mit Pfeiltasten</button><button class="btn small" id="resetBtn">Reise zurücksetzen</button><a class="btn small" href="../../">← Zum Menü</a></div>
     <p class="muted foot">Route: OpenStreetMap-Mitwirkende (ODbL), berechnet mit BRouter, Höhen aus SRTM. Landschaft vereinfacht und teils erfunden, Einwohnerzahlen gerundet. Tasten: ↑/↓ Testfahrt bis 700 km/h (zählt nicht), +/− Leistung, ←/→ umschauen (schwenkt von selbst zurück), A Auto-Fahrer, 1–4 Reisetempo, M Karte, P Pause.</p>
@@ -107,6 +110,17 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Zusatzmodule von three.js r128 (Himmel, Wasser, Nachbearbeitung); fehlen sie, läuft die Seite in „Grafik: Schnell“ -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Water.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>
