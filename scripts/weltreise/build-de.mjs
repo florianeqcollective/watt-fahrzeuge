@@ -26,7 +26,7 @@ const NAMES = ['Flensburg', ...cutNames.map((n, k) => n || nearestName(cuts[k + 
 const stagesNew = []; for (let k = 0; k < cuts.length - 1; k++) { const a = Math.round(cuts[k] * 10), b = Math.round(cuts[k + 1] * 10), ele = FULL.ele.slice(a, b + 1); let up = 0; for (let q = 1; q < ele.length; q++) up += Math.max(0, ele[q] - ele[q - 1]);
   stagesNew.push({ i: k + 1, km0: a / 10, step: 100, length: (b - a) * 100, lon: FULL.lon.slice(a, b + 1), lat: FULL.lat.slice(a, b + 1), ele, up: Math.round(up), from: NAMES[k], to: NAMES[k + 1] }); }
 const ALLMAIN = [...POOL.values()];
-const index = [], line = []; let prevTo = null;
+const index = [], line = [];
 for (const s of stagesNew) {
   const la0 = Math.min(...s.lat) - 0.05, la1 = Math.max(...s.lat) + 0.05, lo0 = Math.min(...s.lon) - 0.07, lo1 = Math.max(...s.lon) + 0.07, inB = (lon, lat) => lon > lo0 && lon < lo1 && lat > la0 && lat < la1;
   const osm = { main: ALLMAIN.filter(e => e.type === 'node' ? inB(e.lon, e.lat) : (e.geometry || []).some(g => inB(g.lon, g.lat))), peaks: [] }, lenKm = s.length / 1000;
@@ -39,7 +39,6 @@ for (const s of stagesNew) {
   const keep = []; for (const t of towns.sort((a, b) => rank(b) - rank(a))) if (!keep.some(k => t.a < k.b + 0.2 && t.b > k.a - 0.2)) keep.push(t); towns = keep.sort((a, b) => a.km - b.km);
   const TOWNS = towns.map(t => ({ name: t.name, a: +t.a.toFixed(2), b: +t.b.toFixed(2), type: t.type, church: +t.km.toFixed(2), pop: t.pop ? Math.round(t.pop / (t.pop > 20000 ? 1000 : 100)) * (t.pop > 20000 ? 1000 : 100) : null, county: counties[t.osmid] || '', land: 'de' }));
   // Start- und Zielname
-  const nameAt = km => { const sc = t => (t.type === 'stadt' ? 6 : t.type === 'ort' ? 3 : 0) + Math.log10(t.pop || 300) - Math.abs(t.km - km) * 0.9; const c = towns.filter(t => Math.abs(t.km - km) < 8).sort((a, b) => sc(b) - sc(a))[0]; return c ? c.name : 'km ' + Math.round(s.km0 + km); };
   // Flüsse
   const RIVERS = []; for (const e of osm.main) { if (e.type !== 'way' || !e.tags || e.tags.waterway !== 'river' || !e.geometry) continue; const pts = thin(e.geometry.map(g => [+g.lon.toFixed(5), +g.lat.toFixed(5)]), 40); if (pts.length < 2) continue;
     const name = e.tags.name, w = parseFloat(e.tags.width) || WIDTH[name] || 18; let r = RIVERS.find(x => x.name === name); if (!r) RIVERS.push(r = { name, w, lines: [] }); r.lines.push(pts); }
@@ -58,7 +57,7 @@ for (const s of stagesNew) {
   SPOTS.forEach((sp, k) => { const n = nearest(s, sp[0], sp[1]); if (n.d < 5000) POIS.push({ id: 'spot' + k, km: +Math.max(0.3, n.i / 10).toFixed(2), cat: sp[2], title: sp[3], text: sp[4] }); });
   POIS.push({ id: 'tip', km: +(lenKm / 2).toFixed(1), cat: 'Tipp', title: 'Halbzeit der Etappe', text: TIPS[(s.i - 1) % TIPS.length] });
   POIS.sort((a, b) => a.km - b.km); for (let k = 1; k < POIS.length; k++) if (POIS[k].km <= POIS[k - 1].km + 0.4) POIS[k].km = +(POIS[k - 1].km + 0.4).toFixed(2); const PO = POIS.filter(p => p.km < lenKm - 0.2);
-  const from = s.from, to = s.to; prevTo = to;
+  const from = s.from, to = s.to;
   const STAGE = { id: 'de' + s.i, nr: s.i, name: `${from} → ${to}`, from, to, km0: s.km0, next: '' };
   const ROUTE = { step: 100, length: s.length, lon: s.lon, lat: s.lat, ele: s.ele };
   const nn = String(s.i).padStart(2, '0');
