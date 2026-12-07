@@ -26,7 +26,6 @@ export const GW = {
   checkMaxS: 35,
   chanceLast: 0.35,  // Chance pro Wurf für den Letzten
   chanceBehind: 0.12,// Chance pro Wurf für die Mitte (abgestuft nach Platz), der Erste bekommt nie eine
-  busyRetryS: 3,     // wer gerade beschäftigt ist, bekommt den Wurf so viele Sekunden später
   cooldownS: 60,     // Pause nach einer gelösten oder gescheiterten Challenge
   expireCooldownS: 20, // Pause, wenn man das Angebot verfallen lässt
   stormS: 15,        // Grunddauer des Sturms (Wunsch Kevin: 15 s); im Rennen hängt sie vom Platz des Auslösers ab, siehe stormDuration
@@ -73,12 +72,14 @@ export function stepGW(s, dt, inp, rng, c = GW) {
   if (s.phase === 'idle') {
     s.cooldown = Math.max(0, s.cooldown - dt);
     s.untilCheck -= dt;
-    // Nur wer frei ist (keine andere Aufgabe, kein Achterbahn-Sprint), bekommt eine Challenge; sonst wird der Wurf verschoben (Kevin, 07.12.2026)
-    if (s.untilCheck <= 0 && inp.busy) s.untilCheck = c.busyRetryS;
-    else if (s.untilCheck <= 0) {
+    // Gewürfelt wird immer im gleichen Takt. Eingeblendet wird die Challenge nur, wer frei ist (keine andere Aufgabe, kein Achterbahn-Sprint; Kevin, 07.12.2026);
+    // ein Treffer während einer Aufgabe wartet und kommt, sobald man frei ist. Vorher wurde der Wurf selbst verschoben: Weil Aufgaben fast
+    // durchgehend laufen, kam auch als Letzter minutenlang keine Challenge (Kevin, 07.12.2026: „ich bin letzter und es läuft seit über 5 minuten“).
+    if (s.untilCheck <= 0) {
       s.untilCheck = nextCheck(rng, c);
-      if (s.cooldown <= 0 && rng() < offerChance(inp.rank, inp.n, c)) { forceOffer(s, c, null, rng); ev.push('offer'); }
+      if (s.cooldown <= 0 && !s.pending && rng() < offerChance(inp.rank, inp.n, c)) s.pending = true;
     }
+    if (s.pending && !inp.busy && s.cooldown <= 0) { s.pending = false; forceOffer(s, c, null, rng); ev.push('offer'); }
   } else if (s.phase === 'offer') {
     s.wait -= dt;
     if (ok) { s.phase = 'hold'; s.charge = 0; s.left = s.type.chargeS * c.windowK; ev.push('start'); }
