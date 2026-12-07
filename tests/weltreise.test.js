@@ -84,3 +84,27 @@ describe('Speicherstand', () => {
     expect(loadSave(mem).km).toBe(12.5); expect(mem.d[SAVE_KEY]).toBeTruthy(); expect(mem.d['whatzzzup-weltreise-v1']).toBeUndefined();
   });
 });
+
+describe('Deutschlandreise', async () => {
+  const { DE_STAGES, DE_LINE } = await import('../public/labor/weltreise/de/index.js');
+  it('hat Etappen von etwa 40 km, die lückenlos aneinander anschließen', () => {
+    expect(DE_STAGES.length).toBeGreaterThan(20);
+    DE_STAGES.forEach((s, i) => { expect(s.km).toBeGreaterThan(19); expect(s.km).toBeLessThan(61); if (i) expect(s.from).toBe(DE_STAGES[i - 1].to); });
+    expect(DE_STAGES[0].from).toBe('Flensburg');
+    expect(DE_STAGES[DE_STAGES.length - 1].to).toMatch(/Füssen/);
+    expect(DE_LINE.length).toBeGreaterThan(100);
+  });
+  it('jede Etappendatei passt zur Liste und hat Start- und Zielbereich', async () => {
+    for (const [i, s] of DE_STAGES.entries()) {
+      const m = await import(`../public/labor/weltreise/de/etappe-${String(i + 1).padStart(2, '0')}.js`);
+      expect(m.STAGE.nr).toBe(i + 1); expect(Math.abs(m.ROUTE.length / 1000 - s.km)).toBeLessThan(0.2);
+      expect(m.ROUTE.lon.length).toBe(m.ROUTE.lat.length); expect(m.ROUTE.ele.length).toBe(m.ROUTE.lon.length);
+      for (let k = 1; k < m.POIS.length; k++) expect(m.POIS[k].km).toBeGreaterThan(m.POIS[k - 1].km);
+      m.TOWNS.forEach(t => { expect(t.b).toBeGreaterThanOrEqual(t.a); expect(t.name).toBeTruthy(); });
+    }
+  });
+  it('zählt den Fortschritt der Deutschlandreise wie bei der Weltreise', () => {
+    const total = rideKm(DE_STAGES); expect(total).toBeGreaterThan(1000); expect(total).toBeLessThan(1300);
+    expect(worldProgress(DE_STAGES, [0, 1], 2, 20).km).toBeCloseTo(DE_STAGES[0].km + DE_STAGES[1].km + 20, 6);
+  });
+});

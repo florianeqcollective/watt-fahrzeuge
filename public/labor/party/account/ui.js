@@ -7,13 +7,15 @@ import { bandShares, TARGET } from './plan.js';
 import { uploadEnabled, setUploadEnabled } from '../telemetry.js';
 import { worldProgress, loadSave, fmtPct, fmtKm } from '../../weltreise/progress.js';
 import { STAGES } from '../../weltreise/world.js';
+import { DE_STAGES } from '../../weltreise/de/index.js';
 
 const pct = x => Math.round(100 * x) + ' %';
 
 // Profil: Fortschritt der Weltreise (Reisen-Modus, Speicherstand wf_weltreise_v1)
 function weltText(storage) {
-  const sv = loadSave(storage), wp = worldProgress(STAGES, sv.done, sv.cur, sv.km);
-  return wp.km > 0 ? `🌍 Weltumrundung: <b>${fmtPct(wp.pct)}</b> <span class="muted">(${fmtKm(wp.km, 1)} von ${fmtKm(wp.total)}${sv.done.length ? ', ' + sv.done.length + ' Etappe(n) geschafft' : ''})</span>` : '<span class="muted">🌍 Weltumrundung: noch nicht gestartet (Menü „Reisen“).</span>';
+  const sv = loadSave(storage, 'wf_weltreise_v1'), wp = worldProgress(STAGES, sv.done, sv.cur, sv.km), dv = loadSave(storage, 'wf_deutschland_v1'), dp = worldProgress(DE_STAGES, dv.done, dv.cur, dv.km);
+  const de = dp.km > 0 ? `<br>🇩🇪 Deutschlandreise: <b>${fmtPct(dp.pct)}</b> <span class="muted">(${fmtKm(dp.km, 1)} von ${fmtKm(dp.total)}, ${dv.done.length} von ${DE_STAGES.length} Etappen)</span>` : '';
+  return (wp.km > 0 ? `🌍 Weltumrundung: <b>${fmtPct(wp.pct)}</b> <span class="muted">(${fmtKm(wp.km, 1)} von ${fmtKm(wp.total)}${sv.done.length ? ', ' + sv.done.length + ' Etappe(n) geschafft' : ''})</span>` : '<span class="muted">🌍 Weltumrundung: noch nicht gestartet (Menü „Reisen“).</span>') + de;
 }
 
 export function installAccountUi(menu, storage = localStorage) {

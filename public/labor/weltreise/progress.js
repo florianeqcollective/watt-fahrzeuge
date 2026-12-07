@@ -23,11 +23,11 @@ export function fmtPct(p) { const d = p < 1 ? 3 : p < 10 ? 2 : 1; return p.toFix
 export const fmtKm = (km, d) => km.toLocaleString('de-DE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) + ' km';
 
 // Geschwindigkeit eines Rads mit Fahrer (realistisch, Straße): Masse m (kg), Steigung g (Anteil, 0.05 = 5 %), Leistung P (W).
-// m dv/dt = P/v - Rollwiderstand - Hangabtrieb - Luftwiderstand. Gibt die neue Geschwindigkeit in m/s zurück.
+// m dv/dt = P/v - Rollwiderstand - Hangabtrieb - Luftwiderstand (Fahrtwind plus Gegenwind o.wind). Gibt die neue Geschwindigkeit in m/s zurück.
 export function speedStep(v, P, g, dt, o) {
-  o = o || {}; const m = o.mass || 85, crr = o.crr || 0.005, cda = o.cda || 0.32, rho = 1.2, G = 9.81;
+  o = o || {}; const m = o.mass || 85, crr = o.crr || 0.005, cda = o.cda || 0.32, rho = 1.2, G = 9.81, va = v + (o.wind || 0); // wind > 0: Gegenwind in m/s
   const th = Math.atan(g), vv = Math.max(v, 1);
-  const F = P / vv - crr * m * G * Math.cos(th) - m * G * Math.sin(th) - 0.5 * rho * cda * v * v;
+  const F = P / vv - crr * m * G * Math.cos(th) - m * G * Math.sin(th) - 0.5 * rho * cda * va * Math.abs(va);
   return Math.max(0, v + F / m * dt);
 }
 // Gleichgewichtstempo bei konstanter Leistung (für Tests und Vorschau)
@@ -40,6 +40,8 @@ export function nextInfo(pois, km) { return pois.find(p => p.km > km) || null; }
 // Speicherstand im Browser
 // Schlüssel mit Präfix wf_, damit „Meine Daten exportieren/löschen“ in der Konfiguration ihn erfasst (account/store.js). Früherer Schlüssel wird übernommen.
 export const SAVE_KEY = 'wf_weltreise_v1'; const OLD_KEY = 'whatzzzup-weltreise-v1';
+// Jede Reise hat ihren eigenen Speicherstand (Weltreise: wf_weltreise_v1, Deutschlandreise: wf_deutschland_v1)
+let KEY_NOW = SAVE_KEY; export function useSaveKey(k) { KEY_NOW = k || SAVE_KEY; }
 export const freshSave = () => ({ cur: 0, km: 0, done: [], seen: [], rideSec: 0, z2Sec: 0, scale: 4 });
-export function loadSave(store) { try { const st = store || localStorage; let raw = st.getItem(SAVE_KEY); if (raw == null && st.getItem(OLD_KEY) != null) { raw = st.getItem(OLD_KEY); st.setItem(SAVE_KEY, raw); st.removeItem(OLD_KEY); } const o = JSON.parse(raw || 'null'); return o ? Object.assign(freshSave(), o) : freshSave(); } catch (e) { return freshSave(); } }
-export function writeSave(s, store) { try { (store || localStorage).setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* privat oder voll */ } }
+export function loadSave(store, key) { try { const st = store || localStorage, K = key || KEY_NOW; let raw = st.getItem(K); if (raw == null && K === SAVE_KEY && st.getItem(OLD_KEY) != null) { raw = st.getItem(OLD_KEY); st.setItem(K, raw); st.removeItem(OLD_KEY); } const o = JSON.parse(raw || 'null'); return o ? Object.assign(freshSave(), o) : freshSave(); } catch (e) { return freshSave(); } }
+export function writeSave(s, store, key) { try { (store || localStorage).setItem(key || KEY_NOW, JSON.stringify(s)); } catch (e) { /* privat oder voll */ } }

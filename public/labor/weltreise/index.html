@@ -25,6 +25,7 @@
   <div class="bar thin"><i id="sBar"></i></div>
   <canvas id="prof" width="300" height="64"></canvas>
   <div class="next" id="sNext"></div>
+  <div class="next" id="wx" title="Aktuelles Wetter an dieser Stelle der Strecke (Daten: MET Norway, CC BY 4.0)"></div>
 </div>
 
 <!-- Werte -->
@@ -40,7 +41,7 @@
   <div class="src" id="mSrc"></div>
 </div>
 
-<canvas id="mini" width="300" height="111" title="Weltkarte öffnen (M)"></canvas>
+<div id="miniBox"><canvas id="mini" width="300" height="150" title="Große Karte öffnen (M)"></canvas><button class="btn small" id="miniMode" title="Kartenansicht umschalten">⇄ Gesamt</button></div>
 <div id="card" class="panel"></div>
 <div id="town"></div>
 
@@ -49,6 +50,7 @@
   <button class="btn" id="lookBtn" title="Zur Seite schauen (Pfeil links/rechts)">👀 Umschauen</button>
   <button class="btn" id="mapBtn">🗺 Karte (M)</button>
   <button class="btn" id="speakBtn" title="Tafeln vorlesen lassen (Sprachausgabe des Browsers)">🔊 Vorlesen</button>
+  <button class="btn" id="musicBtn" title="Musik an/aus (Taste N)">🎵 Musik</button>
   <button class="btn" id="pauseBtn">Pause</button>
   <button class="btn" id="saveBtn" title="Stand speichern und zum Reisemenü">💾 Speichern &amp; beenden</button>
 </div>
@@ -60,26 +62,30 @@
     <p class="sub">Einmal um die Welt, Etappe für Etappe, in Zone 2. Unterwegs erzählen Tafeln von Landschaft und Geschichte. Dein Fortschritt bleibt auf diesem Gerät gespeichert.</p>
     <div class="trips">
       <button class="trip sel" data-trip="welt"><b>🌍 Einmal um die Welt</b><span>rund 38.800 km · Etappe 1 spielbar</span></button>
-      <button class="trip soon" data-trip="deutschland"><b>🇩🇪 Quer durch Deutschland</b><span>Strecke folgt</span></button>
+      <button class="trip" data-trip="deutschland"><b>🇩🇪 Quer durch Deutschland</b><span>Flensburg → Füssen · 28 Etappen à 40 km</span></button>
       <button class="trip soon" data-trip="afrika"><b>🌍 Durch Afrika</b><span>Strecke folgt</span></button>
     </div>
     <p class="muted" id="tripNote" style="display:none"></p>
+    <div id="stagePick" style="display:none;margin:0 0 10px"><div class="lbl">ETAPPE</div><select id="stageSel"></select></div>
     <canvas id="introWorld" width="900" height="333"></canvas>
     <p id="introState"></p>
     <div class="opts">
       <div><div class="lbl">STEUERUNG</div>
         <div class="chips"><button class="chip" data-mode="auto">Auto-Fahrer (Z2)</button><button class="chip" data-mode="manual">Tasten +/−</button></div>
-        <button class="btn small cy" id="trainerBtn">Trainer koppeln (Bluetooth)</button> <span class="muted" id="trainerState"></span>
+        <button class="btn small cy" id="trainerBtn">Trainer koppeln (Steigung und Wind spürbar)</button> <span class="muted" id="trainerState"></span>
         <div class="muted" id="ftpInfo"></div></div>
       <div><div class="lbl">REISETEMPO</div>
         <div class="chips"><button class="chip" data-scale="1">×1</button><button class="chip" data-scale="2">×2</button><button class="chip" data-scale="4">×4</button><button class="chip" data-scale="8">×8</button></div>
         <div class="muted" id="scaleInfo"></div></div>
+      <div><div class="lbl">WETTER</div>
+        <div class="chips"><button class="chip" data-wx="schoen">Schönes Wetter</button><button class="chip" data-wx="echt">Echtes Wetter (mit Wind)</button></div>
+        <div class="muted">Echt: aktuelles Wetter an der Strecke (MET Norway). Gegenwind bremst, mit Trainer wird es spürbar schwerer.</div></div>
       <div><div class="lbl">GRAFIK</div>
         <div class="chips"><button class="chip" data-gfx="hoch">Hoch</button><button class="chip" data-gfx="schnell">Schnell</button></div>
         <div class="muted">Hoch: echtes Licht, Himmel, spiegelnde Seen, Filmlook. Schnell: für schwächere Rechner. Wechsel lädt die Seite neu.</div></div>
     </div>
     <div class="row"><button class="btn main" id="goBtn">Losfahren</button><button class="btn cy" id="testBtn" title="Strecke ansehen: Pfeil hoch beschleunigt bis 700 km/h, Pfeil runter bremst und fährt rückwärts. Zählt nicht für die Reise.">Strecke testen mit Pfeiltasten</button><button class="btn small" id="resetBtn">Reise zurücksetzen</button><a class="btn small" href="../../">← Zum Menü</a></div>
-    <p class="muted foot">Route: OpenStreetMap-Mitwirkende (ODbL), berechnet mit BRouter, Höhen aus SRTM. Landschaft vereinfacht und teils erfunden, Einwohnerzahlen gerundet. Tasten: ↑/↓ Testfahrt bis 700 km/h (zählt nicht), +/− Leistung, ←/→ umschauen (schwenkt von selbst zurück), A Auto-Fahrer, 1–4 Reisetempo, M Karte, P Pause.</p>
+    <p class="muted foot">Route: OpenStreetMap-Mitwirkende (ODbL), berechnet mit BRouter, Höhen aus SRTM. Landschaft vereinfacht und teils erfunden, Einwohnerzahlen gerundet. Wetterdaten: MET Norway (CC BY 4.0). Tasten: ↑/↓ Testfahrt bis 700 km/h (zählt nicht), +/− Leistung, ←/→ umschauen (schwenkt von selbst zurück), A Auto-Fahrer, 1–4 Reisetempo, M Karte, N Musik, P Pause.</p>
   </div>
 </div>
 
@@ -104,8 +110,8 @@
     <h1>Salzburg erreicht!</h1>
     <p class="sub">Etappe 1 geschafft. Weltumrundung jetzt: <b id="finPct"></b></p>
     <div class="stats" id="finStats"></div>
-    <p class="muted">Die nächste Etappe Salzburg → Linz ist noch nicht gebaut.</p>
-    <div class="row"><button class="btn main" id="finMap">Weltkarte ansehen</button><button class="btn" id="againBtn">Etappe nochmal fahren</button><a class="btn small" href="../../">← Zum Menü</a></div>
+    <p class="muted" id="finNext"></p>
+    <div class="row"><button class="btn main" id="nextBtn">Nächste Etappe →</button><button class="btn" id="finMap">Karte ansehen</button><button class="btn" id="againBtn">Etappe nochmal fahren</button><a class="btn small" href="../../">← Zum Menü</a></div>
   </div>
 </div>
 

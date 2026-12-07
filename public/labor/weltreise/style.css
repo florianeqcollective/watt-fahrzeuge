@@ -32,7 +32,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; col
 #metrics .grid .wide { grid-column: span 2; }
 #metrics .src { font-size: 11px; color: #ffd21f; margin-top: 6px; }
 
-#mini { position: fixed; left: 12px; bottom: 12px; width: 300px; height: 111px; border: 2px solid rgba(0, 0, 0, 0.6); border-radius: 12px; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+#miniBox { position: fixed; left: 12px; bottom: 12px; }
+#miniBox .btn { position: absolute; right: 6px; top: 6px; padding: 3px 8px; font-size: 11px; }
+#mini { display: block; width: 300px; height: 150px; border: 2px solid rgba(0, 0, 0, 0.6); border-radius: 12px; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
 
 #card { right: 12px; top: 50%; width: 360px; transform: translate(420px, -40%); transition: transform 0.5s cubic-bezier(.2, .9, .3, 1.2); padding: 14px 16px 10px; }
 #card.on { transform: translate(0, -40%); }
@@ -63,7 +65,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; col
 .overlay h2 { margin: 0 0 4px; } .overlay h3 { margin: 16px 0 8px; font-size: 15px; color: #9fb3c8; letter-spacing: 1px; }
 .sub { color: #cfe0ef; margin: 0 0 12px; }
 #introWorld, #bigWorld { width: 100%; height: auto; border-radius: 12px; border: 2px solid #000; display: block; }
-.opts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin: 10px 0 14px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr;  gap: 18px; margin: 10px 0 14px; }
 .lbl { font-size: 11px; letter-spacing: 2px; color: #9fb3c8; font-weight: 700; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .foot { margin-top: 16px; font-size: 11px; }
@@ -101,3 +103,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; col
 #testBar { display: none; left: 50%; bottom: 74px; transform: translateX(-50%); align-items: center; gap: 12px; border-color: #2fd5ff; }
 body.testing #testBar { display: flex; }
 #testBar b { color: #2fd5ff; letter-spacing: 2px; } #testBar span { font-size: 26px; font-weight: 900; min-width: 110px; font-variant-numeric: tabular-nums; } #testBar small { color: #9fb3c8; max-width: 260px; }
+
+#stageSel { font: inherit; font-size: 14px; background: #1f2740; color: #f3f0ff; border: 2px solid #000; border-radius: 10px; padding: 6px 10px; width: 100%; margin-top: 4px; }

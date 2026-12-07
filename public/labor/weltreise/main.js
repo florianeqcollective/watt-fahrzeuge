@@ -1,18 +1,28 @@
 // All around the World: Einzelspieler-Weltreise, Etappe 1 Rosenheim -> Salzburg (Entwurf von Claude, 07.12.2026).
 // Echte Route und echtes Höhenprofil (OpenStreetMap/BRouter), Landschaft prozedural aus Zonen, Seen, Flüssen und echten Gipfeln.
-import { ROUTE } from './route-rosenheim-salzburg.js';
-import { STAGE, ZONES, TOWNS, LAKES, ISLANDS, RIVERS, PEAKS, FORTRESS, POIS } from './etappe-01.js';
-import { STAGES, PLACES, LAND, WATER, REGIONS } from './world.js';
-import { worldProgress, fmtPct, fmtKm, speedStep, dueInfo, nextInfo, loadSave, writeSave, freshSave, rideKm, EQUATOR_KM } from './progress.js';
+import { STAGES as WORLD_STAGES, PLACES, LAND, WATER, REGIONS } from './world.js';
+import { worldProgress, fmtPct, fmtKm, speedStep, dueInfo, nextInfo, loadSave, writeSave, freshSave, rideKm, EQUATOR_KM, useSaveKey } from './progress.js';
 import { Rig } from '../party/rig.js';
 import { loadSettings, zoneOf, ZCOL } from '../party/config.js';
 import { Trainer } from '../party/trainer.js';
+import { Music } from '../party/music.js';
 
 const T = THREE, $ = s => document.querySelector(s);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
+// ---------- Reise und Etappe aus der Adresse: ?reise=de&etappe=3 (Deutschlandreise), sonst Weltreise Etappe 1 ----------
+const QS = new URLSearchParams(location.search), TRIP = QS.get('reise') === 'de' ? 'de' : 'welt';
+useSaveKey(TRIP === 'de' ? 'wf_deutschland_v1' : 'wf_weltreise_v1');
+const save = loadSave();
+let DEIDX = null, STG;
+if (TRIP === 'de') { DEIDX = await import('./de/index.js'); const n = clamp(parseInt(QS.get('etappe') || String((save.cur || 0) + 1), 10) || 1, 1, DEIDX.DE_STAGES.length); STG = await import(`./de/etappe-${String(n).padStart(2, '0')}.js`); }
+else { const a = await import('./etappe-01.js'), b = await import('./route-rosenheim-salzburg.js'); STG = { ...a, ROUTE: b.ROUTE, ALPEN: true, STAGE: { ...a.STAGE, nr: 1 } }; }
+const { ROUTE, STAGE, ZONES, TOWNS, LAKES, RIVERS, PEAKS, POIS } = STG, ISLANDS = STG.ISLANDS || [], FORTRESS = STG.FORTRESS || null;
+const STAGES = TRIP === 'de' ? DEIDX.DE_STAGES : WORLD_STAGES, CUR = (STAGE.nr || 1) - 1, TRIP_NAME = TRIP === 'de' ? 'Deutschlandreise' : 'Weltumrundung';
+if (save.cur !== CUR) { save.cur = CUR; save.km = 0; save.seen = []; } // andere Etappe gewählt: dort von vorn
+
 // ---------- Projektion: Grad -> Meter (lokal, ausreichend genau für 100 km) ----------
-const RAD = Math.PI / 180, LAT0 = 47.83, LON0 = 12.6, KX = 111320 * Math.cos(LAT0 * RAD), KZ = 110540;
+const RAD = Math.PI / 180, LAT0 = (Math.min(...ROUTE.lat) + Math.max(...ROUTE.lat)) / 2, LON0 = (Math.min(...ROUTE.lon) + Math.max(...ROUTE.lon)) / 2, KX = 111320 * Math.cos(LAT0 * RAD), KZ = 110540;
 const gx = lon => (lon - LON0) * KX, gz = lat => -(lat - LAT0) * KZ;
 
 // ---------- Route ----------
@@ -79,6 +89,9 @@ const JUNCS = []; (function () { let sd = 77; const rr = () => { sd = (Math.imul
   for (let s = 1500; s < LEN - 800; s += 1400 + rr() * 900) { if (townAt(s / 1000)) continue; if (rr() < 0.6) add(s, [rr() < 0.5 ? -1 : 1], false); } })();
 // Routenpunkte alle 10 m (für die Faltenprüfung des Geländes und den Abstand von Objekten zur Straße)
 const SAMP = []; for (let q = 0; q <= LEN + 10; q += 10) { const c = at(q); SAMP.push([c.x, c.z]); }
+// Raster über die ganze Route (Punkte alle 5 m, Zellen 40 m): Abstand eines Punktes zur nächsten Straßenstelle, egal wo auf der Route
+const RG = new Map(), RGC = 40; (function () { for (let q = 0, i = 0; q <= LEN; q += 5, i++) { const c = at(q), k = Math.floor(c.x / RGC) * 100003 + Math.floor(c.z / RGC); let L = RG.get(k); if (!L) RG.set(k, L = []); L.push([c.x, c.z]); } })();
+function roadNear(x, z, R) { const n = Math.ceil(R / RGC), cx = Math.floor(x / RGC), cz = Math.floor(z / RGC), R2 = R * R; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const L = RG.get((cx + i) * 100003 + (cz + j)); if (L) for (const p of L) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < R2) return true; } return false; }
 function roadDist(x, z, si, w) { let md = 1e18; for (let q = Math.max(0, si - w); q <= Math.min(LEN, si + w); q += 10) { const p = SAMP[Math.round(q / 10)]; const dd = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (dd < md) md = dd; } return Math.sqrt(md); }
 const nearSide = (x, z, m) => JUNCS.some(j => segDist(x, z, j.p0[0], j.p0[1], j.p1[0], j.p1[1]) < j.w / 2 + m);
 const nearRb = (x, z, m) => RBS.some(r => Math.hypot(x - r.c.x, z - r.c.z) < r.R + 5 + m);
@@ -102,7 +115,7 @@ const onBridge = s => !!bridgeAt(s);
 // ---------- Three.js Grundgerüst ----------
 const canvas = $('#gl');
 // Grafikstufe: 'hoch' (physikalische Materialien, Atmosphären-Himmel, Spiegelwasser, Nachbearbeitung) oder 'schnell'
-const GFX = (() => { try { return JSON.parse(localStorage.getItem('wf_weltreise_v1') || '{}').gfx || 'hoch'; } catch (e) { return 'hoch'; } })();
+const GFX = (() => { try { return localStorage.getItem('wf_gfx') || JSON.parse(localStorage.getItem('wf_weltreise_v1') || '{}').gfx || 'hoch'; } catch (e) { return 'hoch'; } })();
 const HIGH = GFX === 'hoch' && !!T.EffectComposer && !!T.Sky;
 const renderer = new T.WebGLRenderer({ canvas, antialias: !HIGH });
 renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
@@ -130,7 +143,7 @@ const cloudG = new T.Group(); scene.add(cloudG);
 // Himmel: Verlauf, wandert mit der Kamera
 const sky = new T.Mesh(new T.SphereGeometry(60000, 24, 12), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, defines: { GAMMA: HIGH ? '2.2' : '1.0', BOOST: HIGH ? '2.1' : '1.0' },
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'varying vec3 p; void main(){ float h = normalize(p).y; vec3 top = vec3(0.22,0.47,0.83), mid = vec3(0.5,0.7,0.9), hor = vec3(0.84,0.88,0.9); vec3 c = mix(hor, mid, smoothstep(0.0, 0.12, h)); c = mix(c, top, smoothstep(0.12, 0.6, h)); gl_FragColor = vec4(pow(c, vec3(GAMMA)) * BOOST, 1.0); }' }));
+  uniforms: { ov: { value: 0 }, dusk: { value: 0 } }, fragmentShader: 'uniform float ov, dusk; varying vec3 p; void main(){ float h = normalize(p).y; vec3 top = vec3(0.22,0.47,0.83), mid = vec3(0.5,0.7,0.9), hor = vec3(0.84,0.88,0.9); vec3 c = mix(hor, mid, smoothstep(0.0, 0.12, h)); c = mix(c, top, smoothstep(0.12, 0.6, h)); c = mix(c, vec3(0.6,0.63,0.67) - h * 0.08, ov); c = mix(c, mix(vec3(0.95,0.55,0.35), vec3(0.08,0.1,0.22), smoothstep(0.0, 0.5, h)), dusk); gl_FragColor = vec4(pow(c, vec3(GAMMA)) * BOOST, 1.0); }' }));
 scene.add(sky);
 let skyA = null;
 if (HIGH) {
@@ -274,6 +287,7 @@ function mountain(x, z, peak, base, sd) {
   return new T.Mesh(g, MAT.mount);
 }
 const staticG = new T.Group(); world.add(staticG);
+const BASE_H = Math.min(...RY) - 40; // Fuß der Berge unter der tiefsten Straßenstelle
 // Wellen-Normalenkarte (kachelbar, aus Sinuswellen) für das Spiegelwasser
 const WATERS = [], WATER_N = (() => { const N2 = 256, c = document.createElement('canvas'); c.width = c.height = N2; const g = c.getContext('2d'), im = g.createImageData(N2, N2), P = Math.PI * 2 / N2;
   const W = [[3, 1, 1], [1, 4, 0.8], [5, 2, 0.5], [2, 7, 0.35], [9, 3, 0.25], [7, 11, 0.15]], ph = W.map(() => Math.random() * 6.3);
@@ -282,13 +296,15 @@ const WATERS = [], WATER_N = (() => { const N2 = 256, c = document.createElement
   g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; })();
 (function buildStatic() {
   // echte Gipfel
-  PEAKS.forEach((p, i) => staticG.add(mountain(gx(p[1]), gz(p[2]), p[3], 430, i * 3.7)));
+  PEAKS.forEach((p, i) => staticG.add(mountain(gx(p[1]), gz(p[2]), p[3], BASE_H, i * 3.7)));
+  if (STG.ALPEN) {
   // Vorberge entlang der Kette auffüllen (zwischen den vorderen Gipfeln)
   const front = PEAKS.filter(p => p[2] > 47.69).sort((a, b) => a[1] - b[1]);
   for (let i = 1; i < front.length; i++) { const a = front[i - 1], b = front[i]; for (let k = 1; k <= 3; k++) { const t = k / 4; seed = i * 31 + k;
     const lon = lerp(a[1], b[1], t), lat = lerp(a[2], b[2], t) + (rnd() - 0.4) * 0.03, h = Math.min(a[3], b[3]) * (0.62 + rnd() * 0.15); staticG.add(mountain(gx(lon), gz(lat), h, 430, i * 7 + k)); } }
   // Voralpen-Hügel vor der Kette
   for (let i = 0; i < 16; i++) { seed = 900 + i; const lon = 12.15 + i * 0.055 + rnd() * 0.02, lat = 47.765 - rnd() * 0.02; staticG.add(mountain(gx(lon), gz(lat), 760 + rnd() * 220, 430, 50 + i)); }
+  }
   // Seen
   LK.forEach(L => { const sh = new T.Shape(L.p.map(q => new T.Vector2(q[0], -q[1])));
     if (HIGH && T.Water) { const w = new T.Water(new T.ShapeGeometry(sh), { textureWidth: 512, textureHeight: 512, waterNormals: WATER_N, sunDirection: SUN_DIR.clone(), sunColor: 0xfff2dc, waterColor: 0x16465e, distortionScale: 1.8, fog: true });
@@ -296,9 +312,9 @@ const WATERS = [], WATER_N = (() => { const N2 = 256, c = document.createElement
     else { const g = new T.ShapeGeometry(sh).rotateX(-Math.PI / 2); g.translate(0, L.level, 0); L.mesh = new T.Mesh(g, MAT.water); }
     staticG.add(L.mesh); });
   // Inseln und Boote hängen am Chiemsee: werden mit ihm ein- und ausgeblendet
-  const chiemG = new T.Group(); staticG.add(chiemG); LK.find(l => l.name === 'Chiemsee').extra = chiemG;
+  const chiemG = new T.Group(); staticG.add(chiemG); const CH = LK.find(l => l.name === 'Chiemsee'); if (CH) CH.extra = chiemG;
   // Segelboote auf dem Chiemsee
-  { const L = LK.find(l => l.name === 'Chiemsee'), b = bbox(L.p, 0), hulls = [], sails = []; seed = 4242;
+  if (CH) { const L = CH, b = bbox(L.p, 0), hulls = [], sails = []; seed = 4242;
     const sailG = (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, -0.5, 0, 1, 0, 0, 0, 0.5], 3)); g.computeVertexNormals(); return g; })();
     for (let k = 0; k < 60 && hulls.length < 16; k++) { const x = lerp(b[0], b[1], rnd()), z = lerp(b[2], b[3], rnd()); if (polyDist(L.p, x, z) > -150 || IS.some(I => inPoly(I.p, x, z))) continue; const r = rnd() * 6.28;
       hulls.push({ x, y: L.level - 0.3, z, r, sx: 2.2, sy: 1.1, sz: 7, c: 0xffffff }); sails.push({ x, y: L.level + 0.8, z, r, sx: 1, sy: 9, sz: 5, c: rnd() < 0.8 ? 0xffffff : 0xffd21f }); }
@@ -313,6 +329,7 @@ const WATERS = [], WATER_N = (() => { const N2 = 256, c = document.createElement
     if (I.church) { const x = gx(I.church[0]), z = gz(I.church[1]); chiemG.add(church(x, top, z, 0, 1.2)); }
   });
   // Festung Hohensalzburg: Hügel, Mauerring, Hauptbau, Türme
+  if (FORTRESS) {
   const fx = gx(FORTRESS.lon), fz = gz(FORTRESS.lat), ft = FORTRESS.top;
   const hill = new T.Mesh(new T.CylinderGeometry(140, 250, ft - 410, 18), lam(0x557a3f)); hill.position.set(fx, 410 + (ft - 410) / 2, fz); staticG.add(hill);
   const wallR = [[-120, -40], [-60, -70], [40, -65], [120, -30], [125, 25], [60, 60], [-50, 55], [-125, 20]];
@@ -324,6 +341,7 @@ const WATERS = [], WATER_N = (() => { const N2 = 256, c = document.createElement
   const keep = new T.Mesh(G.box, MAT.stone); keep.scale.set(16, 44, 16); keep.position.set(fx - 30, ft, fz - 10); staticG.add(keep);
   const kr = new T.Mesh(G.cone, MAT.roofRed); kr.scale.set(12, 14, 12); kr.position.set(fx - 30, ft + 44, fz - 10); staticG.add(kr);
   const wing = new T.Mesh(G.box, MAT.stone); wing.scale.set(90, 18, 22); wing.position.set(fx - 40, ft - 6, fz + 32); staticG.add(wing);
+  }
   // ferner Boden (unter dem Geländestreifen, reicht bis zum Horizont)
   const far = new T.Mesh(new T.CircleGeometry(45000, 48).rotateX(-Math.PI / 2), MAT.far); far.name = 'far'; staticG.add(far);
 })();
@@ -471,6 +489,69 @@ function beast(L, kind, x, y, z, r) { const sn = Math.sin(r), cs = Math.cos(r);
   L.box.push({ x: x + sn * 1.05 * k, y: y + 1.55 * k, z: z + cs * 1.05 * k, r, sx: 0.32 * k, sy: 0.75 * k, sz: 0.45 * k, c });
   L.box.push({ x: x + sn * 1.35 * k, y: y + 1.95 * k, z: z + cs * 1.35 * k, r, sx: 0.28 * k, sy: 0.3 * k, sz: 0.6 * k, c });
   for (const lz of [-0.75, 0.75]) L.box.push({ x: x + sn * lz * k, y, z: z + cs * lz * k, r, sx: 0.5 * k, sy: 1.1 * k, sz: 0.14 * k, c: kind === 'pferd' ? 0x2b1d14 : c }); }
+// ---------- Echtes Wetter an der Strecke: MET Norway Locationforecast 2.0 (Daten CC BY 4.0, auch kommerziell nutzbar; abgefragt werden nur Koordinaten der Strecke) ----------
+// Für den Betrieb verlangt MET Norway eine erkennbare Anwendung und Zwischenspeichern: später über den eigenen Server leiten.
+const WX_MODE = (() => { try { return localStorage.getItem('wf_wetter') || 'schoen'; } catch (e) { return 'schoen'; } })(); // 'schoen' (Standard) oder 'echt' (live, mit Wind)
+const WX = { on: WX_MODE === 'echt', head: 0, windDir: 0, code: 0, cloud: 20, temp: null, wind: 0, day: 1, ov: 0, rain: 0, snow: 0, fog: 0, t: 0, txt: '', ok: false };
+const WX_TXT = c => c === 0 ? 'Klar' : c <= 2 ? 'Leicht bewölkt' : c === 3 ? 'Bedeckt' : c <= 48 ? 'Nebel' : c <= 57 ? 'Nieselregen' : c <= 67 ? 'Regen' : c <= 77 ? 'Schnee' : c <= 82 ? 'Regenschauer' : c <= 86 ? 'Schneeschauer' : 'Gewitter';
+const WX_ICON = c => c === 0 ? '☀️' : c <= 2 ? '🌤' : c === 3 ? '☁️' : c <= 48 ? '🌫' : c <= 67 ? '🌧' : c <= 77 ? '❄️' : c <= 82 ? '🌦' : c <= 86 ? '🌨' : '⛈';
+// Symbolcode von MET Norway -> Wetterschlüssel (WMO-ähnlich), damit die Darstellung gleich bleibt
+function metCode(sym) { const s = (sym || '').replace(/_(day|night|polartwilight)$/, ''); if (/thunder/.test(s)) return 95; if (/snow/.test(s)) return /heavy/.test(s) ? 75 : /light/.test(s) ? 71 : s.includes('showers') ? 85 : 73;
+  if (/sleet/.test(s)) return 66; if (/rain/.test(s)) return s.includes('showers') ? 80 : /heavy/.test(s) ? 65 : /light/.test(s) ? 61 : 63; if (s === 'fog') return 45; if (s === 'cloudy') return 3; if (s === 'partlycloudy') return 2; if (s === 'fair') return 1; return 0; }
+async function fetchWeather() {
+  if (!WX.on) return; const i = Math.min(N - 1, Math.round(st.s / STEP)), lat = ROUTE.lat[i].toFixed(3), lon = ROUTE.lon[i].toFixed(3);
+  try { const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`), j = await r.json(), now = Date.now();
+    const ts = j.properties.timeseries.reduce((a, b) => Math.abs(new Date(b.time) - now) < Math.abs(new Date(a.time) - now) ? b : a), d = ts.data.instant.details, sym = (ts.data.next_1_hours || ts.data.next_6_hours || { summary: {} }).summary.symbol_code || '';
+    const hr = new Date().getHours(), day = /_night$/.test(sym) ? 0 : /_day$|_polartwilight$/.test(sym) ? 1 : (hr >= 7 && hr < 17 ? 1 : 0);
+    Object.assign(WX, { code: metCode(sym), cloud: d.cloud_area_fraction ?? 50, temp: d.air_temperature, wind: (d.wind_speed || 0) * 3.6, windDir: d.wind_from_direction || 0, day, ok: true }); applyWeather(); }
+  catch (e) { WX.ok = false; $('#wx').textContent = 'Wetter: keine Verbindung'; }
+}
+// Regen (Striche) und Schnee (Flocken) in einem Kasten um die Kamera
+const rainGeo = new T.BufferGeometry(), RN = 5000, rp = new Float32Array(RN * 6); for (let i = 0; i < RN; i++) { const x = (Math.random() - 0.5) * 44, y = Math.random() * 26, z = (Math.random() - 0.5) * 44; rp.set([x, y, z, x + 0.08, y - 1.5, z], i * 6); }
+rainGeo.setAttribute('position', new T.BufferAttribute(rp, 3)); const rainM = new T.LineSegments(rainGeo, new T.LineBasicMaterial({ color: 0xd6e2ee, transparent: true, opacity: 0.75 })); rainM.frustumCulled = false; rainM.visible = false; scene.add(rainM);
+const snowGeo = new T.BufferGeometry(), sp2 = new Float32Array(RN * 3); for (let i = 0; i < RN; i++) sp2.set([(Math.random() - 0.5) * 50, Math.random() * 26, (Math.random() - 0.5) * 50], i * 3);
+snowGeo.setAttribute('position', new T.BufferAttribute(sp2, 3)); const snowM = new T.Points(snowGeo, new T.PointsMaterial({ color: 0xffffff, size: 0.32, transparent: true, opacity: 0.95, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new T.CanvasTexture(c); })(), depthWrite: false })); snowM.frustumCulled = false; snowM.visible = false; scene.add(snowM);
+function applyWeather() {
+  const c = WX.code; WX.ov = clamp((WX.cloud - 30) / 70, 0, 1) * (c >= 3 ? 1 : 0.6); WX.rain = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? 1 : 0; WX.snow = (c >= 71 && c <= 77) || c === 85 || c === 86 ? 1 : 0; WX.fog = c === 45 || c === 48 ? 1 : 0;
+  if (WX.rain || WX.snow || c >= 95) WX.ov = Math.max(WX.ov, 0.85);
+  sky.material.uniforms.ov.value = WX.ov; sky.material.uniforms.dusk.value = WX.day ? 0 : 0.85;
+  sun.intensity = (HIGH ? 2.7 : 1.6) * (1 - 0.8 * WX.ov) * (WX.day ? 1 : 0.15); hemi.intensity = (HIGH ? 0.22 : 0.6) * (1 + 0.8 * WX.ov) * (WX.day ? 1 : 0.35);
+  const fc = new T.Color(WX.day ? 0xb3c9dc : 0x1d2433).lerp(new T.Color(0x9aa3ab), WX.day ? WX.ov * 0.8 : 0).convertSRGBToLinear(); scene.fog.color.copy(fc);
+  scene.fog.near = WX.fog ? 30 : WX.rain || WX.snow ? 200 : 900; scene.fog.far = WX.fog ? 900 : WX.rain || WX.snow ? 9000 : 42000 * (1 - WX.ov * 0.5);
+  cloudG.children.forEach((sp, i) => { if (!sp.material.map || sp.material.blending === T.AdditiveBlending) { sp.visible = WX.ov < 0.6 && WX.day; return; } sp.visible = i / 34 < WX.cloud / 100 + 0.1; sp.material.color.setScalar(1 - WX.ov * 0.45); });
+  rainM.visible = !!WX.rain; snowM.visible = !!WX.snow;
+  // nasse Straße, Schneeschimmer, mattere Wiesen bei grauem Himmel
+  MAT.road.roughness = WX.rain ? 0.38 : 0.9; MAT.road.color.copy(lin(WX.rain ? 0x4e5157 : 0x6a6d73)); MAT.road.envMapIntensity = WX.rain ? 0.7 : 0.35;
+  MAT.terrain.color.copy(lin(WX.snow ? 0xffffff : 0xffffff)).multiplyScalar(1 - WX.ov * 0.18); MAT.terrain.emissive.copy(WX.snow ? lin(0x6d727a) : new T.Color(0));
+  wxLabel();
+}
+// Gegenwind entlang der Fahrtrichtung (m/s, positiv = Gegenwind) aus Windrichtung und Kurs der Route
+function headwind(s) { if (!WX.on || !WX.ok) return 0; const i = Math.min(N - 2, Math.round(s / STEP)), dl = (ROUTE.lon[i + 1] - ROUTE.lon[i]) * Math.cos(ROUTE.lat[i] * RAD), dn = ROUTE.lat[i + 1] - ROUTE.lat[i]; const brg = Math.atan2(dl, dn) / RAD; return WX.wind / 3.6 * Math.cos((WX.windDir - brg) * RAD); }
+function wxLabel() { const c = WX.code, h = WX.head * 3.6;
+  $('#wx').innerHTML = !WX.on ? '☀️ Schönes Wetter <small>(eingestellt)</small>' : WX.ok ? `${WX_ICON(c)} ${WX.temp != null ? Math.round(WX.temp) + ' °C · ' : ''}${WX_TXT(c)}${WX.day ? '' : ' · Nacht'} · ${Math.abs(h) < 2 ? 'Seitenwind' : h > 0 ? 'Gegenwind' : 'Rückenwind'} ${Math.round(Math.abs(h))} km/h <small>live</small>` : 'Wetter wird geladen …'; }
+function updateWeather(dt) {
+  WX.t -= dt; if (WX.t <= 0) { WX.t = 600; if (WX.on) fetchWeather(); else { Object.assign(WX, { code: 1, cloud: 20, day: 1, wind: 0, ok: false }); applyWeather(); } }
+  WX.head = headwind(st.s); WX.lt = (WX.lt || 0) - dt; if (WX.lt <= 0) { WX.lt = 1; wxLabel(); }
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  if (rainM.visible) { const a = rainGeo.attributes.position.array; for (let i = 0; i < RN; i++) { const o = i * 6; let y = a[o + 1] - dt * 20; if (y < -2) y += 26; a[o + 1] = y; a[o + 4] = y - 1.5; } rainGeo.attributes.position.needsUpdate = true; rainM.position.set(cx, cy - 6, cz); }
+  if (snowM.visible) { const a = snowGeo.attributes.position.array, tt = performance.now() / 1000; for (let i = 0; i < RN; i++) { const o = i * 3; let y = a[o + 1] - dt * 1.6; if (y < -2) y += 26; a[o + 1] = y; a[o] += Math.sin(tt + i) * dt * 0.3; } snowGeo.attributes.position.needsUpdate = true; snowM.position.set(cx, cy - 6, cz); }
+}
+
+// ---------- Musik je Region (eigene Kompositionen, live erzeugt mit der Musik-Technik des Party-Spiels; ruhiges Tempo für Zone 2) ----------
+const SONGS = {
+  // Norden und Küste: D-Dorisch, wie ein ruhiger Shanty
+  nord: { bpm: 96, bass: [38, 36, 34, 36], arp: [0, 7, 12, 15], wave: 'triangle', drum: 'soft', lead: [[0, 69, 2], [2, 74, 2], [4, 74, 2], [6, 76, 2], [8, 77, 4], [12, 76, 2], [14, 74, 2], [16, 72, 4], [20, 69, 4], [24, 72, 2], [26, 74, 2], [28, 76, 4], [32, 77, 2], [34, 79, 2], [36, 81, 4], [40, 79, 2], [42, 77, 2], [44, 76, 4], [48, 74, 2], [50, 72, 2], [52, 69, 4], [56, 74, 8]] },
+  // Heide und Mittelgebirge: G-Dur, Volksliedcharakter
+  mitte: { bpm: 100, bass: [43, 48, 50, 43], arp: [0, 4, 7, 12], wave: 'triangle', drum: 'soft', lead: [[0, 74, 2], [2, 79, 2], [4, 81, 2], [6, 83, 2], [8, 86, 4], [12, 83, 4], [16, 81, 2], [18, 79, 2], [20, 76, 4], [24, 79, 8], [32, 83, 2], [34, 86, 2], [36, 88, 4], [40, 86, 2], [42, 83, 2], [44, 81, 4], [48, 79, 2], [50, 81, 2], [52, 83, 2], [54, 81, 2], [56, 79, 8]] },
+  // Franken und Romantische Straße: F-Dur, beschwingt
+  franken: { bpm: 104, bass: [41, 46, 48, 41], arp: [0, 4, 7, 12], wave: 'triangle', drum: 'soft', lead: [[0, 72, 4], [4, 77, 2], [6, 76, 2], [8, 74, 2], [10, 72, 2], [12, 69, 4], [16, 70, 2], [18, 72, 2], [20, 74, 4], [24, 72, 8], [32, 77, 4], [36, 81, 2], [38, 79, 2], [40, 77, 2], [42, 76, 2], [44, 74, 4], [48, 72, 2], [50, 74, 2], [52, 76, 2], [54, 79, 2], [56, 77, 8]] },
+  // Alpen und Allgäu: C-Dur, ländlerartig mit Jodelsprüngen (Akkordeon-Klang)
+  alpen: { bpm: 108, bass: [36, 43, 36, 43], arp: [0, 4, 7, 12], wave: 'square', drum: 'soft', lead: [[0, 72, 2], [2, 76, 2], [4, 79, 2], [6, 84, 2], [8, 83, 2], [10, 81, 2], [12, 79, 4], [16, 77, 2], [18, 79, 2], [20, 81, 2], [22, 83, 2], [24, 84, 8], [32, 79, 2], [34, 84, 2], [36, 86, 2], [38, 84, 2], [40, 83, 2], [42, 81, 2], [44, 79, 4], [48, 76, 2], [50, 77, 2], [52, 79, 2], [54, 74, 2], [56, 72, 8]] }
+};
+const SONG = TRIP === 'de' ? (CUR < 6 ? 'nord' : CUR < 17 ? 'mitte' : CUR < 24 ? 'franken' : 'alpen') : 'alpen';
+const music = new Music(); music.style = SONGS[SONG];
+function musicLabel() { const b = $('#musicBtn'); if (b) { b.classList.toggle('sel', music.on); b.textContent = music.on ? '🎵 Musik an' : '🎵 Musik aus'; } }
+
 // Gegenverkehr: einige Autos kommen auf der linken Spur entgegen (50 km/h im Ort, sonst 70 bis 100)
 const traffic = []; const trafficG = new T.Group(); scene.add(trafficG);
 const TRAFFIC_TYPES = ['limo', 'kombi', 'klein', 'lkw', 'suv', 'sport', 'bus', 'kombi', 'traktor', 'klein', 'limo', 'lkw'], TRACTOR_COLS = [0x2e7d32, 0xb71c1c, 0x1b5e20, 0xc62828];
@@ -509,6 +590,20 @@ function sideRoad(g, x0, z0, ex, ez, len, w, s, paved) {
 const yieldTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#d0021b'; g.beginPath(); g.moveTo(4, 8); g.lineTo(124, 8); g.lineTo(64, 120); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(26, 20); g.lineTo(102, 20); g.lineTo(64, 92); g.closePath(); g.fill(); return ctex(c); })();
 function yieldSign(x, y, z, ry) { const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry; const p = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 2.4, 6), MAT.rail); p.position.y = 1.2; g.add(p);
   const b = new T.Mesh(new T.PlaneGeometry(1.0, 1.0), new T.MeshBasicMaterial({ map: yieldTex, transparent: true, alphaTest: 0.5, side: T.DoubleSide })); b.position.set(0, 2.3, 0.05); g.add(b); return g; }
+
+// Start- und Zielbogen: zwei Masten, Banner mit Schachbrettrand, karierte Linie auf der Fahrbahn
+function gantryTex(big, small, col) { const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, 1024, 160);
+  for (let x = 0; x < 1024; x += 20) for (let y of [0, 20, 120, 140]) { g.fillStyle = ((x / 20 + y / 20) % 2) ? '#111' : '#fff'; g.fillRect(x, y, 20, 20); }
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 64px Arial Black, Arial, sans-serif'; g.fillText(big, 512, 72); g.font = '700 26px Arial, sans-serif'; g.fillText(small, 512, 106); return ctex(c); }
+const CHECK = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const g = c.getContext('2d'); for (let x = 0; x < 64; x += 8) for (let y = 0; y < 16; y += 8) { g.fillStyle = ((x + y) / 8) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x, y, 8, 8); } const t = ctex(c); t.magFilter = T.NearestFilter; return t; })();
+function gantry(s, big, small, col) {
+  const c = at(s), d = dirAt(s, 10), g = new T.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = Math.atan2(d.x, d.z);
+  for (const sd of [-6.2, 6.2]) { const p = new T.Mesh(new T.CylinderGeometry(0.22, 0.26, 6.6, 10), lam(0xf2f2f2)); p.position.set(sd, 3.3, 0); p.castShadow = true; g.add(p); }
+  const ban = new T.Mesh(new T.BoxGeometry(12.6, 1.6, 0.25), [lam(0x222222), lam(0x222222), lam(0x222222), lam(0x222222), new T.MeshBasicMaterial({ map: gantryTex(big, small, col) }), new T.MeshBasicMaterial({ map: gantryTex(big, small, col) })]);
+  ban.position.set(0, 6.0, 0); ban.castShadow = true; g.add(ban);
+  const ln = new T.Mesh(new T.PlaneGeometry(6.8, 1.2).rotateX(-Math.PI / 2), lam(0xffffff, { map: CHECK })); ln.position.set(0, 0.33, 0); ln.receiveShadow = true; g.add(ln);
+  return g;
+}
 
 // Kirche mit Zwiebelturm (Schiff, Turm, Zwiebel, Spitze)
 function church(x, y, z, r, k) {
@@ -661,20 +756,20 @@ function* chunkGen(s) {
     for (let k = 0; k < 14; k++) {
       const u = rnd() * 2 - 1, off = Math.sign(u) * (16 + Math.pow(Math.abs(u), 1.6) * 900), d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)), x = c.x - d.z * off + (rnd() - 0.5) * 9, z = c.z + d.x * off + (rnd() - 0.5) * 9;
       if (tw && Math.abs(off) < (tw.type === 'stadt' ? 400 : 140)) continue;
-      const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2) || (Math.abs(off) < 200 && roadDist(x, z, si, Math.abs(off) + 60) < 9)) continue;
+      const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2) || roadNear(x, z, 10)) continue;
       const h = TH(x, z, si, off, c.y), sp = rnd() < (zn.kind === 'moor' ? 0.5 : 0.72);
       if (sp) { const ht = 14 + rnd() * 14; spruce.push({ x, y: h - 0.4, z, r: rnd() * 6.3, sx: ht * 0.5, sy: ht, sz: ht * 0.5, c: TINT[Math.floor(rnd() * TINT.length)] }); }
       else { const ht = 9 + rnd() * 7; trees2.push({ x, y: h - 0.3, z, r: rnd() * 6.3, sx: ht * 0.85, sy: ht, sz: ht * 0.85, c: TINT[Math.floor(rnd() * TINT.length)] }); }
     }
   }
   for (let si = s0; si <= s1; si += 7) { const c = at(si), km = si / 1000; if (townAt(km)) continue; if (fbm(c.x / 260 + 3, c.z / 260) < 0.52) continue; seed = Math.floor(si) * 3 + 1;
-    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3) || roadDist(x, z, si, 60) < 6) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
+    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3) || roadNear(x, z, 6)) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
   addTrees(chunk, spruce, 'spruce'); addTrees(chunk, trees2, 'leaf'); addTrees(chunk, leaf.map(b => ({ ...b, c: 0xffffff })), 'bush');
   yield;
   // Grasbüschel am Straßenrand (nah am Fahrer, keine Schatten)
   const tufts = []; seed = Math.floor(s0) * 5 + 3;
   for (let si = s0, it = 0; si <= Math.min(s1, s0 + 3200); si += 1.7, it++) { if (it % 300 === 299) yield; const c = at(si), d = dirAt(si), tw = townAt(si / 1000); if (onBridge(si) || rbAt(si)) continue;
-    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0) || roadDist(x, z, si, 50) < 4.5) continue;
+    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0) || roadNear(x, z, 4.5)) continue;
       const w = 0.7 + rnd() * 0.9; tufts.push({ x, y: TH(x, z, si, off, c.y) - 0.05, z, r: rnd() * 3.14, sx: w, sy: 0.6 + rnd() * 0.8, sz: w, c: [0xffffff, 0xeaf3d8, 0xf6f0c8, 0xdfe9c9][Math.floor(rnd() * 4)] }); } }
   if (tufts.length) chunk.add(instanced(TREE.tuft, MAT.tuft, tufts, false));
   yield;
@@ -683,8 +778,9 @@ function* chunkGen(s) {
   const cars = { items: [] }; let shopK = Math.floor(s0 / 97);
   const ppl = { legs: [], body: [], head: [] }, ani = { box: [], ico: [] }, HT = {}; for (const k in TPL) HT[k] = [];
   const nearBridge = si => BRIDGES.some(b => si > b.a - 45 && si < b.b + 45);
-  const place = (si, off, kind, front) => { if (nearBridge(si) || si > LEN - 25 || si < 0) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; if (roadDist(x, z, si, 260) < Math.min(Math.abs(off), 13) - 2) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
+  const place = (si, off, kind, front) => { if (nearBridge(si) || si > LEN - 25 || si < 0) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; if (roadNear(x, z, Math.min(Math.abs(off), 13) - 2)) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
     const id = kind === 'stadt' ? (front ? (rnd() < 0.55 ? 'buerger' : 'buerger2') : (rnd() < 0.25 ? 'block' : rnd() < 0.5 ? 'buerger' : 'buerger2')) : (kind === 'hof' || rnd() < 0.62 ? (rnd() < 0.5 ? 'bauer' : 'bauer2') : 'efh'), ks = kind === 'stadt' ? 1 : 0.92 + rnd() * 0.14, hw = TPL[id].hw * ks;
+    { const hd = TPL[id].d * ks / 2 + (id === 'efh' ? 7 : 0), cr = Math.cos(r), sr = Math.sin(r); for (const [ax, az] of [[hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd], [0, 0]]) { const cx = x + ax * cr + az * sr, cz = z - ax * sr + az * cr; if (roadNear(cx, cz, 7)) return; } }
     if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; if (rnd() < (kind === 'stadt' ? 0.75 : 0.45)) shopFront(chunk, x + tx * (hw + 0.05), h - 0.2, z + tz * (hw + 0.05), tx, tz, dp, shopK++);
       if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z) + (off < 0 ? Math.PI : 0), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     HT[id].push({ x, y: h - 0.45, z, r, sx: ks, sy: kind === 'stadt' ? 0.9 + rnd() * 0.25 : ks, sz: ks, c: kind === 'stadt' ? PASTEL[Math.floor(rnd() * PASTEL.length)] : WALLW[Math.floor(rnd() * WALLW.length)] });
@@ -707,6 +803,8 @@ function* chunkGen(s) {
     // Tankstelle vor dem Ort (rechts), Supermarkt am Ortsrand gegenüber (nur größere Orte)
     if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 18)) gasStation(chunk, x, lotH(x, z, 18) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
       const sm = Math.min(tw.b * 1000, LEN) - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 30)) supermarket(chunk, x, lotH(x, z, 30) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } }
+  if (s0 <= 20) chunk.add(gantry(18, 'START', 'Etappe ' + (CUR + 1) + ' · ' + STAGE.from + ' → ' + STAGE.to, '#1b8fb8'));
+  if (s1 >= LEN - 20) chunk.add(gantry(LEN - 12, 'ZIEL', STAGE.to + ' · Etappe ' + (CUR + 1) + ' geschafft', '#d0021b'));
   TOWNS.forEach(tw => { const a = tw.a * 1000 - 40, b = tw.b * 1000 + 40; if (tw.a > 0 && a > s0 && a < s1) chunk.add(townSign(tw, a, false)); if (b > s0 && b < s1 && b < LEN) chunk.add(townSign(tw, b, true)); });
   for (let si = Math.ceil(s0 / 280) * 280; si < s1; si += 280) { seed = si; if (townAt(si / 1000) || rnd() > 0.45) continue; const off = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 380); place(si, off, 'hof'); if (rnd() < 0.4) place(si + 30, off + 26 * Math.sign(off), 'dorf'); }
   yield;
@@ -723,7 +821,7 @@ function* chunkGen(s) {
   yield;
   // Menschen auf den Gehwegen (selten), manche mit Hund
   for (let si = Math.ceil(s0 / 23) * 23; si < s1; si += 23) { const tw = townAt(si / 1000); if (!tw || nearBridge(si)) continue; seed = Math.floor(si) * 11 + 5; if (rnd() > (tw.type === 'stadt' ? 0.33 : 0.18)) continue;
-    const c = at(si), d = dirAt(si), sd = (rnd() < 0.5 ? -1 : 1) * (4.4 + rnd() * 1.4), x = c.x - d.z * sd, z = c.z + d.x * sd, r = Math.atan2(d.x, d.z) + (rnd() < 0.5 ? 0 : Math.PI);
+    const c = at(si), d = dirAt(si), sd = (rnd() < 0.5 ? -1 : 1) * (5.6 + rnd() * 0.5), x = c.x - d.z * sd, z = c.z + d.x * sd, r = Math.atan2(d.x, d.z) + (rnd() < 0.5 ? 0 : Math.PI);
     person(ppl, x, c.y + 0.42, z, r); if (rnd() < 0.3) person(ppl, x + d.x * 0.7, c.y + 0.42, z + d.z * 0.7, r); else if (rnd() < 0.25) dog(ppl, x + d.x * 1.3 - d.z * Math.sign(sd) * 0.4, c.y + 0.42, z + d.z * 1.3 + d.x * Math.sign(sd) * 0.4, r); }
   // Spaziergänger am Straßenrand draußen (sehr selten), Schafherden, Rehe am Waldrand
   for (let si = Math.ceil(s0 / 400) * 400; si < s1; si += 400) { if (townAt(si / 1000) || nearBridge(si)) continue; seed = Math.floor(si) * 13 + 9; const c = at(si), d = dirAt(si, 20), u = rnd();
@@ -760,7 +858,6 @@ function streamChunks(budgetMs) {
 
 // ---------- Spielzustand ----------
 const S = loadSettings(), FTP = S.ftp || 250, MASS = (S.weight || 75) + 10;
-const save = loadSave(); save.cur = 0;
 const trainer = new Trainer();
 const st = { s: clamp(save.km * 1000, 0, LEN), v: 0, watts: 0, cad: 0, mode: S.drive === 'manual' ? 'manual' : 'auto', manualW: Math.round(FTP * 0.65), scale: save.scale || 4, test: false, testKmh: 0, testSeen: [], paused: true, ff: 1, finished: false, card: null, cardT: 0, autoPh: 0 };
 const fresh = () => trainer.connected;
@@ -773,14 +870,15 @@ function lookTo(y) { yawT = y; lookT = y ? LOOK_SEC : 0; }
 // ---------- Anzeige ----------
 const CAT = { Etappe: '#ffd21f', Geschichte: '#ff9a1f', Landschaft: '#46d36b', Natur: '#2fd5ff', Kultur: '#c04dff', Tipp: '#ff2e9a' };
 const STAGE_TOTAL = STAGES.filter(s => s.mode === 'ride').length;
+$('#stage .tl').textContent = 'ETAPPE ' + (CUR + 1) + ' · ' + STAGE.name.toUpperCase(); $('#top .tl').textContent = TRIP === 'de' ? '🇩🇪 DEUTSCHLANDREISE' : '🌍 WELTUMRUNDUNG';
 function hud() {
   const km = st.s / 1000, wp = worldProgress(STAGES, save.done, save.cur, st.test ? save.km : km);
   $('#wPct').textContent = fmtPct(wp.pct);
   $('#wBar').style.width = Math.max(0.4, wp.pct) + '%';
-  $('#wKm').textContent = fmtKm(wp.km, 1) + ' von ' + fmtKm(wp.total) + ' · Etappe 1 von ' + STAGE_TOTAL;
+  $('#wKm').textContent = fmtKm(wp.km, 1) + ' von ' + fmtKm(wp.total) + ' · Etappe ' + (CUR + 1) + ' von ' + STAGE_TOTAL;
   $('#sKm').textContent = fmtKm(km, 1) + ' / ' + fmtKm(LEN / 1000, 1);
   $('#sBar').style.width = (km / (LEN / 1000) * 100) + '%';
-  const nx = nextInfo(POIS, km); $('#sNext').innerHTML = nx ? 'Nächste Tafel in <b>' + fmtKm(nx.km - km, 1) + '</b>: ' + nx.title : 'Gleich am Ziel: Salzburg';
+  const nx = nextInfo(POIS, km); $('#sNext').innerHTML = nx ? 'Nächste Tafel in <b>' + fmtKm(nx.km - km, 1) + '</b>: ' + nx.title : 'Gleich am Ziel: ' + STAGE.to;
   const r = st.watts / FTP, z = zoneOf(r);
   $('#mW').textContent = Math.round(st.watts); $('#mZone').textContent = 'Z' + z; $('#mZone').style.background = ZCOL[z];
   $('#mNeedle').style.left = clamp(r / 1.2 * 100, 0, 100) + '%';
@@ -803,7 +901,24 @@ function drawProfile() {
 }
 // Weltkarte (abstandstreu nach Länge, Breite 75° N bis 58° S)
 const MLAT0 = 75, MLAT1 = -58;
+// Deutschlandkarte: grober Umriss (eigene Zeichnung), Route der Reise, geschaffte Etappen gelb, eigene Position
+const DE_OUTLINE = [[8.6, 54.9], [9.4, 54.83], [10.0, 54.7], [10.9, 54.38], [11.2, 54.45], [10.85, 53.95], [11.45, 54.0], [12.1, 54.17], [12.5, 54.47], [13.4, 54.65], [13.75, 54.5], [14.2, 53.9], [14.4, 53.3], [14.1, 52.8], [14.6, 52.6], [14.7, 51.8], [15.0, 51.2],
+  [14.3, 51.0], [13.6, 50.7], [12.9, 50.4], [12.1, 50.3], [12.5, 49.9], [12.4, 49.7], [13.0, 49.3], [13.8, 48.8], [13.45, 48.57], [13.0, 48.3], [12.75, 48.1], [13.0, 47.85], [12.95, 47.47], [12.2, 47.6], [11.26, 47.44], [10.98, 47.42], [10.6, 47.55], [10.28, 47.3], [9.6, 47.55],
+  [9.0, 47.67], [8.6, 47.65], [7.6, 47.59], [7.55, 48.0], [7.8, 48.6], [8.2, 48.97], [7.6, 49.1], [6.7, 49.2], [6.4, 49.5], [6.1, 50.1], [6.0, 50.6], [6.1, 50.8], [6.0, 51.1], [5.95, 51.8], [6.8, 51.95], [7.0, 52.25], [7.0, 52.65], [7.2, 53.2], [7.0, 53.3], [7.5, 53.7],
+  [8.0, 53.7], [8.5, 53.55], [8.9, 53.9], [8.9, 54.15], [8.8, 54.5], [8.3, 54.9]];
+function drawGermany(cv, big) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, la0 = 47.1, la1 = 55.2, lo0 = 5.6, lo1 = 15.3, k = Math.min(W / ((lo1 - lo0) * 0.63), H / (la1 - la0)), ox = (W - (lo1 - lo0) * 0.63 * k) / 2, oy = (H - (la1 - la0) * k) / 2;
+  const X = lon => ox + (lon - lo0) * 0.63 * k, Y = lat => oy + (la1 - lat) * k;
+  g.fillStyle = '#0c2740'; g.fillRect(0, 0, W, H); g.beginPath(); DE_OUTLINE.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fillStyle = '#2f5544'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.stroke();
+  const L = DEIDX.DE_LINE, per = Math.round(STAGES[0].km / 2); g.lineWidth = big ? 3 : 2; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); L.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.stroke();
+  STAGES.forEach((st2, i) => { const doneKm = save.done.includes(i) ? st2.km : i === CUR ? Math.min(st.s / 1000, st2.km) : 0; if (doneKm <= 0) return; const a = i * per, b = Math.min(L.length - 1, a + Math.round(doneKm / 2)); g.strokeStyle = '#ffd21f'; g.lineWidth = big ? 5 : 3.5; g.beginPath(); for (let j = a; j <= b; j++) j === a ? g.moveTo(X(L[j][0]), Y(L[j][1])) : g.lineTo(X(L[j][0]), Y(L[j][1])); g.stroke(); });
+  if (big) { g.font = '12px system-ui, sans-serif'; g.fillStyle = '#fff'; STAGES.forEach((st2, i) => { const q = L[Math.min(L.length - 1, i * per)]; g.beginPath(); g.arc(X(q[0]), Y(q[1]), 2.5, 0, 7); g.fill(); if (i % 3 === 0) g.fillText(st2.from, X(q[0]) + 6, Y(q[1]) + 4); }); const q = L[L.length - 1]; g.fillText('Füssen', X(q[0]) + 6, Y(q[1]) + 4); }
+  const ii = Math.min(N - 1, Math.round(st.s / STEP)), px = X(ROUTE.lon[ii]), py = Y(ROUTE.lat[ii]), pulse = 3 + (performance.now() / 300 % 1) * (big ? 9 : 6);
+  g.strokeStyle = 'rgba(255,46,154,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, pulse, 0, 7); g.stroke(); g.fillStyle = '#ff2e9a'; g.beginPath(); g.arc(px, py, big ? 4.5 : 3, 0, 7); g.fill();
+  return worldProgress(STAGES, save.done, save.cur, st.s / 1000);
+}
 function drawWorld(cv, big) {
+  if (TRIP === 'de') return drawGermany(cv, big);
   const g = cv.getContext('2d'), W = cv.width, H = cv.height, X = lon => (lon + 180) / 360 * W, Y = lat => (MLAT0 - lat) / (MLAT0 - MLAT1) * H;
   g.fillStyle = '#0c2740'; g.fillRect(0, 0, W, H);
   const poly = (p, f) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fillStyle = f; g.fill(); };
@@ -826,19 +941,20 @@ function drawWorld(cv, big) {
   g.strokeStyle = 'rgba(255,46,154,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, pulse, 0, 7); g.stroke(); g.fillStyle = '#ff2e9a'; g.beginPath(); g.arc(px, py, big ? 4.5 : 3, 0, 7); g.fill();
   return wp;
 }
-function drawMini() { drawWorld($('#mini'), false); }
+// Karte unten links: Standard die Etappe, umschaltbar auf die Gesamtkarte (Welt bzw. Deutschland)
+function drawMini() { if (save.miniAll) drawWorld($('#mini'), false); else drawStage($('#mini')); }
 // Etappenkarte: echte Route, Seen, Orte, Fortschritt
 function drawStage(cv) {
   const g = cv.getContext('2d'), W = cv.width, H = cv.height; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; RX.forEach((x, i) => { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, RZ[i]); d = Math.max(d, RZ[i]); });
   const pad = 5000; a -= pad; b += pad; c -= pad * 1.4; d += pad * 1.6; const k = Math.min(W / (b - a), H / (d - c)), X = x => (x - a) * k + (W - (b - a) * k) / 2, Y = z => (z - c) * k + (H - (d - c) * k) / 2;
   g.fillStyle = '#5d8a4a'; g.fillRect(0, 0, W, H);
-  PEAKS.forEach(p => { const x = X(gx(p[1])), y = Y(gz(p[2])), r = (p[3] - 430) * 2.3 * k; g.fillStyle = p[3] > 1850 ? 'rgba(235,238,242,0.55)' : 'rgba(120,120,110,0.45)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  PEAKS.forEach(p => { const x = X(gx(p[1])), y = Y(gz(p[2])), r = (p[3] - BASE_H) * 1.7 * k; g.fillStyle = p[3] > 1850 ? 'rgba(235,238,242,0.55)' : 'rgba(120,120,110,0.45)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
   LK.forEach(L => { g.beginPath(); L.p.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.closePath(); g.fillStyle = '#3f7fa6'; g.fill(); });
   RV.forEach(R => { g.beginPath(); R.l.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); g.strokeStyle = '#3f7fa6'; g.lineWidth = Math.max(1.5, R.w * k); g.stroke(); });
   const line = (i0, i1, colr, w) => { g.beginPath(); for (let i = i0; i <= i1; i++) i === i0 ? g.moveTo(X(RX[i]), Y(RZ[i])) : g.lineTo(X(RX[i]), Y(RZ[i])); g.strokeStyle = colr; g.lineWidth = w; g.stroke(); };
   const ci = Math.min(N - 1, Math.round(st.s / STEP)); line(0, N - 1, 'rgba(255,255,255,0.75)', 3); if (ci > 0) line(0, ci, '#ffd21f', 5);
   g.font = '12px system-ui, sans-serif'; TOWNS.forEach(t => { const i = Math.min(N - 1, Math.round(t.church * 1000 / STEP)); g.fillStyle = '#fff'; g.beginPath(); g.arc(X(RX[i]), Y(RZ[i]), t.type === 'stadt' ? 4 : 2.5, 0, 7); g.fill(); if (t.type !== 'dorf') { g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillText(t.name, X(RX[i]) + 6, Y(RZ[i]) + 14); } });
-  g.fillStyle = 'rgba(20,30,40,0.75)'; ['Chiemsee', 'Kampenwand', 'Hochstaufen', 'Untersberg', 'Wendelstein'].forEach(n => { const p = PEAKS.find(q => q[0] === n), L = LAKES.find(q => q.name === n); const ll = p ? [p[1], p[2]] : [L.poly[4][0], L.poly[4][1]]; g.fillText(n, X(gx(ll[0])) - 20, Y(gz(ll[1]))); });
+  g.fillStyle = 'rgba(20,30,40,0.75)'; [...LAKES.map(l => l.name), ...PEAKS.slice().sort((a, b) => b[3] - a[3]).slice(0, 4).map(p => p[0])].forEach(n => { const p = PEAKS.find(q => q[0] === n), L = LAKES.find(q => q.name === n); if (!p && !L) return; const ll = p ? [p[1], p[2]] : [L.poly[4][0], L.poly[4][1]]; g.fillText(n, X(gx(ll[0])) - 20, Y(gz(ll[1]))); });
   g.fillStyle = '#ff2e9a'; g.beginPath(); g.arc(X(RX[ci]), Y(RZ[ci]), 6, 0, 7); g.fill();
 }
 function toast(t) { const el = $('#town'); el.innerHTML = `<div class="ot ${t.land}"><b>${t.name}</b><span>${t.county}</span><em>${popTxt(t)}</em></div>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 6000); }
@@ -850,8 +966,12 @@ function showCard(p) {
 }
 function renderMap() {
   const wp = drawWorld($('#bigWorld'), true); drawStage($('#bigStage'));
-  $('#mapPct').textContent = fmtPct(wp.pct); $('#mapKm').textContent = fmtKm(wp.km, 1) + ' von ' + fmtKm(wp.total) + ' (die Route ist ' + (wp.total / EQUATOR_KM).toFixed(2).replace('.', ',') + '-mal so lang wie der Äquator, 40.075 km)';
+  $('#mapPct').textContent = fmtPct(wp.pct); $('#mapKm').textContent = fmtKm(wp.km, 1) + ' von ' + fmtKm(wp.total) + (TRIP === 'de' ? ' (Flensburg bis zur Grenze bei Füssen)' : ' (die Route ist ' + (wp.total / EQUATOR_KM).toFixed(2).replace('.', ',') + '-mal so lang wie der Äquator, 40.075 km)');
+  $('#map h2').firstChild.textContent = (TRIP === 'de' ? 'Deutschlandreise: ' : 'Weltreise: '); $('#map .cols h3').textContent = 'Etappe ' + (CUR + 1) + ': ' + STAGE.name;
   let acc = 0; const done = new Set(save.done);
+  if (TRIP === 'de') { $('#stageList').innerHTML = '<div class="reg"><div class="rh" style="border-color:#ffd21f"><b>Deutschland: Flensburg → Füssen</b><span>' + fmtKm(rideKm(STAGES)) + '</span></div>' + STAGES.map((x, i) => `<div class="st${i === CUR ? ' cur' : ''}${done.has(i) ? ' done' : ''}" data-go="${i + 1}" style="cursor:pointer"><span class="ic">${done.has(i) ? '✔' : i === CUR ? '▶' : '·'}</span><span class="nm">Etappe ${i + 1}: ${x.from} → ${x.to}<small>${x.hi || ''}</small></span><span class="kk">${fmtKm(x.km)}</span></div>`).join('') + '</div>';
+    document.querySelectorAll('#stageList [data-go]').forEach(el => el.onclick = () => { writeSave(save); location.href = '?reise=de&etappe=' + el.dataset.go; }); }
+  else
   $('#stageList').innerHTML = REGIONS.map(r => { const list = STAGES.filter(s => s.region === r.id); const sum = list.reduce((a, s) => a + (s.mode === 'ride' ? s.km : 0), 0);
     return `<div class="reg"><div class="rh" style="border-color:${r.col}"><b>${r.name}</b><span>${fmtKm(sum)}</span></div>` + list.map(s => { const a = acc; if (s.mode === 'ride') acc += s.km; const icon = s.mode === 'ferry' ? '⛴' : s.mode === 'flight' ? '✈' : done.has(s.i) ? '✔' : s.i === save.cur ? '▶' : '·';
       return `<div class="st${s.i === save.cur ? ' cur' : ''}${done.has(s.i) ? ' done' : ''}"><span class="ic">${icon}</span><span class="nm">${PLACES[s.from][0]} → ${PLACES[s.to][0]}<small>${s.hi}</small></span><span class="kk">${s.mode === 'ride' ? fmtKm(s.km) + '<small>bei ' + fmtPct(a / rideKm(STAGES) * 100) + '</small>' : (s.mode === 'ferry' ? 'Fähre' : 'Flug')}</span></div>`; }).join('') + '</div>'; }).join('');
@@ -875,15 +995,19 @@ function step(dt) {
   if (fresh()) { const r = trainer.read(); st.watts = r.watts; st.cad = r.cad; }
   else if (st.mode === 'manual') { st.watts += (st.manualW - st.watts) * Math.min(1, dt * 3); st.cad += ((st.watts > 20 ? 86 + st.watts / FTP * 6 : 0) - st.cad) * Math.min(1, dt * 2); }
   else { st.autoPh += dt; const tgt = FTP * (0.66 + g * 1.2 + Math.sin(st.autoPh * 0.21) * 0.025); st.watts += (clamp(tgt, FTP * 0.56, FTP * 0.75) - st.watts) * Math.min(1, dt * 1.5); st.cad += (88 + Math.sin(st.autoPh * 0.5) * 3 - st.cad) * Math.min(1, dt * 2); }
-  st.v = speedStep(st.v, st.watts, g, dt, { mass: MASS });
+  st.v = speedStep(st.v, st.watts, g, dt, { mass: MASS, wind: WX.head });
   st.s = Math.min(LEN, st.s + st.v * dt * st.scale);
   save.rideSec += dt; if (zoneOf(st.watts / FTP) === 2) save.z2Sec += dt; save.km = st.s / 1000;
+  st.simT = (st.simT || 0) - dt; if (st.simT <= 0 && trainer.connected && trainer.cp) { st.simT = 2; trainer.setSim(g * 100, WX.head); }
   const p = dueInfo(POIS, st.s / 1000, save.seen); if (p) { save.seen.push(p.id); showCard(p); }
   const tw = TOWNS.find(t => st.s / 1000 >= t.a && st.s / 1000 < t.b); if (tw && tw !== st.town) toast(tw); st.town = tw || null;
   if (st.s >= LEN) finish();
 }
 function finish() {
-  st.finished = true; if (!save.done.includes(0)) save.done.push(0); writeSave(save);
+  st.finished = true; if (!save.done.includes(CUR)) save.done.push(CUR); writeSave(save);
+  $('#fin h1').textContent = STAGE.to + ' erreicht!'; const nx = STAGES[CUR + 1];
+  $('#finNext').innerHTML = TRIP === 'de' && nx ? `Weiter mit Etappe ${CUR + 2}: ${nx.from} → ${nx.to} (${fmtKm(nx.km)})` : TRIP === 'de' ? 'Die Deutschlandreise ist geschafft!' : 'Die nächste Etappe ' + STAGE.next + ' ist noch nicht gebaut.';
+  $('#nextBtn').style.display = TRIP === 'de' && nx ? '' : 'none';
   const wp = worldProgress(STAGES, save.done, save.cur, LEN / 1000);
   $('#finStats').innerHTML = `<div><b>${fmtKm(LEN / 1000, 1)}</b><span>Etappe</span></div><div><b>${tfmt(save.rideSec)}</b><span>Fahrzeit</span></div><div><b>${tfmt(save.z2Sec)}</b><span>davon in Zone 2</span></div><div><b>${save.seen.length}/${POIS.length}</b><span>Tafeln gelesen</span></div>`;
   $('#finPct').textContent = fmtPct(wp.pct); $('#fin').classList.add('on');
@@ -906,7 +1030,7 @@ function loop(ts) {
   if (!camInit || ts - (loop.lt || 0) > 500) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
   const k = 1 - Math.exp(-dt * (4 + vis * 0.6)); camPos.lerp(tp, k); camLook.lerp(tl, k); camPos.y = Math.max(camPos.y, c.y + 2.5); // bei hohem Tempo enger folgen
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
-  updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s);
+  updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s); updateWeather(dt); music.setSpeed(st.paused ? 0 : st.v * 2.4);
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
   sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(SUN_DIR, 300);
   // Fernboden mitziehen (bleibt unter dem Geländestreifen)
@@ -934,28 +1058,35 @@ addEventListener('pagehide', () => writeSave(save));
 // ---------- Bedienung ----------
 function setMode(m) { st.mode = m; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('sel', b.dataset.mode === m)); }
 function setScale(k) { st.scale = k; save.scale = k; document.querySelectorAll('[data-scale]').forEach(b => b.classList.toggle('sel', +b.dataset.scale === k)); $('#scaleInfo').textContent = '1 km auf dem Trainer = ' + k + ' km Reise. Steigungen bleiben echt.'; }
-function start() { $('#intro').classList.remove('on'); st.paused = false; last = performance.now(); }
+function start() { $('#intro').classList.remove('on'); st.paused = false; last = performance.now(); if (music.want && !music.on) { music.step = 0; music.start(); } musicLabel(); }
 function startTest(here) { const from = here ? st.s : 0; st.test = true; st.testKmh = 0; st.testSeen = here ? save.seen.slice() : []; st.s = from; st.town = null; if (!here) buildChunk(0); document.body.classList.add('testing'); start(); }
 function saveAndExit() { if (st.test) { endTest(); return; } save.km = st.s / 1000; writeSave(save); st.paused = true; $('#card').classList.remove('on'); introText(); $('#introState').innerHTML = '✔ Gespeichert bei <b>km ' + (st.s / 1000).toFixed(1).replace('.', ',') + '</b>. ' + $('#introState').innerHTML.replace(/^Weiter bei [^.]*\.\s*/, ''); $('#intro').classList.add('on'); }
 function endTest() { st.test = false; keys.up = keys.down = false; st.s = clamp(save.km * 1000, 0, LEN); st.v = 0; buildChunk(st.s); document.body.classList.remove('testing'); st.paused = true; $('#card').classList.remove('on'); introText(); $('#intro').classList.add('on'); }
 function toggleMap(on) { const m = $('#map'); on = on == null ? !m.classList.contains('on') : on; m.classList.toggle('on', on); if (on) renderMap(); }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 document.querySelectorAll('[data-scale]').forEach(b => b.onclick = () => setScale(+b.dataset.scale));
-document.querySelectorAll('[data-gfx]').forEach(b => { b.classList.toggle('sel', b.dataset.gfx === (HIGH ? 'hoch' : 'schnell')); b.onclick = () => { if (b.dataset.gfx === GFX && (GFX !== 'hoch' || HIGH)) return; save.gfx = b.dataset.gfx; save.km = st.test ? save.km : st.s / 1000; writeSave(save); location.reload(); }; });
+document.querySelectorAll('[data-wx]').forEach(b => { b.classList.toggle('sel', b.dataset.wx === WX_MODE); b.onclick = () => { if (b.dataset.wx === WX_MODE) return; try { localStorage.setItem('wf_wetter', b.dataset.wx); } catch (e) { /* privat */ } writeSave(save); location.reload(); }; });
+document.querySelectorAll('[data-gfx]').forEach(b => { b.classList.toggle('sel', b.dataset.gfx === (HIGH ? 'hoch' : 'schnell')); b.onclick = () => { if (b.dataset.gfx === GFX && (GFX !== 'hoch' || HIGH)) return; try { localStorage.setItem('wf_gfx', b.dataset.gfx); } catch (e) { /* privat */ } save.km = st.test ? save.km : st.s / 1000; writeSave(save); location.reload(); }; });
 $('#goBtn').onclick = start; $('#saveBtn').onclick = saveAndExit; $('#testBtn').onclick = () => startTest(false); $('#testEnd').onclick = endTest;
 // Reisen: nur die Weltreise ist gebaut; Deutschland und Afrika sind angekündigt (Kevin, 07.12.2026: „die Strecken entwickeln wir später“)
+document.querySelectorAll('[data-trip]').forEach(b => { b.classList.toggle('sel', b.dataset.trip === (TRIP === 'de' ? 'deutschland' : 'welt')); if (b.dataset.trip === 'deutschland') b.classList.remove('soon'); });
+if (TRIP === 'de') { const sel = $('#stageSel'); sel.innerHTML = STAGES.map((x, i) => `<option value="${i + 1}"${i === CUR ? ' selected' : ''}>${save.done.includes(i) ? '✔ ' : ''}Etappe ${i + 1}: ${x.from} → ${x.to} · ${fmtKm(x.km)}</option>`).join(''); sel.onchange = () => { writeSave(save); location.href = '?reise=de&etappe=' + sel.value; }; $('#stagePick').style.display = ''; }
 document.querySelectorAll('[data-trip]').forEach(b => b.onclick = () => {
+  if (b.dataset.trip === 'deutschland' && TRIP !== 'de') { writeSave(save); location.href = '?reise=de'; return; } if (b.dataset.trip === 'welt' && TRIP !== 'welt') { writeSave(save); location.href = '?'; return; }
   const soon = b.classList.contains('soon'); const n = $('#tripNote');
   n.style.display = soon ? 'block' : 'none'; n.textContent = soon ? b.querySelector('b').textContent.replace(/^\S+\s/, '') + ': Die Strecke wird noch entwickelt. Bis dahin geht es auf die Weltreise.' : '';
 });
 $('#resetBtn').onclick = () => { if (!confirm('Ganze Weltreise auf null setzen?')) return; Object.assign(save, freshSave()); st.s = 0; st.finished = false; writeSave(save); hud(); introText(); };
-$('#trainerBtn').onclick = async () => { $('#trainerState').textContent = 'Verbinde …'; await trainer.connect('ftms'); };
+$('#trainerBtn').onclick = async () => { $('#trainerState').textContent = 'Verbinde …'; await trainer.connect('ctl'); }; // mit Steuerung: Steigung und Wind als Widerstand
 trainer.on(msg => { $('#trainerState').textContent = msg; });
 $('#lookBtn').onclick = () => lookTo(yawT === 0 ? 1.25 : yawT > 0 ? -1.25 : 0);
-$('#mini').onclick = () => toggleMap(true); $('#mapBtn').onclick = () => toggleMap(); $('#mapClose').onclick = () => toggleMap(false);
+$('#mini').onclick = () => toggleMap(true); const miniLbl = () => { $('#miniMode').textContent = save.miniAll ? '⇄ Etappe' : (TRIP === 'de' ? '⇄ Deutschland' : '⇄ Welt'); }; miniLbl();
+$('#miniMode').onclick = e => { e.stopPropagation(); save.miniAll = !save.miniAll; miniLbl(); drawMini(); }; $('#mapBtn').onclick = () => toggleMap(); $('#mapClose').onclick = () => toggleMap(false);
+$('#musicBtn').onclick = () => { music.toggle(); musicLabel(); };
 $('#pauseBtn').onclick = () => { st.paused = !st.paused; $('#pauseBtn').textContent = st.paused ? 'Weiter' : 'Pause'; };
 $('#speakBtn').onclick = () => { save.speak = !save.speak; $('#speakBtn').classList.toggle('sel', !!save.speak); };
 $('#againBtn').onclick = () => { st.s = 0; st.finished = false; save.km = 0; save.seen = []; $('#fin').classList.remove('on'); buildChunk(0); };
+$('#nextBtn').onclick = () => { location.href = '?reise=de&etappe=' + (CUR + 2); };
 $('#finMap').onclick = () => { $('#fin').classList.remove('on'); toggleMap(true); };
 addEventListener('keyup', e => { if (e.key === 'ArrowUp' || e.key === 'w') keys.up = false; if (e.key === 'ArrowDown' || e.key === 's') keys.down = false; });
 addEventListener('keydown', e => {
@@ -968,20 +1099,22 @@ addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight' || e.key === 'e') lookTo(yawT > 0.1 ? 0 : 1.25);
   else if (e.key === 'ArrowLeft' || e.key === 'q') lookTo(yawT < -0.1 ? 0 : -1.25);
   else if (e.key === 'm') toggleMap();
+  else if (e.key === 'n') { music.toggle(); musicLabel(); }
   else if (e.key === 'p') $('#pauseBtn').click();
   else if (['1', '2', '3', '4'].includes(e.key)) setScale([1, 2, 4, 8][+e.key - 1]);
   else if (e.key === 'Escape') toggleMap(false);
 });
 function introText() {
-  const wp = worldProgress(STAGES, save.done, save.cur, st.s / 1000);
-  $('#introState').innerHTML = save.done.includes(0) ? `Etappe 1 ist geschafft. Weltumrundung: <b>${fmtPct(wp.pct)}</b>. Die nächste Etappe (${STAGE.next}) ist noch nicht gebaut, du kannst Etappe 1 nochmal fahren.`
-    : st.s > 50 ? `Weiter bei <b>km ${(st.s / 1000).toFixed(1).replace('.', ',')}</b> von ${fmtKm(LEN / 1000, 1)}. Weltumrundung: <b>${fmtPct(wp.pct)}</b>.` : `Neue Reise. Start in Rosenheim, Ziel nach ${fmtKm(rideKm(STAGES))} wieder in Rosenheim.`;
+  const wp = worldProgress(STAGES, save.done, save.cur, st.s / 1000), nm = 'Etappe ' + (CUR + 1) + ' (' + STAGE.name + ')';
+  $('#introState').innerHTML = save.done.includes(CUR) ? `${nm} ist geschafft. ${TRIP_NAME}: <b>${fmtPct(wp.pct)}</b>.` + (TRIP === 'de' && STAGES[CUR + 1] ? ' Wähle die nächste Etappe oder fahre diese nochmal.' : TRIP === 'de' ? '' : ` Die nächste Etappe (${STAGE.next}) ist noch nicht gebaut.`)
+    : st.s > 50 ? `${nm}: weiter bei <b>km ${(st.s / 1000).toFixed(1).replace('.', ',')}</b> von ${fmtKm(LEN / 1000, 1)}. ${TRIP_NAME}: <b>${fmtPct(wp.pct)}</b>.` : `${nm}, ${fmtKm(LEN / 1000, 1)}. ${TRIP_NAME}: <b>${fmtPct(wp.pct)}</b> von ${fmtKm(rideKm(STAGES))}.`;
   drawWorld($('#introWorld'), true);
 }
 setMode(st.mode); setScale(st.scale); $('#speakBtn').classList.toggle('sel', !!save.speak);
+if (TRIP === 'de') $('#intro .sub').textContent = 'Quer durch Deutschland von Flensburg bis zur österreichischen Grenze bei Füssen, in 28 Etappen à 40 km. Unterwegs erzählen Tafeln von Orten und Landschaften. Dein Fortschritt bleibt auf diesem Gerät gespeichert.';
 $('#ftpInfo').textContent = 'FTP ' + FTP + ' W (aus der Konfiguration), Zone 2 = ' + Math.round(FTP * 0.56) + ' bis ' + Math.round(FTP * 0.75) + ' W';
 buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { CS, traffic, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { CS, traffic, WX, applyWeather, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
