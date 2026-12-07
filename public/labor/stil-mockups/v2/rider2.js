@@ -161,11 +161,13 @@ export function makeRiderPro(K, o = {}) {
   for (const x of [-1, 1]) { el(M.eye, 0.015, 0.0095, 0.008, x * 0.031, 0.006, -0.094); el(M.iris, 0.006, 0.006, 0.004, x * 0.031, 0.006, -0.101); const br = add(new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.004, 0.006), M.brow)); br.position.set(x * 0.032, 0.025, -0.104); br.rotation.z = -x * 0.12; }
   if (o.beard) { el(M.hair, 0.068, 0.04, 0.066, 0, -0.068, -0.044); }
   // Ausrüstung am Kopf (Brille, Helm, Riemen) als eigene Gruppe, damit rider3.js sie auf den Kopf des Menschenmodells setzen kann
-  const gear = new THREE.Group(); headG.add(gear); parent = gear;
+  const gear = new THREE.Group(); headG.add(gear);
+  const glasses = new THREE.Group(); glasses.name = 'glasses'; gear.add(glasses); parent = glasses;
   // Brille: gewölbte Gläser, schmaler Rahmen, Bügel
   const lens = add(new THREE.Mesh(new THREE.SphereGeometry(0.111, 32, 6, -Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.16, 0.24), M.lens), false); lens.position.set(0, 0.006, -0.004);
   const gf = add(new THREE.Mesh(new THREE.TorusGeometry(0.111, 0.0035, 4, 32, 1.9), M.carbon), false); gf.rotation.set(-Math.PI / 2, 0, Math.PI / 2 - 0.95); gf.position.set(0, 0.03, -0.004);
   for (const x of [-1, 1]) { const arm = add(new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.095), M.carbon), false); arm.position.set(x * 0.104, 0.016, 0.03); }
+  parent = gear;
   // Helm: Schale mit Lüftungsöffnungen, dunkle Innenschale, Nackenhalterung, Riemen
   const helP = [[0.001, 0], [0.07, 0.02], [0.113, 0.08], [0.128, 0.15], [0.121, 0.22], [0.086, 0.29], [0.03, 0.335]].map(([r, y]) => new THREE.Vector2(r, y));
   const mkShell = sc => { const hg = new THREE.LatheGeometry(helP, 40, 0, Math.PI); hg.rotateX(Math.PI / 2); hg.rotateZ(Math.PI / 2); hg.translate(0, 0, -0.14); hg.scale(sc, sc, sc); return hg; };

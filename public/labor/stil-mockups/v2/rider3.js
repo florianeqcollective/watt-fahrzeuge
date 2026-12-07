@@ -56,8 +56,8 @@ function ik2(A, Bp, a, b, pole) {
 const KIT_VERT_HEAD = 'varying vec3 vBind;\n';
 const KIT_FRAG_HEAD = `varying vec3 vBind;
 uniform sampler2D uJersey; uniform vec3 uJerseyC, uAccC, uShortsC, uSockC, uShoeC, uGloveC, uSkinTint;
-uniform float uNeckZ, uWaist, uNeck, uKnee, uAnkle, uShX, uElbX, uWristX, uArmY;
-float kJ, kS, kSo, kSh, kG, kSk, kSl;
+uniform float uMidZ, uThighX, uThighZ, uNeckZ, uWaist, uNeck, uKnee, uAnkle, uShX, uElbX, uWristX, uArmY;
+float kJ, kS, kSo, kSh, kG, kSk, kSl, kFold, kSeam;
 `;
 const KIT_FRAG_MAP = `#include <map_fragment>
 {
@@ -68,7 +68,7 @@ const KIT_FRAG_MAP = `#include <map_fragment>
   float onGlove = arm * step(uWristX - 0.012, ax);
   float torso = 1.0 - arm;
   // Kragen: nur rund um den Hals bleibt Haut frei, die Schultern sind bedeckt
-  float collar = step(uNeck - 0.03, b.y) * (1.0 - smoothstep(0.058, 0.066, length(vec2(b.x, (b.z - uNeckZ) * 0.9)))) + step(uNeck + 0.09, b.y);
+  float collar = step(uNeck - 0.03, b.y) * (1.0 - smoothstep(0.058, 0.066, length(vec2(b.x, (b.z - uNeckZ) * 0.9)))) + step(uNeck + 0.04, b.y);
   kJ = torso * step(uWaist, b.y) * (1.0 - clamp(collar, 0.0, 1.0)) + onSleeve;
   kS = torso * step(uKnee + 0.075, b.y) * (1.0 - step(uWaist, b.y));
   kSh = torso * (1.0 - step(uAnkle + 0.015, b.y));
@@ -86,11 +86,27 @@ const KIT_FRAG_MAP = `#include <map_fragment>
   // Bündchen der Radhose
   vec3 shorts = mix(uShortsC, uAccC, step(b.y, uKnee + 0.1) * 0.85);
   vec3 skin = diffuseColor.rgb * uSkinTint;
-  diffuseColor.rgb = skin * kSk + jersey * kJ + shorts * kS + uSockC * kSo + uShoeC * kSh + uGloveC * kG;
+  // Nähte: Seitennaht an Trikot und Hose, Steppnaht über dem Trikotsaum und über dem Ärmelbündchen
+  float flank = step(0.085, ax) * torso * (1.0 - smoothstep(0.0022, 0.0045, abs(b.z - uMidZ))) * step(uKnee + 0.1, b.y);
+  float outer = kS * step(uThighX + 0.035, ax) * (1.0 - smoothstep(0.0022, 0.0045, abs(b.z - uThighZ)));
+  float dash = step(0.5, fract(ang * 70.0));
+  float hem = kJ * torso * (1.0 - smoothstep(0.0015, 0.003, abs(b.y - uWaist - 0.012))) * dash;
+  float slSt = kSl * (1.0 - smoothstep(0.0015, 0.003, abs(ax - sleeveEnd + 0.043))) * step(0.5, fract(b.y * 180.0 + b.z * 180.0));
+  kSeam = clamp(flank + outer + hem + slSt, 0.0, 1.0);
+  // Falten: Bauch und Hüftbeuge (vorgebeugt), Ärmel an der Achsel, Hose hinter dem Knie
+  float front = smoothstep(uMidZ - 0.01, uMidZ + 0.04, b.z);
+  float belly = kJ * torso * front * (1.0 - smoothstep(uWaist + 0.02, uWaist + 0.2, b.y)) * sin((b.y - uWaist) * 120.0 + sin(b.x * 45.0) * 1.8);
+  float hipF = kS * front * smoothstep(uWaist - 0.16, uWaist - 0.08, b.y) * (1.0 - smoothstep(uWaist - 0.04, uWaist, b.y)) * sin(b.y * 140.0 + b.x * 30.0);
+  float pit = kSl * (1.0 - smoothstep(uShX, uShX + 0.09, ax)) * sin(ax * 160.0 + b.z * 40.0) * 0.7;
+  kFold = belly + hipF + pit;
+  vec3 col = skin * kSk + jersey * kJ + shorts * kS + uSockC * kSo + uShoeC * kSh + uGloveC * kG;
+  col *= 1.0 - 0.07 * max(kFold, 0.0);
+  col = mix(col, col * 0.62, kSeam * (1.0 - kSk));
+  diffuseColor.rgb = col;
 }
 `;
 const KIT_ROUGH = `#include <roughnessmap_fragment>
-roughnessFactor = 0.62 * kSk + 0.6 * kJ + 0.5 * kS + 0.8 * kSo + 0.35 * kSh + 0.7 * kG;
+roughnessFactor = 0.62 * kSk + 0.58 * kJ + 0.34 * kS + 0.8 * kSo + 0.35 * kSh + 0.7 * kG;
 `;
 const KIT_NORMAL = `#include <normal_fragment_maps>`;
 
@@ -104,9 +120,9 @@ function kitMaterial(src, U) {
       .replace('#include <map_fragment>', KIT_FRAG_MAP)
       .replace('#include <roughnessmap_fragment>', KIT_ROUGH)
       // Normalenkarte (Muskeln, Zehen) unter der Kleidung abschwächen
-      .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (kSk + 0.35 * kJ + 0.4 * kS + 0.2 * kSo + 0.0 * kSh + 0.5 * kG);');
+      .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (kSk + 0.18 * kJ + 0.22 * kS + 0.15 * kSo + 0.0 * kSh + 0.5 * kG); mapN.y += kFold * 0.32; mapN.xy += kSeam * vec2(0.0, 0.25) * (1.0 - kSk);');
   };
-  m.customProgramCacheKey = () => 'ubc-kit-v1';
+  m.customProgramCacheKey = () => 'ubc-kit-v2';
   return m;
 }
 
@@ -132,6 +148,32 @@ export function makeRiderHuman(K, o = {}) {
   return g;
 }
 
+// Sportlicher Körperbau: das Grundmodell ist eine Superhelden-Figur. In der Ruhepose (T-Pose) werden
+// Arme und Beine schlanker, Brust und Po flacher, beim Mann der Oberkörper schmaler (einmal pro Körper).
+const smst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function sculpt(geo, kind, P) {
+  if (geo.userData.sculpted) return; geo.userData.sculpted = true;
+  const pa = geo.attributes.position, fem = kind === 'frau';
+  const shX = Math.abs(P.upperarm_l.x), ay = P.upperarm_l.y, az = P.upperarm_l.z, thX = Math.abs(P.thigh_l.x), thZ = P.thigh_l.z, knee = P.calf_l.y, hip = P.thigh_l.y;
+  const armK = fem ? 0.9 : 0.82, thK = fem ? 0.93 : 0.89, calfK = fem ? 0.95 : 0.92;
+  for (let i = 0; i < pa.count; i++) {
+    let x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const ax = Math.abs(x);
+    const aw = smst(shX - 0.01, shX + 0.07, ax) * smst(ay - 0.25, ay - 0.15, y);
+    if (aw > 0) { const k = 1 - (1 - armK) * aw; y = ay + (y - ay) * k; z = az + (z - az) * k; }
+    const lw = (1 - smst(hip - 0.12, hip - 0.02, y)) * smst(0.1, 0.2, y) * (1 - aw);
+    if (lw > 0) { const cx = Math.sign(x) * thX, k = 1 - (1 - (y > knee ? thK : calfK)) * lw; x = cx + (x - cx) * k; z = thZ + (z - thZ) * k; }
+    const bw = smst(1.12, 1.2, y) * (1 - smst(1.37, 1.44, y)) * (1 - smst(0.15, 0.2, ax)) * (1 - aw);
+    const zr = fem ? 0.083 : 0.095, kb = fem ? 0.42 : 0.7;
+    if (bw > 0 && z > zr) z = zr + (z - zr) * (1 - (1 - kb) * bw);
+    const gw = smst(0.8, 0.88, y) * (1 - smst(0.98, 1.06, y)) * (1 - aw);
+    const zg = fem ? -0.105 : -0.1, kg = fem ? 0.55 : 0.7;
+    if (gw > 0 && z < zg) z = zg + (z - zg) * (1 - (1 - kg) * gw);
+    if (!fem) { const tw = smst(1.1, 1.2, y) * (1 - smst(1.42, 1.5, y)) * (1 - aw); x *= 1 - 0.06 * tw; }
+    pa.setXYZ(i, x, y, z);
+  }
+  pa.needsUpdate = true;
+}
+
 function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
   const M = g.userData.mats;
   const holder = new THREE.Group(); holder.rotation.y = Math.PI; g.add(holder);
@@ -141,6 +183,7 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
   const skel = skMesh.skeleton; const B = {}; skel.bones.forEach(b => { B[b.name] = b; });
   // Ruhepositionen der Gelenke im Modellraum (aus den Bindematrizen)
   const bindP = {}; skel.bones.forEach((b, i) => { bindP[b.name] = V(0, 0, 0).setFromMatrixPosition(mA.copy(skel.boneInverses[i]).invert()); });
+  sculpt(skMesh.geometry, kind, bindP);
   const legLen = bindP.thigh_l.distanceTo(bindP.calf_l) + bindP.calf_l.distanceTo(bindP.foot_l);
   const s = (o.legScale ?? 1) * 0.9 / legLen; holder.scale.setScalar(s);
 
@@ -152,7 +195,7 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
     uJerseyC: { value: M.sleeve.color }, uAccC: { value: M.acc.color }, uShortsC: { value: M.shorts.color }, uSockC: { value: M.sock.color },
     uShoeC: { value: M.shoe.color }, uGloveC: { value: M.glove.color },
     uSkinTint: { value: V(skinC.r / tintRef.r, skinC.g / tintRef.g, skinC.b / tintRef.b) },
-    uNeckZ: { value: bindP.neck_01.z }, uWaist: { value: bindP.pelvis.y + 0.06 }, uNeck: { value: bindP.neck_01.y }, uKnee: { value: bindP.calf_l.y }, uAnkle: { value: bindP.foot_l.y },
+    uMidZ: { value: bindP.spine_01.z - 0.012 }, uThighX: { value: Math.abs(bindP.thigh_l.x) }, uThighZ: { value: bindP.thigh_l.z }, uNeckZ: { value: bindP.neck_01.z }, uWaist: { value: bindP.pelvis.y + 0.06 }, uNeck: { value: bindP.neck_01.y }, uKnee: { value: bindP.calf_l.y }, uAnkle: { value: bindP.foot_l.y },
     uShX: { value: Math.abs(bindP.upperarm_l.x) }, uElbX: { value: Math.abs(bindP.lowerarm_l.x) }, uWristX: { value: Math.abs(bindP.hand_l.x) }, uArmY: { value: bindP.upperarm_l.y - 0.2 },
   };
   skMesh.material = kitMaterial(skMesh.material, U);
@@ -190,31 +233,46 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
 
   // ---- Helm und Brille aus rider2 auf den Kopf setzen ----
   const gear = g.userData.gear;
+  const HEAD = (() => { // Modellraum
+    const pa = skMesh.geometry.attributes.position; let top = 0;
+    for (let i = 0; i < pa.count; i++) top = Math.max(top, pa.getY(i));
+    let hw = 0, zmin = 9, zmax = -9;
+    for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y > top - 0.1) { hw = Math.max(hw, Math.abs(pa.getX(i))); zmin = Math.min(zmin, pa.getZ(i)); zmax = Math.max(zmax, pa.getZ(i)); } }
+    const k = hw / 0.094 * (o.gearScale ?? 1.06);
+    return { top, hw, zc: (zmin + zmax) / 2, k, c: V(0, top - 0.106 * k, (zmin + zmax) / 2) };
+  })();
   {
-    const hb = restP.Head; // Kopfgelenk (Schädelbasis)
-    // Kopfmitte: Augenhöhe, etwas hinter den Augen
-    let eyeY = hb.y + 0.1 * s, eyeZ = -0.07 * s;
-    root.traverse(n => { if (n.isSkinnedMesh && /Eye/i.test(n.material.name)) { n.geometry.computeBoundingBox(); const bb = n.geometry.boundingBox; eyeY = ((bb.min.y + bb.max.y) / 2) * s; eyeZ = -bb.max.z * s; } });
-    const center = V(0, eyeY - 0.006 + (o.gearY ?? -0.012), eyeZ + 0.094 * (o.gearScale ?? 0.95));
+    // Helm auf den Schädel einpassen: Kopfoberkante, Schädelbreite und -mitte aus den Ruhe-Vertices
+    const center = V(0, HEAD.top - 0.118 * HEAD.k + (o.gearY ?? 0.008), -(HEAD.zc - 0.006 * HEAD.k)).multiplyScalar(s);
     gear.parent.remove(gear); B.Head.add(gear);
     const cradle = gear.getObjectByName('cradle'); if (cradle) cradle.visible = false;
+    const glasses = gear.getObjectByName('glasses'); if (glasses) glasses.position.set(0, o.glassesY ?? -0.02, -0.004); // Gläser auf Augenhöhe
     // Lage relativ zum Kopfknochen in Ruhe
     const inv = restQ.Head.clone().invert();
     gear.position.copy(center.sub(restP.Head).applyQuaternion(inv).divideScalar(s));
     gear.quaternion.copy(inv);
-    gear.scale.setScalar((o.gearScale ?? 0.95) / s);
+    gear.scale.setScalar(HEAD.k);
   }
   // Frisur und Bart: Modelle liegen im Modellraum auf dem stehenden Kopf
-  const attachToHead = gltf => {
+  const attachToHead = (gltf, underHelmet) => {
     if (!gltf) return;
     const sc = gltf.scene.clone(true); sc.updateMatrixWorld(true);
     const headBindInv = skel.boneInverses[skel.bones.indexOf(B.Head)];
     sc.traverse(n => { if (n.isMesh) {
-      const m = n.clone(); m.material = n.material.clone(); m.material.color.copy(hairC).multiplyScalar(HAIR_GAIN); m.castShadow = true;
-      m.matrixAutoUpdate = false; m.matrix.copy(headBindInv).multiply(n.matrixWorld); B.Head.add(m);
+      const geo = n.geometry.clone(); geo.applyMatrix4(n.matrixWorld);
+      if (underHelmet) { // alles über der Helmkante in die Helmschale drücken, nichts sticht durch
+        const pa = geo.attributes.position, c = HEAD.c, rin = 0.112 * HEAD.k, v = V(0, 0, 0);
+        for (let i = 0; i < pa.count; i++) {
+          v.set(pa.getX(i), pa.getY(i), pa.getZ(i)).sub(c); const w = smst(-0.05 * HEAD.k, -0.01 * HEAD.k, v.y), l = v.length();
+          if (w > 0 && l > rin) { v.multiplyScalar(1 - w * (1 - rin / l)); pa.setXYZ(i, c.x + v.x, c.y + v.y, c.z + v.z); }
+        }
+        geo.computeVertexNormals();
+      }
+      const m = new THREE.Mesh(geo, n.material.clone()); m.material.color.copy(hairC).multiplyScalar(HAIR_GAIN); m.castShadow = true;
+      m.matrixAutoUpdate = false; m.matrix.copy(headBindInv); B.Head.add(m);
     } });
   };
-  attachToHead(hairGl); attachToHead(beardGl);
+  attachToHead(hairGl, true); attachToHead(beardGl, false);
 
   // Name oder Nummer auf dem Rücken
   const num = o.name ? new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.075), K.mat('sign', 0xffffff, { map: nameTex(K, o.name, o.nameColor ?? 0xffffff), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
@@ -254,7 +312,8 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
       if (!P || !P.hipC) return;
       for (const k in cq) delete cq[k];
       // Rumpf: gerundeter Rücken vom Becken bis zur Brust
-      const d = P.shC.clone().sub(P.hipC).normalize();
+      // flacher Rücken: Rumpf gegenüber rider2 weiter nach vorn geneigt
+      const d = P.shC.clone().sub(P.hipC).applyAxisAngle(V(1, 0, 0), -(o.lean ?? 0.2) * (1 - (P.stand || 0) * 0.6)).normalize();
       const Rt = new THREE.Quaternion().setFromUnitVectors(torsoUp, d);
       const twist = new THREE.Quaternion().setFromAxisAngle(d, -(P.prock || 0) * 0.8);
       const Rr = twist.multiply(Rt);
@@ -268,7 +327,7 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
       const qHead = new THREE.Quaternion().setFromEuler(P.headRot || new THREE.Euler());
       const qHeadT = qHead.clone().multiply(qI.clone().slerp(Rr, 0.12));
       follow('neck_01', qI.clone().slerp(Rr, 0.55).slerp(qHeadT, 0.35));
-      follow('Head', qHeadT.clone().multiply(qA.setFromAxisAngle(V(1, 0, 0), -0.12)));
+      follow('Head', qHeadT.clone().multiply(qA.setFromAxisAngle(V(1, 0, 0), 0.22)));
       // Arme
       for (let si = 0; si < 2; si++) {
         const x = si ? 'r' : 'l', sg = si ? -1 : 1, r0 = R0[x];
