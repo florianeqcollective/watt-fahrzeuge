@@ -65,7 +65,7 @@ ${host ? `<label class="muted">Strecke <select id="tk">${TRACKS.map((t, i) => `<
   menu.r_start = function (el) {
     orig(el);
     // Spielname (Flo, 06.12.2026, 20:06: WHATZZZ UP?); menu.js trägt noch den alten Arbeitstitel im Logo.
-    const logo = el.querySelector('h1.logo'); if (logo && logo.firstChild) logo.firstChild.textContent = 'WHATZZZ UP?';
+    const logo = el.querySelector('h1.logo'); if (logo && logo.firstChild && logo.firstChild.nodeType === 3) logo.firstChild.textContent = 'WHATZZZ UP?'; // nur Text-Logo umschreiben, das SVG-Logo (Entwurf 43) bleibt heil
     // Versionsnummer (Flo, 06.12.2026, 20:18): Major.Minor.Fix aus version.js, immer sichtbar.
     const ver = document.createElement('div'); ver.id = 'mVersion'; ver.className = 'muted'; ver.style.cssText = 'margin-top:14px;font-size:12px;opacity:.7'; ver.textContent = 'Version ' + VERSION;
     (el.querySelector('.wrap') || el).appendChild(ver);
