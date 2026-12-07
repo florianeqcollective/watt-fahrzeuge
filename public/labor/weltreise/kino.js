@@ -160,7 +160,7 @@ export function setupKino(ctx) {
         ` + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           float pn = rn(vRw.xz * 0.22) * 0.65 + rn(vRw.xz * 0.9) * 0.35;
-          float puddle = smoothstep(0.62, 0.67, pn) * smoothstep(0.15, 0.6, uWet);
+          float puddle = smoothstep(0.62, 0.67, pn) * smoothstep(0.4, 0.85, uWet);
           float ripple = uRain * step(0.985, rh(floor(vRw.xz * 6.0) + floor(uTime * 8.0)));
           roughnessFactor = mix(roughnessFactor, 0.16 + ripple * 0.25, puddle);
           diffuseColor.rgb *= mix(1.0, 0.25, puddle);`)
@@ -325,7 +325,7 @@ export function setupKino(ctx) {
     const s = {}; for (const key of ['elev', 'az', 'fogN', 'fogF', 'cover', 'rain', 'wet', 'night', 'exp', 'sunI', 'hemi', 'bow', 'wind']) s[key] = lerp(A[key], B[key], k);
     s.name = k < 0.5 ? A.name : B.name; s.clock = k < 0.5 ? A.clock : B.clock;
     if (WX && WX.on && WX.ok) { // echtes Wetter: Regen, Bewölkung und Nebel kommen von der Wetterabfrage
-      s.rain = WX.rain ? 1 : 0; s.cover = Math.max(s.cover * 0.5, WX.ov); s.wet = Math.max(s.wet, WX.rain); if (WX.fog) { s.fogN = 20; s.fogF = 900; } if (WX.rain) { s.fogN = 80; s.fogF = 3000; }
+      s.rain = WX.rain ? 1 : 0; s.cover = Math.max(s.cover * 0.5, WX.ov); s.wet = WX.rain ? 1 : 0; // echtes Wetter: nass nur bei Regen (sonst Pfützenflecken auf trockener Straße) if (WX.fog) { s.fogN = 20; s.fogF = 900; } if (WX.rain) { s.fogN = 80; s.fogF = 3000; }
       s.name = WX.txt || s.name; s.bow = 0; s.wind = Math.min(1.5, (WX.wind || 0) / 30); const d = new Date(); s.clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     }
     K.state = s;
