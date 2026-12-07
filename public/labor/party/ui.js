@@ -42,7 +42,7 @@ export class Hud {
     $('rkRows').innerHTML = ''; this.rows = race.R.map(r => { const d = document.createElement('div'); d.className = 'rk' + (r.isPlayer ? ' me' : ''); d.innerHTML = `<span class="n"></span><span class="d" style="background:${r.color}"></span><span class="nm">${r.name}</span><span class="gap"></span><span class="fxs"></span>`; $('rkRows').appendChild(d); return d; });
     $('tags').innerHTML = ''; this.tagEls = {};
     race.R.forEach(r => { if (!r.isPlayer) { const d = document.createElement('div'); d.className = 'ntag'; d.innerHTML = `${r.name}<i></i>`; $('tags').appendChild(d); this.tagEls[r.id] = d; } });
-    this.feedN = 0; $('feed').innerHTML = ''; race.listeners = [e => this.feed(e)];
+    this.feedN = 0; $('feed').innerHTML = ''; race.listeners.push(e => this.feed(e));
     $('gBody').onclick = null;
   }
   feed(e) { const f = $('feed'); const d = document.createElement('div'); d.className = e.kind; d.textContent = e.text; f.appendChild(d); while (f.children.length > 5) f.removeChild(f.firstChild); Array.from(f.children).forEach((c, i) => c.classList.toggle('old', i < f.children.length - 2)); }

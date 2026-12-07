@@ -1,0 +1,16 @@
+name: Stage version2
+# Ein Push auf version2 stößt den Pages-Bau auf main an, der version2 unter /version2/ mit veröffentlicht
+# (Link: https://florianeqcollective.github.io/watt-fahrzeuge/version2/, Wunsch Kevin, 06.12.2026).
+on:
+  push:
+    branches: [version2]
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  anstossen:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

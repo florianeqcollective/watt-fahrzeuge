@@ -11,6 +11,59 @@ import { installTrainerScreen } from './trainer-screen.js';
 import { Telemetry } from './telemetry.js';
 import { installOnline } from './net/online.js';
 import { bindRace } from './net/race-bind.js';
+import { arcHeight } from './jump.js';
+import { Music } from './music.js';
+const music = new Music();
+
+// ---------- Ergebnisfenster für Sprung und Achterbahn-Duell, mit Bestenliste im Browser ----------
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt1 = x => x.toFixed(1).replace('.', ',');
+const pop = (() => {
+  const st = document.createElement('style'); st.textContent = `
+#wfPop{position:fixed;left:50%;top:15%;transform:translate(-50%,-14px) scale(.94);opacity:0;pointer-events:none;transition:all .25s ease;display:flex;gap:14px;z-index:60;font-family:system-ui,sans-serif}
+#wfPop.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#wfPop .bx{background:rgba(16,10,44,.9);border:2px solid #ffd21f;border-radius:16px;padding:12px 18px;color:#fff;box-shadow:0 0 24px rgba(255,210,31,.3)}
+#wfPop .nm{color:#ffd21f;font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+#wfPop .big{font-size:54px;font-weight:900;line-height:1.05;text-shadow:0 0 18px #ff2e9a;font-variant-numeric:tabular-nums}
+#wfPop .sub{color:#48e8ff;font-weight:700;font-size:14px;max-width:300px}
+#wfPop h3{margin:0 0 6px;font-size:13px;color:#ffd21f;text-transform:uppercase;letter-spacing:1px}
+#wfPop ol{margin:0;padding-left:20px;min-width:170px;font-size:14px}#wfPop li{margin:2px 0}#wfPop li.new{color:#ff2e9a;font-weight:800}#wfPop li span{color:#b8b0e0;font-size:12px}
+#wfDuel{position:fixed;left:50%;top:9%;transform:translateX(-50%);width:min(520px,70vw);z-index:59;display:none;font:800 13px system-ui,sans-serif;color:#fff;background:rgba(16,10,44,.85);border:2px solid #ff3a3a;border-radius:14px;padding:8px 12px}
+#wfDuel .tr{position:relative;height:14px;margin-top:6px;background:#2a2260;border-radius:7px}
+#wfDuel .tr i{position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;margin-left:-10px;box-shadow:0 0 8px currentColor}
+#wfDuel .fin{position:absolute;right:0;top:-4px;width:4px;height:22px;background:repeating-linear-gradient(#fff 0 4px,#000 4px 8px)}`;
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'wfPop'; document.body.appendChild(el);
+  const bar = document.createElement('div'); bar.id = 'wfDuel'; bar.innerHTML = '<div id="wfDuelT"></div><div class="tr"><span class="fin"></span><i id="wfDuelC" style="background:#ff3a3a;color:#ff3a3a"></i><i id="wfDuelP" style="background:#48e8ff;color:#48e8ff"></i></div>'; document.body.appendChild(bar);
+  let timer = 0;
+  const load = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+  return {
+    // Eintrag in die Bestenliste (Top 5): better(a, b) > 0, wenn a besser ist
+    show(title, big, sub, key, entry, better, fmtE) {
+      let list = load(key), rank = -1;
+      if (entry) { const now = new Date(); entry.n = (S.name || 'Du').slice(0, 16); entry.t = now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        list.push(entry); list.sort((a, b) => better(b, a)); rank = list.indexOf(entry); list = list.slice(0, 5); try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* privat */ } }
+      const rk = rank === 0 ? 'Neuer Rekord!' : rank > 0 && rank < 5 ? 'Platz ' + (rank + 1) + ' der Bestenliste' : '';
+      el.innerHTML = `<div class="bx"><div class="nm">${escH(title)}</div><div class="big">${escH(big)}</div><div class="sub">${escH(sub)}${rk ? '<br>' + rk : ''}</div></div>` +
+        `<div class="bx"><h3>Bestenliste</h3><ol>${list.length ? list.map((e, i) => `<li class="${i === rank ? 'new' : ''}">${escH(fmtE(e))} <i>${escH(e.n)}</i><br><span>${escH(e.t)}</span></li>`).join('') : '<li><span>noch keine Einträge</span></li>'}</ol></div>`;
+      el.classList.add('show'); clearTimeout(timer); timer = setTimeout(() => el.classList.remove('show'), 5000);
+    },
+    duel(d) {
+      if (!d || d.done) { bar.style.display = 'none'; return; }
+      bar.style.display = 'block'; const gap = d.ps - d.cs;
+      document.getElementById('wfDuelT').textContent = 'Sprint gegen die Achterbahn · ' + (gap >= 0 ? 'Du führst +' : 'Zug vorn ') + Math.abs(gap).toFixed(0) + ' m · noch ' + Math.max(0, d.len - Math.max(d.ps, d.cs)).toFixed(0) + ' m';
+      document.getElementById('wfDuelP').style.left = clamp(d.ps / d.len, 0, 1) * 100 + '%'; document.getElementById('wfDuelC').style.left = clamp(d.cs / d.len, 0, 1) * 100 + '%';
+    },
+    hide() { el.classList.remove('show'); bar.style.display = 'none'; }
+  };
+})();
+function onRaceEvent(e) {
+  if (!race || e.who !== player || !e.data) return;
+  const id = race.track.def.id;
+  if (e.kind === 'jump') pop.show('Sprung über den Huangpu', fmt1(e.data.d) + ' m', 'Anlauf mit Ø ' + Math.round(e.data.rel * 100) + ' % FTP', 'wf-sprung-' + id, { d: +e.data.d.toFixed(1), p: Math.round(e.data.rel * 100) }, (a, b) => a.d - b.d, x => fmt1(x.d) + ' m · ' + x.p + ' %');
+  else if (e.kind === 'splash') pop.show('Sprung über den Huangpu', 'Platsch!', 'Zu wenig Schwung: Anlauf mit Ø ' + Math.round(e.data.rel * 100) + ' % FTP, ab 60 % klappt es', 'wf-sprung-' + id, null, null, x => fmt1(x.d) + ' m · ' + x.p + ' %');
+  else if (e.kind === 'duel') { const m = (e.data.win ? 1 : -1) * e.data.margin; pop.show('Sprint gegen die Achterbahn', e.data.win ? 'Gewonnen!' : 'Verloren', e.data.win ? fmt1(e.data.margin) + ' s vor dem Zug' : 'Der Zug war ' + fmt1(e.data.margin) + ' s schneller. Tipp: Sprint (Leertaste) halten', 'wf-duell-' + id, { m: +m.toFixed(2) }, (a, b) => a.m - b.m, x => (x.m >= 0 ? '+' : '−') + fmt1(Math.abs(x.m)) + ' s'); }
+}
 const T = THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -29,6 +82,21 @@ function resize() { renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, i
 addEventListener('resize', resize); resize();
 
 const hud = new Hud(document.getElementById('hud'));
+// Linie auf der Fahrbahn auf Höhe des Achterbahnzugs, sobald er vorn liegt (zeigt, wie viel Gas nötig ist)
+const duelLine = (() => {
+  const g = new T.Group(); g.visible = false;
+  const tex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(255,40,60,0)'); gr.addColorStop(0.1, 'rgba(255,40,60,1)'); gr.addColorStop(0.9, 'rgba(255,40,60,1)'); gr.addColorStop(1, 'rgba(255,40,60,0)'); x.fillStyle = gr; x.fillRect(0, 6, 256, 20); x.fillStyle = '#fff'; x.fillRect(16, 14, 224, 4); return new T.CanvasTexture(c); })();
+  const bar = new T.Mesh(new T.PlaneGeometry(1, 1.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); bar.position.y = 0.12; g.add(bar);
+  const wall = new T.Mesh(new T.PlaneGeometry(1, 2.2), new T.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false })); wall.position.y = 1.1; g.add(wall);
+  scene.add(g); const a = { x: 0, y: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0, g: 0 };
+  return {
+    update(d, t) {
+      if (!race || !d || d.done || d.cs <= d.ps + 1) { g.visible = false; return; }
+      const w = race.track.ROAD * 2; bar.scale.x = w; wall.scale.x = w; race.track.at(d.s0 + d.cs, a);
+      g.position.set(a.x, a.y, a.z); g.rotation.y = a.yaw; g.visible = true; wall.material.opacity = 0.16 + 0.08 * Math.sin(t * 8);
+    }
+  };
+})();
 const trackCache = {};
 const getTrack = i => trackCache[i] || (trackCache[i] = buildTrack(TRACKS[i]));
 
@@ -70,7 +138,40 @@ async function sendReport(kind) { const r = await tel.finish(kind); if (r) toast
 
 // ---------- Rennen ----------
 let race = null, netBind = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
-const ctl = { manual: false, r: 0.85, sprint: false };
+const ctl = { mode: 'trainer', manual: false, r: 0.85, sprint: false };
+let startHold = false; // Trainer-Modus: Countdown startet erst, wenn auf dem Trainer getreten wird (über START_W) oder eine andere Steuerung gewählt wird
+const START_W = 30;
+// Steuerung: 'trainer' (Standard: Leistung kommt vom Smarttrainer), 'keys' (Pfeiltasten) oder 'auto' (Auto-Fahrer). Umgestellt wird nur bewusst.
+const MODES = { trainer: 'Trainer', keys: 'Tasten', auto: 'Auto-Fahrer' };
+function applyInput() {
+  const useT = ctl.mode === 'trainer' && trainer.connected;
+  player.real = useT ? trainer.read() : null;
+  player.manualR = useT ? null : ctl.mode === 'trainer' ? 0 : ctl.mode === 'keys' ? (ctl.sprint ? 1.8 : ctl.r) : (ctl.sprint ? 1.8 : null);
+  player.autoPick = ctl.mode === 'auto';
+}
+function setMode(m) { ctl.mode = m; ctl.manual = m === 'keys'; if (m === 'keys') ctl.r = Math.max(0.5, (player && player.brain.r) || 0.85); if (buildCtl.mode) buildCtl.mode(); noTrainer(); }
+// Hinweis, wenn der Trainer gewählt, aber nicht verbunden ist
+// Vollbild: Knopf im Rennen, schwebender Knopf überall, Taste F im Rennen
+function toggleFull() { const d = document; if (!d.fullscreenElement) (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement); else (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+{ const b = document.createElement('button'); b.id = 'wfFull'; b.className = 'btn small'; b.title = 'Vollbild an/aus (im Rennen auch Taste F)';
+  b.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:70;opacity:.85'; b.onclick = toggleFull; document.body.appendChild(b);
+  const lab = () => { b.textContent = document.fullscreenElement ? '⤢ Vollbild aus' : '⛶ Vollbild'; const k = document.getElementById('kFull'); if (k) k.textContent = document.fullscreenElement ? 'Vollbild aus (F)' : 'Vollbild (F)'; };
+  lab(); document.addEventListener('fullscreenchange', lab); }
+function noTrainer() {
+  let d = document.getElementById('wfNoTr');
+  const show = !!race && ctl.mode === 'trainer' && (!trainer.connected || startHold);
+  if (!show) { if (d) d.style.display = 'none'; return; }
+  if (!d) { d = document.createElement('div'); d.id = 'wfNoTr'; d.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:61;background:rgba(16,10,44,.92);border:2px solid #48e8ff;border-radius:14px;padding:12px 16px;color:#fff;font:600 14px system-ui;text-align:center;max-width:min(520px,90vw)';
+    d.innerHTML = '<div id="wfNoTrH" style="font-weight:800;color:#48e8ff;margin-bottom:6px"></div><div id="wfNoTrS" style="color:#c8c0ee;font-size:12px;margin-bottom:8px"></div><button class="btn small cy" id="wfNoTrC">Trainer koppeln</button> <button class="btn small" id="wfNoTrK">Mit Tasten fahren</button> <button class="btn small" id="wfNoTrA">Auto-Fahrer</button>';
+    document.body.appendChild(d);
+    document.getElementById('wfNoTrC').onclick = async () => { await trainer.connect(); noTrainer(); };
+    document.getElementById('wfNoTrK').onclick = () => setMode('keys'); document.getElementById('wfNoTrA').onclick = () => setMode('auto'); }
+  d.style.display = 'block'; const con = trainer.connected;
+  document.getElementById('wfNoTrH').textContent = con ? 'Tritt in die Pedale, dann startet das Rennen' : 'Kein Trainer verbunden';
+  document.getElementById('wfNoTrS').textContent = con ? 'Trainer: ' + trainer.name + ' · jetzt ' + Math.round(trainer.read().watts) + ' W (Start ab ' + START_W + ' W)' : (trainer.status || '');
+  document.getElementById('wfNoTrC').style.display = con ? 'none' : '';
+}
+trainer.on(() => noTrainer());
 const keys = new Set(); const tmpA = { x: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0 };
 const cam = { yaw: 0, x: 0, y: 4, z: 0, init: false, fov: 62 };
 
@@ -78,9 +179,9 @@ function startRace(lobby, ti) {
   stopRace();
   const track = getTrack(ti), def = track.def;
   const night = S.night == null ? def.defaultNight : S.night;
-  track.theme(night, { scene, hemi, sun }); scene.add(track.group);
+  track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
-  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6 });
+  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6 }); race.listeners.push(onRaceEvent); pop.hide();
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
@@ -90,42 +191,56 @@ function startRace(lobby, ti) {
     if (m.you) player = r;
   });
   race.grid(); netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
-  ctl.manual = S.drive === 'manual'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
+  ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
+  if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
+  startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
   hud.setTrack(track); hud.setAll(race); hud.onPick = k => race.accept(player, k); hud.show(true);
-  const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : 'Demo') + (lobby.online ? ' · Online, ' + lobby.members.length + ' Fahrer · ' : ' · simulierte Mitfahrer · ') + laps + ' Runden</span>';
+  const demo = document.getElementById('demoBar'); demo.innerHTML = '<span class="tag">' + (trainer.connected ? 'Trainer: ' + trainer.name : ctl.mode === 'trainer' ? 'Trainer gewählt' : 'Demo') + (lobby.online ? ' · Online, ' + lobby.members.length + ' Fahrer · ' : ' · simulierte Mitfahrer · ') + laps + ' Runden</span>';
+  music.play(def.biome);
   buildCtl(); tel.start(race, player, S, trainer, def.name); toast('Testphase: Am Rennende geht ein Rennbericht (Watt, Kadenz, Verlauf, Trainer-Log, Name) automatisch an die Entwickler.');
   cam.init = false; cam.y0 = 0; cdShown = 99; finishedShown = false; paused = false; acc = 0; last = performance.now(); running = true; speedMul = 1;
+  noTrainer(); document.getElementById('wfFull').style.display = 'none'; // im Rennen gibt es den Knopf in der Steuerleiste
   requestAnimationFrame(frame);
 }
 function stopRace() {
+  music.stop(); pop.hide(); duelLine.update(null, 0);
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
-  for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false);
+  for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
 }
 function buildCtl() {
   const c = document.getElementById('ctl'); c.style.top = 'calc(240px*var(--u))';
-  c.innerHTML = '<button class="btn small" id="kMode"></button><button class="btn small" id="kUp">Leistung +</button><button class="btn small" id="kDn">Leistung −</button><button class="btn small pink" id="kSp">Sprint (halten)</button><button class="btn small cy" id="kSpd">Tempo ×1</button><button class="btn small" id="kEnd">Beenden</button>';
-  const mode = () => { document.getElementById('kMode').textContent = ctl.manual ? 'Auto-Fahrer einschalten' : 'Selbst fahren (Tasten)'; };
-  mode();
-  document.getElementById('kMode').onclick = () => { ctl.manual = !ctl.manual; ctl.r = Math.max(0.5, player.brain.r || 0.85); mode(); };
-  const nudge = d => { ctl.manual = true; ctl.r = clamp(ctl.r + d, 0.3, 2.0); mode(); };
+  c.innerHTML = '<button class="btn small" id="kMode"></button><button class="btn small" id="kUp">Leistung +</button><button class="btn small" id="kDn">Leistung −</button><button class="btn small pink" id="kSp">Sprint (halten)</button><button class="btn small cy" id="kSpd">Tempo ×1</button><button class="btn small" id="kMus"></button><button class="btn small" id="kFull">Vollbild (F)</button><button class="btn small" id="kEnd">Beenden</button>';
+  const mode = () => { document.getElementById('kMode').textContent = 'Steuerung: ' + MODES[ctl.mode] + (ctl.mode === 'trainer' && !trainer.connected ? ' (nicht verbunden)' : ''); };
+  mode(); buildCtl.mode = mode;
+  // Knopf wechselt bewusst: Trainer -> Tasten -> Auto-Fahrer -> Trainer
+  document.getElementById('kMode').onclick = () => setMode(ctl.mode === 'trainer' ? 'keys' : ctl.mode === 'keys' ? 'auto' : 'trainer');
+  const nudge = d => { if (ctl.mode === 'trainer' && trainer.connected) return; if (ctl.mode !== 'keys') setMode('keys'); ctl.r = clamp(ctl.r + d, 0.3, 2.0); };
   document.getElementById('kUp').onclick = () => nudge(0.08); document.getElementById('kDn').onclick = () => nudge(-0.08);
   const sp = document.getElementById('kSp'); sp.onpointerdown = () => ctl.sprint = true; sp.onpointerup = sp.onpointerleave = () => ctl.sprint = false;
   document.getElementById('kSpd').onclick = e => { speedMul = speedMul === 1 ? 2 : speedMul === 2 ? 4 : 1; e.target.textContent = 'Tempo ×' + speedMul; };
+  const mus = () => { document.getElementById('kMus').textContent = music.on ? 'Musik: an (M)' : 'Musik: aus (M)'; }; mus(); buildCtl.mus = mus;
+  document.getElementById('kMus').onclick = () => { music.toggle(); mus(); };
+  document.getElementById('kFull').onclick = toggleFull;
   document.getElementById('kEnd').onclick = () => { stopRace(); menu.go('start'); };
-  document.getElementById('help').textContent = '↑/↓ Leistung · Leertaste Sprint · A Auto · 1/2/3 Aufgabe wählen';
+  document.getElementById('help').textContent = '↑/↓ Tasten · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
 }
 addEventListener('keydown', e => {
   if (!race || !player) return; const k = e.key;
-  if (k === ' ') { ctl.sprint = true; e.preventDefault(); } else if (k === 'a' || k === 'A') { ctl.manual = false; } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused;
+  if (k === ' ') { e.preventDefault(); if (!(ctl.mode === 'trainer' && trainer.connected)) { if (ctl.mode === 'trainer') setMode('keys'); ctl.sprint = true; } } else if (k === 'a' || k === 'A') { setMode('auto'); } else if (k === 't' || k === 'T') { setMode('trainer'); } else if (k === 'f' || k === 'F') { toggleFull(); } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
   keys.add(k);
 });
 addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.sprint = false; });
 
 function pose(r, rig, dt, v) {
-  const a = race.track.at(r.s, tmpA); const lv = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat;
+  const a = race.track.at(r.s, tmpA); const lv0 = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat; r.lvS = (r.lvS || 0) + (lv0 - (r.lvS || 0)) * Math.min(1, dt * 5); const lv = r.lvS; // geglättet, sonst zittert die Fahrtrichtung
   const x = a.x + a.lx * r.lat, z = a.z + a.lz * r.lat;
-  rig.root.position.set(x, a.y || 0, z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.x = Math.atan(a.g || 0);
+  // Sprung: in der Luft eigene Höhe und Neigung, beim Platsch unter Wasser; ferne Fahrer fliegen auf einer geschätzten Parabel
+  const J = race.track.jump; let y = a.y || 0, pitch = Math.atan(a.g || 0);
+  if (r.air) { y = r.y; pitch = clamp(Math.atan2(r.vy, Math.max(r.v, 1)), -0.6, 0.5); }
+  else if (r.splash > 0 && J) y = J.water - 3;
+  else if (J && r.remote) { const lp = ((r.s % race.track.LEN) + race.track.LEN) % race.track.LEN, u = lp - J.s0; if (u > 0 && u < J.gap + 20) y = race.track.HS[J.g0] + arcHeight(Math.max(r.v, J.vNeed), J.lip, u); }
+  rig.root.position.set(x, y, z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.x = pitch;
   const sp = Math.max(r.v, 3), vx = a.tx * sp + a.lx * lv * -1, vz = a.tz * sp + a.lz * lv * -1;
   rig.root.rotation.y = Math.atan2(-vx, -vz);
 }
@@ -134,23 +249,27 @@ function frame(ts) {
   const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
   if (!paused && !race.over) {
     // Eingabe
-    if (keys.has('ArrowUp') || keys.has('w')) { ctl.manual = true; ctl.r = clamp(ctl.r + 0.5 * dt, 0.3, 2); }
-    if (keys.has('ArrowDown') || keys.has('s')) { ctl.manual = true; ctl.r = clamp(ctl.r - 0.5 * dt, 0.3, 2); }
-    acc += dt * (trainer.connected ? 1 : speedMul); let n = 0;
-    while (acc >= STEP && n < 8) { const tr = trainer.connected; player.real = tr ? trainer.read() : null; player.manualR = tr ? null : ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !tr && !ctl.manual; race.step(STEP); acc -= STEP; n++; }
+    // Pfeiltasten stellen auf Tasten um, aber nie, solange der Trainer verbunden und gewählt ist (kein versehentliches Umschalten)
+    const trLock = ctl.mode === 'trainer' && trainer.connected;
+    if (!trLock && (keys.has('ArrowUp') || keys.has('w'))) { if (ctl.mode !== 'keys') setMode('keys'); ctl.r = clamp(ctl.r + 0.5 * dt, 0.3, 2); }
+    if (!trLock && (keys.has('ArrowDown') || keys.has('s'))) { if (ctl.mode !== 'keys') setMode('keys'); ctl.r = clamp(ctl.r - 0.5 * dt, 0.3, 2); }
+    // Startwarten: erst losrechnen, wenn getreten wird oder auf Tasten/Auto umgestellt wurde
+    if (startHold) { if (ctl.mode !== 'trainer' || (trainer.connected && trainer.read().watts > START_W)) { startHold = false; noTrainer(); } else { acc = 0; noTrainer(); } }
+    if (!startHold) acc += dt * (trLock ? 1 : speedMul); let n = 0;
+    while (acc >= STEP && n < 8) { applyInput(); race.step(STEP); acc -= STEP; n++; }
     if (acc > STEP * 8) acc = 0;
     if (netBind) netBind.tick(performance.now());
     // Countdown
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
   }
-  tel.tick(dt);
+  tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
     const rig = rigs[r.id]; pose(r, rig, dt, r.v);
     const dx = rig.root.position.x - camera.position.x, dz = rig.root.position.z - camera.position.z; const near = r.isPlayer || dx * dx + dz * dz < 70 * 70;
-    rig.root.visible = dx * dx + dz * dz < 260 * 260;
+    rig.root.visible = dx * dx + dz * dz < 260 * 260 && !(r.splash > 0);
     if (rig.root.visible) rig.update({ v: r.v, ax: r.ax, alat: r.alat, steer: r.steer, boost: r.fx.boost > 0, shield: r.fx.shield > 0, shieldT: r.fx.shield, sog: r.drafting > 0.35 }, dt, near);
     if (r.isPlayer) hacc = rig.hacc;
   }
@@ -158,14 +277,19 @@ function frame(ts) {
   const rp = rigs[player.id].root, yaw = rp.rotation.y;
   if (!cam.init) { cam.yaw = yaw; cam.init = true; }
   cam.yaw += wrapA(yaw - cam.yaw) * (1 - Math.exp(-dt * 4.5));
-  const dist = 8.2 + player.v * 0.035, h = 3.5;
-  const tx = rp.position.x + Math.sin(cam.yaw) * dist, tz = rp.position.z + Math.cos(cam.yaw) * dist;
+  // Sprint gegen die Achterbahn: Kamera weicht zur anderen Seite aus, steigt etwas und schaut schräg, damit Zug und Fahrzeug zusammen im Bild sind
+  const tp = race.duel && !race.duel.done && track.trainPos ? track.trainPos() : null;
+  cam.duel = (cam.duel || 0) + ((tp ? 1 : 0) - (cam.duel || 0)) * Math.min(1, dt * 2);
+  let sx = 0, sz = 0; if (tp) { const dx = tp.x - rp.position.x, dz = tp.z - rp.position.z, dl = Math.hypot(dx, dz) || 1; cam.sx = dx / dl; cam.sz = dz / dl; }
+  if (cam.duel > 0.001 && cam.sx != null) { sx = cam.sx; sz = cam.sz; }
+  const dist = 8.2 + player.v * 0.035 + cam.duel * 4, h = 3.5 + cam.duel * 3.5;
+  const tx = rp.position.x + Math.sin(cam.yaw) * dist - sx * 7 * cam.duel, tz = rp.position.z + Math.cos(cam.yaw) * dist - sz * 7 * cam.duel;
   const k = race.t < 0 ? 1 : 1 - Math.exp(-dt * 9);
   camera.position.x += (tx - camera.position.x) * (cam.init && cam.x ? k : 1); camera.position.z += (tz - camera.position.z) * (cam.init && cam.x ? k : 1); cam.x = 1;
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
-  camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10, rp.position.y + 1.5 + (player.grade || 0) * 10, rp.position.z - Math.cos(cam.yaw) * 10);
+  camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
-  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y);
+  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel);
   renderer.render(scene, camera);
   hud.swing(dt, player, hacc);
   hud.update(race, player, cam, r => {
@@ -180,6 +304,6 @@ menu.go('start');
 window.__party = {
   S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
-  step(n) { for (let i = 0; i < n && race; i++) { const tr = trainer.connected; player.real = tr ? trainer.read() : null; player.manualR = tr ? null : ctl.sprint ? 1.8 : ctl.manual ? ctl.r : null; player.autoPick = !tr && !ctl.manual; race.step(STEP); } },
+  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); } }, setMode,
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
 };

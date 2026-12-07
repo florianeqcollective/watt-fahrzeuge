@@ -84,16 +84,35 @@ export class Trainer {
       this.manual = false; this.count = 0; this.lastError = '';
       this.set('Suche Trainer … (Auswahlfenster des Browsers beachten), Dienst zuerst: ' + (this.prefer === 'cps' ? 'Cycling Power' : this.prefer === 'ctl' ? 'FTMS mit Steuerungsanfrage' : 'FTMS'));
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS] });
+      return await this.attach(dev);
+    } catch (e) {
+      const m = String((e && e.message) || e); this.lastError = m; this.set(/cancel|chosen/i.test(m) ? 'Abgebrochen: kein Gerät gewählt.' : 'Verbindung fehlgeschlagen: ' + m); return false;
+    }
+  }
+  // Mit einem gewählten (oder früher erlaubten) Gerät verbinden und Werte abonnieren; merkt sich das Gerät für das automatische Verbinden
+  async attach(dev, timeoutMs) {
+    try {
+      this.manual = false; this.count = 0; this.lastError = '';
       this.dev = dev; this.log('Gerät gewählt: ' + (dev.name || '(ohne Name)') + ', id ' + String(dev.id || '').slice(0, 8));
       this.handler = () => { this.log('Ereignis gattserverdisconnected nach ' + this.count + ' Paketen, manuell=' + this.manual); if (this.manual) { this.connected = false; this.set('Getrennt'); } else if (!this.busy) { this.busy = true; this.reconnect(); } }; // connected bleibt während der Wiederverbindung wahr, damit das Fahrzeug nicht auf den Auto-Fahrer umschaltet
       dev.addEventListener('gattserverdisconnected', this.handler);
       this.set('Verbinde mit ' + (dev.name || 'Trainer') + ' …');
-      const server = await dev.gatt.connect(); this.log('GATT verbunden'); const kind = await this.subscribe(server);
+      const conn = dev.gatt.connect(), server = await (timeoutMs ? Promise.race([conn, new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung')), timeoutMs))]) : conn);
+      this.log('GATT verbunden'); const kind = await this.subscribe(server);
       this.connected = true; this.name = dev.name || 'Trainer'; this.kind = kind; this.last = performance.now();
+      try { localStorage.setItem('wf_trainer_id', dev.id); } catch (e) { /* privat */ }
       this.set('Verbunden: ' + this.name + ' (' + kind + '). Tritt kurz in die Pedale, dann erscheinen Werte.'); return true;
     } catch (e) {
       const m = String((e && e.message) || e); this.lastError = m; this.set(/cancel|chosen/i.test(m) ? 'Abgebrochen: kein Gerät gewählt.' : 'Verbindung fehlgeschlagen: ' + m); return false;
     }
+  }
+  // Früher gekoppelten Trainer ohne Auswahlfenster wieder verbinden (nur wo der Browser getDevices kennt, z. B. aktuelles Chrome)
+  async autoConnect() {
+    if (this.connected || this.busy || !this.supported || !navigator.bluetooth.getDevices) return false;
+    let id = null; try { id = localStorage.getItem('wf_trainer_id'); } catch (e) { /* privat */ } if (!id) return false;
+    try { const devs = await navigator.bluetooth.getDevices(), dev = devs.find(d => d.id === id); if (!dev) return false;
+      this.gen++; this.set('Verbinde automatisch mit ' + (dev.name || 'Trainer') + ' …'); return await this.attach(dev, 10000);
+    } catch (e) { this.log('Automatisch verbinden nicht möglich: ' + String((e && e.message) || e)); return false; }
   }
   disconnect() { this.manual = true; this.gen++; this.busy = false; this.log('Trennen durch Nutzer'); try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* egal */ } this.connected = false; this.set('Getrennt'); }
 }
