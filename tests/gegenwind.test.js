@@ -123,6 +123,7 @@ describe('Gegenwind: Sturm', () => {
   });
   it('je weiter hinten der Auslöser, desto länger der Sturm', () => {
     expect(stormDuration(6, 6)).toBe(GW.stormMaxS); expect(stormDuration(2, 6)).toBe(GW.stormMinS);
+    expect(GW.stormMaxS).toBe(26); // Letzter: 30 % länger als die früheren 20 s
     expect(stormDuration(4, 6)).toBeGreaterThan(stormDuration(3, 6)); expect(stormDuration(5, 6)).toBeLessThan(stormDuration(6, 6));
   });
   it('eigene Dauer: Sturm über 20 s läuft länger, Steigung folgt der Dauer', () => {

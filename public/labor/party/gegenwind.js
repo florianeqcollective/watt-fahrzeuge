@@ -31,7 +31,7 @@ export const GW = {
   expireCooldownS: 20, // Pause, wenn man das Angebot verfallen lässt
   stormS: 15,        // Grunddauer des Sturms (Wunsch Kevin: 15 s); im Rennen hängt sie vom Platz des Auslösers ab, siehe stormDuration
   stormMinS: 12,     // Sturm vom Zweiten (Kevin, 07.12.2026: „je weiter man hinten ist, desto länger soll der sturm einem entgegenkommen“)
-  stormMaxS: 20,     // Sturm vom Letzten; dazwischen abgestuft (Werte: Vorschlag Claude)
+  stormMaxS: 26,     // Sturm vom Letzten, 30 % länger als vorher 20 s (Kevin, 07.12.2026: „wenn man letzter ist sollten die anderen 30% länger gegenwind bekommen“); dazwischen abgestuft
   rampS: 2,          // Widerstand steigt und fällt weich, kein Schlag ins Knie
   baseGrade: 1,      // Grundlast am Trainer auf Gegenwind-Strecken: +1 % Steigung (FTMS-Simulation), ab Rennstart und nach dem Sturm.
                      // Ein „Mittelmaß“, damit der Sturm spürbar mehr ist (Kevin, 07.12.2026); der Wert ist ein Vorschlag von Claude.
