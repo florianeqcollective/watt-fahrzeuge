@@ -23,3 +23,7 @@ export function stepDuel(d, dt, ps, pv) {
   }
   return d;
 }
+
+// Boost nach einem Sieg gegen die Achterbahn, gestaffelt nach Platz (Kevin, 07.12.2026: „für den ersten weniger und für den letzten viel mehr“).
+// p01: 0 = Erster, 1 = Letzter. Gibt Dauer in s und Stärke (Faktor wie bei den Aufgaben-Boosts) zurück. Werte: Vorschlag Claude.
+export function duelBoost(p01) { const p = clamp(p01 || 0, 0, 1); return { secs: 2 + 4 * p, k: 0.35 + 0.9 * p }; }

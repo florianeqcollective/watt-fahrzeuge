@@ -26,15 +26,18 @@ export const GW = {
   checkMaxS: 35,
   chanceLast: 0.35,  // Chance pro Wurf für den Letzten
   chanceBehind: 0.12,// Chance pro Wurf für die Mitte (abgestuft nach Platz), der Erste bekommt nie eine
+  busyRetryS: 3,     // wer gerade beschäftigt ist, bekommt den Wurf so viele Sekunden später
   cooldownS: 60,     // Pause nach einer gelösten oder gescheiterten Challenge
   expireCooldownS: 20, // Pause, wenn man das Angebot verfallen lässt
-  stormS: 15,        // Dauer des Sturms (Wunsch Kevin: 15 s)
+  stormS: 15,        // Grunddauer des Sturms (Wunsch Kevin: 15 s); im Rennen hängt sie vom Platz des Auslösers ab, siehe stormDuration
+  stormMinS: 12,     // Sturm vom Zweiten (Kevin, 07.12.2026: „je weiter man hinten ist, desto länger soll der sturm einem entgegenkommen“)
+  stormMaxS: 20,     // Sturm vom Letzten; dazwischen abgestuft (Werte: Vorschlag Claude)
   rampS: 2,          // Widerstand steigt und fällt weich, kein Schlag ins Knie
   baseGrade: 1,      // Grundlast am Trainer auf Gegenwind-Strecken: +1 % Steigung (FTMS-Simulation), ab Rennstart und nach dem Sturm.
                      // Ein „Mittelmaß“, damit der Sturm spürbar mehr ist (Kevin, 07.12.2026); der Wert ist ein Vorschlag von Claude.
   peakGrade: 6,      // zusätzliche Steigung in % am Trainer (FTMS-Simulation) auf dem Höhepunkt
   gameSlow: 0.8,     // im Spiel: Tempo bei gleicher Leistung auf dem Höhepunkt (sonst würde mehr Widerstand im Spiel schneller machen)
-  immuneS: 45,       // wer getroffen wurde, ist so lange danach geschützt (nach Ende des Sturms)
+  immuneS: 10,       // wer getroffen wurde, ist so lange danach geschützt (nach Ende des Sturms); vorher 45 s, dann waren oft alle geschützt (Kevin, 07.12.2026)
 };
 
 // Chance pro Wurf nach Platz (1 = vorn). Der Erste nie, der Letzte am häufigsten.
@@ -61,7 +64,7 @@ export function forceOffer(s, c = GW, type, rng = Math.random) {
   s.phase = 'offer'; s.wait = c.acceptS; s.charge = 0; s.left = 0; return s;
 }
 
-// Ein Schritt. inp: { rank, n, rel } mit rel = aktuelle Leistung / FTP. Gibt Ereignisse zurück:
+// Ein Schritt. inp: { rank, n, rel, busy } mit rel = aktuelle Leistung / FTP, busy = gerade andere Aufgabe oder Achterbahn-Sprint. Gibt Ereignisse zurück:
 // 'offer' (Challenge eingeblendet), 'start' (erstmals im Bereich, ab jetzt läuft das Zeitfenster), 'expire' (Angebot verfallen), 'fail', 'success' (Sturm auslösen)
 export function stepGW(s, dt, inp, rng, c = GW) {
   const ev = [], k = 1 - Math.exp(-dt / c.smoothS);
@@ -70,7 +73,9 @@ export function stepGW(s, dt, inp, rng, c = GW) {
   if (s.phase === 'idle') {
     s.cooldown = Math.max(0, s.cooldown - dt);
     s.untilCheck -= dt;
-    if (s.untilCheck <= 0) {
+    // Nur wer frei ist (keine andere Aufgabe, kein Achterbahn-Sprint), bekommt eine Challenge; sonst wird der Wurf verschoben (Kevin, 07.12.2026)
+    if (s.untilCheck <= 0 && inp.busy) s.untilCheck = c.busyRetryS;
+    else if (s.untilCheck <= 0) {
       s.untilCheck = nextCheck(rng, c);
       if (s.cooldown <= 0 && rng() < offerChance(inp.rank, inp.n, c)) { forceOffer(s, c, null, rng); ev.push('offer'); }
     }
@@ -103,15 +108,23 @@ export function pickTargetsWithStart(riders, attackerId, now, startIds, c = GW) 
 }
 
 // Sturm auf einen Fahrer legen: Ende und Schutzzeit
-export function applyStorm(r, now, c = GW) { r.stormStart = now; r.stormEnd = now + c.stormS; r.immuneUntil = r.stormEnd + c.immuneS; return r; }
+// Sturmdauer nach Platz des Auslösers (1 = vorn, n = Letzter): je weiter hinten, desto länger
+export function stormDuration(rank, n, c = GW) {
+  if (n < 3) return c.stormMaxS;
+  const k = Math.max(0, Math.min(1, (rank - 2) / (n - 2)));
+  return Math.round((c.stormMinS + (c.stormMaxS - c.stormMinS) * k) * 10) / 10;
+}
+
+// Sturm auf einen Fahrer legen: Ende, Dauer und Schutzzeit (len: Dauer in s, Standard stormS)
+export function applyStorm(r, now, c = GW, len = c.stormS) { r.stormStart = now; r.stormLen = len; r.stormEnd = now + len; r.immuneUntil = r.stormEnd + c.immuneS; return r; }
 
 // Stärke 0..1 nach t Sekunden Sturm: weich hoch, halten, weich runter
-export function stormLevel(t, c = GW) {
-  if (t < 0 || t >= c.stormS) return 0;
-  const up = clamp(t / c.rampS, 0, 1), down = clamp((c.stormS - t) / c.rampS, 0, 1), e = Math.min(up, down);
+export function stormLevel(t, c = GW, len = c.stormS) {
+  if (t < 0 || t >= len) return 0;
+  const up = clamp(t / c.rampS, 0, 1), down = clamp((len - t) / c.rampS, 0, 1), e = Math.min(up, down);
   return e * e * (3 - 2 * e);
 }
 // zusätzliche Steigung in % für die FTMS-Simulation
-export const stormGrade = (t, c = GW) => stormLevel(t, c) * c.peakGrade;
+export const stormGrade = (t, c = GW, len = c.stormS) => stormLevel(t, c, len) * c.peakGrade;
 // Faktor auf das Spieltempo bei gleicher Leistung
-export const stormSpeed = (t, c = GW) => 1 - (1 - c.gameSlow) * stormLevel(t, c);
+export const stormSpeed = (t, c = GW, len = c.stormS) => 1 - (1 - c.gameSlow) * stormLevel(t, c, len);

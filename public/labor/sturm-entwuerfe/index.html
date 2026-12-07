@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHATZZZ UP? · 10 Sturm-Entwürfe (Labor)</title>
+<style>
+  @font-face { font-family: "Faster One"; src: url(../party/fonts/faster-one-latin.woff2) format("woff2"); font-display: swap; }
+  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --cy: #48e8ff; --pk: #ff2e9a; --yel: #ffe14a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #2a0f4a 0%, transparent 60%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  header { max-width: 1500px; margin: 0 auto; padding: 24px 22px 6px; }
+  h1 { margin: 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; text-shadow: 0 0 18px rgba(255, 46, 154, .55), 3px 3px 0 #000; }
+  h1 span { color: var(--cy); }
+  .note { color: var(--dim); max-width: 1000px; margin: 6px 0 0; }
+  main { max-width: 1500px; margin: 0 auto; padding: 14px 20px 50px; display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 2.5px solid #000; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line) inset, 5px 5px 0 #000; overflow: hidden; }
+  .card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-bottom: 2.5px solid #000; }
+  .info { padding: 10px 14px 13px; }
+  .info h2 { margin: 0 0 3px; font-size: 17px; }
+  .info h2 b { color: var(--yel); margin-right: 6px; }
+  .info p { margin: 0; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>10 <span>Sturm</span>-Entwürfe</h1>
+  <p class="note">So könnte der Gegenwind-Sturm für den aussehen, der ihn abbekommt: Blick von hinten aufs eigene Fahrzeug, die Wolke kommt einem entgegen. Eigene Entwürfe zur Auswahl, gezeichnet in 2D als Vorschau; der gewählte Stil wird danach im 3D-Rennen umgesetzt. Ohne Ton.</p>
+</header>
+<main id="grid"></main>
+<script>
+const TAU = Math.PI * 2, rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+// ---------- gemeinsame Bausteine: Himmel, Yas-Marina-Abendkulisse, Straße, eigenes Fahrzeug ----------
+function sky(g, w, h, top, bot, hor) { const gr = g.createLinearGradient(0, 0, 0, hor); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, hor); }
+function skyline(g, w, h, hor, col, t) {
+  g.fillStyle = col; for (let i = 0; i < 30; i++) { const x = rnd(i) * w, bw = w * (0.02 + rnd(i, 2) * 0.03), bh = h * (0.04 + rnd(i, 3) * 0.14); g.fillRect(x, hor - bh, bw, bh); }
+  for (let i = 0; i < 8; i++) { const x = rnd(i, 9) * w, s = h * 0.08; g.strokeStyle = col; g.lineWidth = Math.max(2, w / 300); g.beginPath(); g.moveTo(x, hor); g.quadraticCurveTo(x + s * 0.1, hor - s * 0.6, x + s * 0.05, hor - s); g.stroke();
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI - Math.PI + Math.sin(t * 2 + i) * 0.15; g.beginPath(); g.moveTo(x + s * 0.05, hor - s); g.quadraticCurveTo(x + s * 0.05 + Math.cos(a) * s * 0.35, hor - s - s * 0.2, x + s * 0.05 + Math.cos(a) * s * 0.55, hor - s + Math.abs(Math.sin(a)) * s * 0.25); g.stroke(); } }
+}
+function ground(g, w, h, hor, col) { g.fillStyle = col; g.fillRect(0, hor, w, h - hor); }
+function road(g, w, h, hor, t, o = {}) {
+  const asph = o.asph || '#24203a', edge = o.edge || '#48e8ff', edge2 = o.edge2 || '#ff2e9a', speed = o.speed ?? 1;
+  g.fillStyle = asph; g.beginPath(); g.moveTo(w / 2 - w * 0.01, hor); g.lineTo(w / 2 + w * 0.01, hor); g.lineTo(w * 1.1, h); g.lineTo(-w * 0.1, h); g.fill();
+  g.lineWidth = Math.max(2, w / 220); g.strokeStyle = edge; g.beginPath(); g.moveTo(w / 2 - w * 0.01, hor); g.lineTo(-w * 0.1, h); g.stroke(); g.strokeStyle = edge2; g.beginPath(); g.moveTo(w / 2 + w * 0.01, hor); g.lineTo(w * 1.1, h); g.stroke();
+  g.fillStyle = o.dash || '#ffe14a'; const off = (t * 6 * speed) % 1;
+  for (let k = 0; k < 14; k++) { const z1 = 1 + (k + off) * 1.2, z2 = z1 + 0.55, y1 = hor + (h - hor) / z1 * 0.9, y2 = hor + (h - hor) / z2 * 0.9, w1 = w * 0.012 / z1 * 3, w2 = w * 0.012 / z2 * 3; if (y1 > h) continue;
+    g.beginPath(); g.moveTo(w / 2 - w1, y1); g.lineTo(w / 2 + w1, y1); g.lineTo(w / 2 + w2, y2); g.lineTo(w / 2 - w2, y2); g.fill(); }
+}
+// eigenes Fahrzeug von hinten (Comic-Buggy mit Fahrer); back: zurückgedrückt (0..1), lean: Fahrer duckt sich
+function car(g, w, h, t, o = {}) {
+  const s = w / 900, back = o.back || 0, sh = o.shake || 0, x = w / 2 + Math.sin(t * 31) * sh * 4 * s, y = h * (0.8 + back * 0.05) + Math.sin(t * 9) * 2 * s + Math.sin(t * 27) * sh * 3 * s;
+  g.save(); g.translate(x, y); g.rotate(Math.sin(t * 23) * sh * 0.03); g.scale(s * 0.85 * (1 + back * 0.1), s * 0.85 * (1 + back * 0.1)); g.lineWidth = 4; g.strokeStyle = '#07030f'; g.lineJoin = 'round';
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(0, 8, 90, 13, 0, 0, TAU); g.fill();
+  for (const sx of [-66, 66]) { g.fillStyle = '#15121f'; g.beginPath(); g.roundRect(sx - 20, -34, 40, 46, 10); g.fill(); g.stroke(); g.fillStyle = '#3a3550'; for (let k = 0; k < 3; k++) g.fillRect(sx - 14, -26 + k * 11, 28, 4); }
+  g.fillStyle = o.col || '#ff2e9a'; g.beginPath(); g.roundRect(-52, -58, 104, 44, 12); g.fill(); g.stroke();
+  g.fillStyle = '#ff3355'; g.fillRect(-46, -32, 18, 9); g.fillRect(28, -32, 18, 9);
+  g.fillStyle = '#c6ff3d'; g.fillRect(-12, -40, 24, 12); g.strokeRect(-12, -40, 24, 12); g.fillStyle = '#07030f'; g.font = '900 10px system-ui'; g.textAlign = 'center'; g.fillText('1', 0, -31);
+  const lean = o.lean || 0; g.save(); g.translate(0, -58); g.rotate(-lean * 0.25);
+  g.fillStyle = '#2b2a6e'; g.beginPath(); g.roundRect(-22, -42 + lean * 8, 44, 44, 10); g.fill(); g.stroke();
+  g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(0, -56 + lean * 12, 19, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#111'; g.fillRect(-15, -60 + lean * 12, 30, 7);
+  g.restore(); g.restore();
+}
+function vignette(g, w, h, col, a) { const gr = g.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.95); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, col); g.globalAlpha = a; g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+function puff(g, x, y, r, fill, ink = '#07030f', lw = 4) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = fill; g.fill(); g.lineWidth = lw; g.strokeStyle = ink; g.stroke(); }
+function cloudBody(g, cx, cy, s, fill, hi, t, n = 9, wob = 1) {
+  const pts = Array.from({ length: n }, (_, i) => [(i / (n - 1) - 0.5) * 2.2, Math.sin(i * 1.7) * 0.25 - Math.abs(i / (n - 1) - 0.5) * 0.3, 0.42 + rnd(i, 4) * 0.25]);
+  for (const [px, py, pr] of pts) puff(g, cx + px * s, cy + py * s + Math.sin(t * 2 + px) * wob * 3, pr * s * 1.02, '#07030f', '#07030f', 0);
+  for (const [px, py, pr] of pts) puff(g, cx + px * s, cy + py * s + Math.sin(t * 2 + px) * wob * 3, pr * s, fill, fill, 0);
+  if (hi) { g.fillStyle = hi; for (const [px, py, pr] of pts.slice(1, -1)) { g.beginPath(); g.arc(cx + px * s - pr * s * 0.25, cy + py * s - pr * s * 0.35, pr * s * 0.45, 0, TAU); g.fill(); } }
+}
+function eyes(g, cx, cy, s, o = {}) { // böse Augen mit Brauen
+  for (const sd of [-1, 1]) { g.save(); g.translate(cx + sd * s * 0.32, cy); g.rotate(sd * 0.3);
+    g.fillStyle = o.white || '#fff6c8'; g.beginPath(); g.ellipse(0, 0, s * 0.2, s * 0.11, 0, 0, TAU); g.fill(); g.lineWidth = 3; g.strokeStyle = '#07030f'; g.stroke();
+    g.fillStyle = o.pupil || '#ff2040'; g.beginPath(); g.arc(sd * -s * 0.03, s * 0.01, s * 0.06, 0, TAU); g.fill(); g.restore();
+    g.strokeStyle = '#07030f'; g.lineWidth = s * 0.07; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx + sd * s * 0.55, cy - s * 0.2); g.lineTo(cx + sd * s * 0.14, cy - s * 0.1); g.stroke(); }
+}
+function bolt(g, x, y0, y1, w, col = '#fff') { g.save(); g.strokeStyle = col; g.shadowColor = '#b9a4ff'; g.shadowBlur = 20; g.lineWidth = w; g.beginPath(); let x1 = x, y = y0; g.moveTo(x1, y); let i = 0; while (y < y1) { y += 12 + rnd(i++, x) * 20; x1 += (rnd(i, y) - 0.5) * 34; g.lineTo(x1, y); } g.stroke(); g.restore(); }
+function windLines(g, w, h, t, ox, oy, n, col, outline, curl) { // Comic-Windstreifen vom Punkt (ox, oy) auf den Betrachter zu
+  g.lineCap = 'round'; const s = w / 900;
+  for (let i = 0; i < n; i++) { const u = (rnd(i, 2) + t * (0.35 + rnd(i, 3) * 0.3)) % 1, a = (rnd(i, 5) - 0.5) * 2.4 + Math.PI / 2, r0 = u * u * w * 0.9, r1 = r0 + w * 0.08 * (0.3 + u);
+    const pts = []; for (let k = 0; k <= 8; k++) { const rr = r0 + (r1 - r0) * k / 8, wv = Math.sin(k * 0.9 + i + t * 5) * 10 * s * u; pts.push([ox + Math.cos(a) * rr * 1.15 + Math.cos(a + 1.57) * wv, oy + Math.sin(a) * rr * 0.75 + Math.sin(a + 1.57) * wv]); }
+    if (curl && i % 3 === 0) { const [ex, ey] = pts[8], rr = 9 * s * (0.5 + u); for (let k = 0; k <= 8; k++) { const b = -1.57 + k / 8 * 5; pts.push([ex + Math.cos(b) * rr, ey + rr + Math.sin(b) * rr]); } }
+    const lw = (2 + rnd(i, 7) * 3) * s * (0.6 + u * 2), al = Math.min(1, u * 4) * Math.min(1, (1 - u) * 4);
+    for (const [c, k] of outline ? [[outline, 1.9], [col, 1]] : [[col, 1]]) { g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = lw * k; g.beginPath(); pts.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+  } g.globalAlpha = 1;
+}
+function rain(g, w, h, t, n, col, slant = 0.25, len = 0.05) { g.strokeStyle = col; g.lineWidth = Math.max(1, w / 900); g.beginPath(); for (let i = 0; i < n; i++) { const x = ((rnd(i) + t * 0.2 * slant) % 1) * w, y = ((rnd(i, 2) + t * 1.4) % 1) * h; g.moveTo(x, y); g.lineTo(x - w * 0.015 * slant * 4, y + h * len); } g.stroke(); }
+function bubble(g, x, y, txt, s, rot = -0.06) { g.save(); g.translate(x, y); g.rotate(rot); g.font = `400 ${28 * s}px "Faster One", Impact, sans-serif`; const tw = g.measureText(txt).width; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 4; g.beginPath(); g.roundRect(-tw / 2 - 14 * s, -26 * s, tw + 28 * s, 40 * s, 16 * s); g.fill(); g.stroke(); g.beginPath(); g.moveTo(tw * 0.25, 14 * s); g.lineTo(tw * 0.35, 30 * s); g.lineTo(tw * 0.1, 14 * s); g.fill(); g.stroke(); g.fillStyle = '#12061f'; g.textAlign = 'center'; g.fillText(txt, 0, 4 * s); g.restore(); }
+function hudBar(g, w, h, txt, k, col = '#b04aff') { const s = w / 900, bw = 260 * s, x = w / 2 - bw / 2, y = h - 26 * s; g.fillStyle = 'rgba(5,3,18,.8)'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 8 * s, y - 24 * s, bw + 16 * s, 34 * s, 8 * s); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = `800 ${12 * s}px system-ui`; g.textAlign = 'left'; g.fillText(txt, x, y - 9 * s); g.fillStyle = '#1d1740'; g.fillRect(x, y - 4 * s, bw, 8 * s); g.fillStyle = col; g.fillRect(x, y - 4 * s, bw * k, 8 * s); }
+
+// ---------- die 10 Entwürfe ----------
+const D = [
+  { n: 'Gewitterwalze', d: 'Eine dunkle Walzenwolke rollt quer über den Horizont auf dich zu, mit wütendem Gesicht, Böenkragen und Blitzen. Wirkt bedrohlich und groß, bleibt aber comichaft.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#120c24', '#3a2a55', hor); skyline(g, w, h, hor, '#0e0a1c', t); ground(g, w, h, hor, '#0d0b18'); road(g, w, h, hor, t);
+      const cy = h * 0.27 + Math.sin(t * 1.3) * 4 * s; g.fillStyle = '#1a1530'; g.beginPath(); g.ellipse(w / 2, cy + h * 0.06, w * 0.62, h * 0.1, 0, 0, TAU); g.fill();
+      for (let i = 0; i < 9; i++) puff(g, (i / 8) * w * 1.2 - w * 0.1, cy + Math.sin(i * 2 + t) * 6 * s, h * (0.12 + rnd(i) * 0.05), i % 2 ? '#3a3158' : '#2c2546');
+      eyes(g, w / 2, cy, 150 * s); g.fillStyle = '#07030f'; g.beginPath(); g.ellipse(w / 2, cy + 45 * s, 70 * s, 16 * s + Math.abs(Math.sin(t * 9)) * 10 * s, 0, 0, Math.PI); g.fill();
+      if ((t * 0.8) % 1 < 0.08) { bolt(g, w * (0.25 + rnd(Math.floor(t)) * 0.5), cy + h * 0.08, hor, 4 * s); g.fillStyle = 'rgba(230,225,255,.35)'; g.fillRect(0, 0, w, h); }
+      windLines(g, w, h, t, w / 2, cy + h * 0.1, 18, '#e6ecff', '#07030f', false); rain(g, w, h, t, 60, 'rgba(190,200,255,.35)'); car(g, w, h, t, { back: 0.5 + Math.sin(t * 2) * 0.3, shake: 0.6, lean: 0.6 }); vignette(g, w, h, 'rgba(40,0,80,.8)', 0.8); hudBar(g, w, h, 'Gegenwind +6 % · noch 14 s', 0.9); } },
+  { n: 'Pustebacke', d: 'Die Wolke bläht die Backen auf und pustet einen dicken Comic-Windstrahl direkt auf dich. Sehr eindeutig: da bläst jemand gegen dich. Freundlich-frech statt düster.',
+    f(g, w, h, t) { const hor = h * 0.52, s = w / 900; sky(g, w, h, '#3a1466', '#ff7a6a', hor); skyline(g, w, h, hor, '#2a1240', t); ground(g, w, h, hor, '#1a0f2c'); road(g, w, h, hor, t);
+      const cx = w / 2, cy = h * 0.24, puffK = 1 + Math.sin(t * 5) * 0.05; cloudBody(g, cx, cy, 120 * s * puffK, '#e8e4f6', 'rgba(255,255,255,.7)', t, 8, 0.5);
+      for (const sd of [-1, 1]) { g.fillStyle = 'rgba(255,120,150,.6)'; g.beginPath(); g.arc(cx + sd * 70 * s * puffK, cy + 18 * s, 26 * s * puffK, 0, TAU); g.fill(); }
+      eyes(g, cx, cy - 18 * s, 120 * s, { pupil: '#2a1a50' }); g.fillStyle = '#07030f'; g.beginPath(); g.arc(cx, cy + 30 * s, 13 * s, 0, TAU); g.fill();
+      const gr = g.createLinearGradient(0, cy + 30 * s, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,.08)'); g.fillStyle = gr; g.beginPath(); g.moveTo(cx - 10 * s, cy + 36 * s); g.lineTo(cx + 10 * s, cy + 36 * s); g.lineTo(cx + w * 0.3, h); g.lineTo(cx - w * 0.3, h); g.fill();
+      windLines(g, w, h, t, cx, cy + 34 * s, 22, '#ffffff', '#07030f', true); car(g, w, h, t, { back: 0.7 + Math.sin(t * 3) * 0.2, shake: 0.5, lean: 0.8 }); bubble(g, cx - 190 * s, cy - 40 * s, 'PFFFFFF!', s); hudBar(g, w, h, 'Gegenwind +6 % · noch 12 s', 0.75); } },
+  { n: 'Tornado', d: 'Ein Wirbeltrichter mit Augen zieht mitten auf der Straße vor dir her. Trümmer und Papierfetzen kreisen um ihn. Dynamisch, zeigt Bewegung und Drehung.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#2a2238', '#7a6a7a', hor); skyline(g, w, h, hor, '#2a2236', t); ground(g, w, h, hor, '#2a2430'); road(g, w, h, hor, t, { asph: '#2e2a3c' });
+      const tx = w / 2 + Math.sin(t * 0.8) * w * 0.08; for (let i = 0; i < 26; i++) { const u = i / 25, y = h * 0.06 + u * (hor + h * 0.12 - h * 0.06), rw = (1 - u * 0.85) * w * 0.17, ph = t * 6 + i * 0.5; g.strokeStyle = `rgba(${200 - u * 80},${190 - u * 80},${210 - u * 70},.85)`; g.lineWidth = 6 * s; g.beginPath(); g.ellipse(tx + Math.sin(ph * 0.3 + u * 3) * 14 * s, y, rw, rw * 0.22, 0, ph % TAU, ph % TAU + 4.4); g.stroke(); }
+      eyes(g, tx, h * 0.2, 110 * s); for (let i = 0; i < 18; i++) { const a = t * 3 + i, r = (60 + rnd(i) * 140) * s, y = h * (0.2 + rnd(i, 2) * 0.35); g.fillStyle = ['#ff2e9a', '#48e8ff', '#ffe14a', '#c6ff3d'][i % 4]; g.save(); g.translate(tx + Math.cos(a) * r, y + Math.sin(a) * r * 0.2); g.rotate(a * 2); g.fillRect(-6 * s, -4 * s, 12 * s, 8 * s); g.restore(); }
+      windLines(g, w, h, t, tx, hor, 14, '#f0f0ff', '#07030f', true); car(g, w, h, t, { back: 0.6, shake: 0.8, lean: 0.5 }); vignette(g, w, h, 'rgba(30,20,40,.9)', 0.6); hudBar(g, w, h, 'Gegenwind +6 % · noch 17 s', 0.6); } },
+  { n: 'Neon-Sturm', d: 'Passend zur Neon-Optik: eine Wolke aus leuchtenden Konturlinien, pinke und cyanfarbene Blitze, Rasterlinien wie ein Störsignal. Wirkt digital und edel.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#05020f', '#2a0a3a', hor); g.strokeStyle = 'rgba(255,46,154,.25)'; g.lineWidth = 1; for (let i = 0; i < 16; i++) { const y = hor + (h - hor) * Math.pow(i / 15, 2); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      skyline(g, w, h, hor, '#12061f', t); road(g, w, h, hor, t, { asph: '#0a0618' });
+      const cy = h * 0.25; g.save(); g.shadowColor = '#ff2e9a'; g.shadowBlur = 18; g.strokeStyle = '#ff2e9a'; g.lineWidth = 4 * s; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(w / 2 + (i - 3) * 55 * s, cy + Math.sin(i * 1.7 + t * 2) * 12 * s, (48 + rnd(i) * 22) * s, Math.PI, TAU); g.stroke(); } g.shadowColor = '#48e8ff'; g.strokeStyle = '#48e8ff'; g.beginPath(); g.moveTo(w / 2 - 200 * s, cy + 20 * s); g.lineTo(w / 2 + 200 * s, cy + 20 * s); g.stroke();
+      g.fillStyle = '#48e8ff'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(w / 2 + sd * 30 * s, cy - 14 * s); g.lineTo(w / 2 + sd * 75 * s, cy - 26 * s); g.lineTo(w / 2 + sd * 70 * s, cy - 4 * s); g.fill(); } g.restore();
+      if ((t * 1.3) % 1 < 0.1) { bolt(g, w * (0.3 + rnd(Math.floor(t * 1.3)) * 0.4), cy + 24 * s, hor, 3 * s, (Math.floor(t * 1.3) % 2) ? '#ff2e9a' : '#48e8ff'); }
+      windLines(g, w, h, t, w / 2, cy + 20 * s, 20, '#48e8ff', null, false); g.fillStyle = 'rgba(255,255,255,.04)'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
+      car(g, w, h, t, { back: 0.5, shake: 0.4, lean: 0.4, col: '#48e8ff' }); hudBar(g, w, h, 'GEGENWIND +6 % · 13 s', 0.8, '#ff2e9a'); } },
+  { n: 'Sandsturm', d: 'Passt zu Yas Marina: eine orange Sandwand mit Gesicht schiebt sich heran, Sandkörner prasseln, die Sicht wird trüb. Ganz ohne Regen, viel Wind.',
+    f(g, w, h, t) { const hor = h * 0.52, s = w / 900; sky(g, w, h, '#e8a050', '#ffd8a0', hor); skyline(g, w, h, hor, '#b06a3a', t); ground(g, w, h, hor, '#d8a060'); road(g, w, h, hor, t, { asph: '#6a5040', edge: '#ffe14a', edge2: '#ff7a1f' });
+      const gr = g.createLinearGradient(0, 0, 0, hor + h * 0.1); gr.addColorStop(0, 'rgba(160,80,30,.95)'); gr.addColorStop(1, 'rgba(220,140,70,.2)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, hor + h * 0.05); for (let i = 0; i <= 12; i++) g.lineTo(i / 12 * w, h * 0.12 + Math.sin(i * 1.3 + t * 1.5) * h * 0.04); g.lineTo(w, hor + h * 0.05); g.fill();
+      eyes(g, w / 2, h * 0.2, 140 * s, { white: '#ffe7c0', pupil: '#5a1a00' }); g.fillStyle = '#4a1a08'; g.beginPath(); g.ellipse(w / 2, h * 0.27, 50 * s, 8 * s + Math.abs(Math.sin(t * 8)) * 6 * s, 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255,220,160,.8)'; for (let i = 0; i < 260; i++) { const x = ((rnd(i) - t * (0.6 + rnd(i, 3))) % 1 + 1) % 1 * w, y = ((rnd(i, 2) + Math.sin(t + i) * 0.01) % 1) * h; g.fillRect(w - x, y, 2 * s, 1.5 * s); }
+      windLines(g, w, h, t, w / 2, h * 0.3, 16, '#fff2d8', '#7a3a10', true); g.fillStyle = 'rgba(230,160,90,.25)'; g.fillRect(0, 0, w, h); car(g, w, h, t, { back: 0.6, shake: 0.5, lean: 0.7 }); hudBar(g, w, h, 'Sandsturm +6 % · noch 15 s', 0.7, '#ff7a1f'); } },
+  { n: 'Regenwand', d: 'Ein grauer Regenvorhang hängt vor dir, die Straße glänzt nass, Gischt spritzt von den Rädern. Realistischer und ruhiger, die Wolke grummelt nur leise.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#2a2e3a', '#5a6070', hor); skyline(g, w, h, hor, '#2a2e38', t); ground(g, w, h, hor, '#2a2e36'); road(g, w, h, hor, t, { asph: '#3a3e4a' });
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(w / 2, hor); g.lineTo(w * 0.7, h); g.lineTo(w * 0.3, h); g.fill(); cloudBody(g, w / 2, h * 0.17, 170 * s, '#4a4e5e', 'rgba(255,255,255,.08)', t, 10, 0.3);
+      eyes(g, w / 2, h * 0.18, 110 * s, { white: '#d8dce8', pupil: '#202430' }); for (let i = 0; i < 6; i++) { const x = w * (0.15 + i * 0.14); g.fillStyle = 'rgba(160,170,190,.18)'; g.fillRect(x, h * 0.25, w * 0.08, hor - h * 0.25 + h * 0.1); }
+      rain(g, w, h, t, 340, 'rgba(200,210,230,.5)', 0.15, 0.07); for (let i = 0; i < 30; i++) { const a = rnd(i) * Math.PI, r = (20 + ((t * 80 + i * 13) % 60)) * s; g.fillStyle = 'rgba(220,230,255,.45)'; g.beginPath(); g.arc(w / 2 + (i % 2 ? 66 : -66) * s + Math.cos(a) * r, h * 0.9 - Math.sin(a) * r * 0.5, 2 * s, 0, TAU); g.fill(); }
+      windLines(g, w, h, t, w / 2, h * 0.24, 10, 'rgba(255,255,255,.7)', null, false); car(g, w, h, t, { back: 0.4, shake: 0.3, lean: 0.4 }); vignette(g, w, h, 'rgba(10,15,30,.9)', 0.7); hudBar(g, w, h, 'Gegenwind +6 % · noch 16 s', 0.55, '#6a8aff'); } },
+  { n: 'Sturmfaust', d: 'Aus der Wolke wächst eine riesige Wolkenhand, die sich dir flach entgegenstemmt und schiebt. Sehr direkt lesbar als „bremst dich“, mit Augenzwinkern.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#1e1438', '#5a3a6a', hor); skyline(g, w, h, hor, '#1a1030', t); ground(g, w, h, hor, '#140e24'); road(g, w, h, hor, t);
+      cloudBody(g, w / 2, h * 0.14, 150 * s, '#5a4e80', 'rgba(255,255,255,.12)', t, 9); eyes(g, w / 2, h * 0.13, 100 * s);
+      const push = Math.sin(t * 2.4) * 0.5 + 0.5, hx = w / 2, hy = h * (0.42 + push * 0.12), hs = (80 + push * 30) * s; g.fillStyle = '#6a5e94'; g.strokeStyle = '#07030f'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(hx - 40 * s, h * 0.2); g.quadraticCurveTo(hx - 60 * s, hy - hs, hx - hs * 0.6, hy - hs * 0.3); g.lineTo(hx + hs * 0.6, hy - hs * 0.3); g.quadraticCurveTo(hx + 60 * s, hy - hs, hx + 40 * s, h * 0.2); g.fill(); g.stroke();
+      g.beginPath(); g.roundRect(hx - hs * 0.7, hy - hs * 0.4, hs * 1.4, hs * 1.1, hs * 0.35); g.fill(); g.stroke(); for (let k = -1; k <= 2; k++) { g.beginPath(); g.moveTo(hx + k * hs * 0.32 - hs * 0.16, hy - hs * 0.38); g.lineTo(hx + k * hs * 0.32 - hs * 0.16, hy - hs * 0.05); g.stroke(); }
+      windLines(g, w, h, t, hx, hy + hs * 0.4, 16, '#ffffff', '#07030f', true); car(g, w, h, t, { back: 0.4 + push * 0.6, shake: 0.4 + push * 0.4, lean: 0.8 }); bubble(g, w / 2 + 210 * s, h * 0.12, 'HALT!', s, 0.06); hudBar(g, w, h, 'Gegenwind +6 % · noch 11 s', 0.85); } },
+  { n: 'Geisterwirbel', d: 'Mehrere durchsichtige Windgeister mit Gesichtern umkreisen dich und zerren am Fahrzeug, darüber die Sturmwolke. Verspielt, gut für ein Partyspiel.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#0c1a2a', '#2a4a5a', hor); skyline(g, w, h, hor, '#0a1622', t); ground(g, w, h, hor, '#0a1420'); road(g, w, h, hor, t, { asph: '#14202e' });
+      cloudBody(g, w / 2, h * 0.14, 150 * s, '#2e4458', 'rgba(255,255,255,.1)', t, 9); eyes(g, w / 2, h * 0.13, 100 * s, { pupil: '#48e8ff' });
+      for (let i = 0; i < 6; i++) { const a = t * 1.5 + i * TAU / 6, gx = w / 2 + Math.cos(a) * w * 0.3, gy = h * 0.62 + Math.sin(a) * h * 0.18, sc = (0.7 + Math.sin(a) * 0.3) * s;
+        g.save(); g.translate(gx, gy); g.scale(sc, sc); g.globalAlpha = 0.75; g.fillStyle = '#d8f4ff'; g.beginPath(); g.arc(0, 0, 30, Math.PI, TAU); for (let k = 0; k <= 4; k++) g.lineTo(30 - k * 15, 26 + (k % 2) * 10 + Math.sin(t * 8 + k) * 3); g.closePath(); g.fill(); g.globalAlpha = 1; g.fillStyle = '#07030f'; g.beginPath(); g.arc(-10, -6, 5, 0, TAU); g.arc(10, -6, 5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(0, 10, 6, 8 + Math.sin(t * 6 + i) * 3, 0, 0, TAU); g.fill();
+        g.strokeStyle = 'rgba(216,244,255,.5)'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 50, a, a + 1.5); g.stroke(); g.restore(); }
+      windLines(g, w, h, t, w / 2, h * 0.22, 12, '#d8f4ff', null, true); car(g, w, h, t, { back: 0.5, shake: 0.7, lean: 0.5, col: '#ffd21f' }); vignette(g, w, h, 'rgba(0,30,50,.9)', 0.6); hudBar(g, w, h, 'Gegenwind +6 % · noch 18 s', 0.65, '#48e8ff'); } },
+  { n: 'Eissturm', d: 'Eisiger Gegenwind: blaue Wolke mit Eiszapfen, Schneeflocken und Hagelkörner fliegen dir entgegen, Frost kriecht vom Bildrand. Fühlt sich kalt und zäh an.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; sky(g, w, h, '#0a1a3a', '#5a8aba', hor); skyline(g, w, h, hor, '#0e2242', t); ground(g, w, h, hor, '#c8dcf0'); road(g, w, h, hor, t, { asph: '#5a6a80', edge: '#ffffff', edge2: '#9ad8ff', dash: '#ffffff' });
+      cloudBody(g, w / 2, h * 0.15, 150 * s, '#9ab8e0', 'rgba(255,255,255,.4)', t, 9); g.fillStyle = '#dff4ff'; g.strokeStyle = '#07030f'; g.lineWidth = 3; for (let i = 0; i < 11; i++) { const x = w / 2 + (i - 5) * 30 * s, l = (20 + rnd(i) * 26) * s; g.beginPath(); g.moveTo(x - 7 * s, h * 0.2); g.lineTo(x + 7 * s, h * 0.2); g.lineTo(x, h * 0.2 + l); g.fill(); g.stroke(); }
+      eyes(g, w / 2, h * 0.13, 100 * s, { pupil: '#1a4aa0' }); for (let i = 0; i < 120; i++) { const u = (rnd(i) + t * (0.3 + rnd(i, 2) * 0.3)) % 1, a = (rnd(i, 3) - 0.5) * 2.6 + Math.PI / 2, r = u * u * w; const x = w / 2 + Math.cos(a) * r, y = h * 0.22 + Math.sin(a) * r * 0.7, z = (2 + u * 7) * s;
+        g.fillStyle = i % 5 ? 'rgba(255,255,255,.9)' : 'rgba(200,230,255,1)'; g.beginPath(); g.arc(x, y, z * (i % 5 ? 0.5 : 0.8), 0, TAU); g.fill(); }
+      const fr = g.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, h * 0.9); fr.addColorStop(0, 'rgba(220,240,255,0)'); fr.addColorStop(1, 'rgba(220,240,255,.85)'); g.fillStyle = fr; g.fillRect(0, 0, w, h);
+      car(g, w, h, t, { back: 0.5, shake: 0.6, lean: 0.7, col: '#9ad8ff' }); hudBar(g, w, h, 'Eiswind +6 % · noch 15 s', 0.7, '#9ad8ff'); } },
+  { n: 'Comic-Panel', d: 'Pop-Art: Halbtonraster, radiale Speedlines, große Lautmalerei „WUUUSCH!“ und eine lachende Wolke mit Sprechblase. Am lautesten und lustigsten, sehr Party.',
+    f(g, w, h, t) { const hor = h * 0.5, s = w / 900; g.fillStyle = '#ffe14a'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,46,154,.35)'; for (let y = 0; y < h; y += 12 * s) for (let x = (y / (12 * s)) % 2 * 6 * s; x < w; x += 12 * s) { g.beginPath(); g.arc(x, y, 3 * s * (y / h + 0.3), 0, TAU); g.fill(); }
+      g.save(); g.translate(w / 2, h * 0.32); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU + t * 0.4; g.fillStyle = i % 2 ? '#ffffff' : '#ffd21f'; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * w, Math.sin(a) * w); g.lineTo(Math.cos(a + 0.06) * w, Math.sin(a + 0.06) * w); g.fill(); } g.restore();
+      road(g, w, h, hor + h * 0.05, t, { asph: '#2a2a3a', edge: '#07030f', edge2: '#07030f', dash: '#ffffff' }); const cy = h * 0.27, bob = Math.sin(t * 20) * 4 * s; cloudBody(g, w / 2, cy + bob, 130 * s, '#5a4e80', null, t, 8); eyes(g, w / 2, cy - 12 * s + bob, 110 * s);
+      g.fillStyle = '#07030f'; g.beginPath(); g.ellipse(w / 2, cy + 26 * s + bob, 50 * s, 10 * s + Math.abs(Math.sin(t * 20)) * 12 * s, 0, 0, Math.PI); g.fill();
+      g.save(); g.translate(w * 0.24, h * 0.62); g.rotate(-0.15); g.font = `400 ${62 * s}px "Faster One", Impact, sans-serif`; g.lineWidth = 10 * s; g.strokeStyle = '#07030f'; g.strokeText('WUUUSCH!', 0, 0); g.fillStyle = '#ff2e9a'; g.fillText('WUUUSCH!', 0, 0); g.restore();
+      bubble(g, w / 2 + 200 * s, cy - 40 * s, 'HÖHÖHÖ!', s, 0.08); windLines(g, w, h, t, w / 2, cy + 30 * s, 16, '#ffffff', '#07030f', true); car(g, w, h, t, { back: 0.6, shake: 0.6, lean: 0.8 }); hudBar(g, w, h, 'GEGENWIND +6 % · 12 s', 0.8, '#ff2e9a'); } },
+];
+
+// ---------- Karten anlegen und animieren ----------
+const grid = document.getElementById('grid'), cards = D.map((e, i) => {
+  const c = document.createElement('div'); c.className = 'card'; c.innerHTML = `<canvas></canvas><div class="info"><h2><b>${i + 1}</b>${e.n}</h2><p>${e.d}</p></div>`; grid.appendChild(c);
+  return { e, cv: c.querySelector('canvas'), vis: true };
+});
+const io = new IntersectionObserver(es => es.forEach(x => { const k = cards.find(c => c.cv === x.target); if (k) k.vis = x.isIntersecting; })); cards.forEach(c => io.observe(c.cv));
+function frame(now) {
+  const t = now / 1000;
+  for (const c of cards) { if (!c.vis) continue; const r = c.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (c.cv.width !== w || c.cv.height !== h) { c.cv.width = w; c.cv.height = h; }
+    const g = c.cv.getContext('2d'); g.save(); try { c.e.f(g, w, h, t); } catch (err) { console.error(c.e.n, err); } g.restore(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__sturm = { draw: (i, t) => { const c = cards[i]; c.e.f(c.cv.getContext('2d'), c.cv.width, c.cv.height, t); } };
+</script>
+</body>
+</html>

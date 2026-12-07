@@ -184,7 +184,7 @@ export function yasScenery(env) {
     // Hotel mit Leuchtgitter über der Strecke
     { const hi = ci(C.hotel), p = PTS[hi], l = LEFT[hi], yaw = yawAt(hi), y = HS[hi], along = V(-Math.sin(yaw), 0, -Math.cos(yaw));
       [1, -1].forEach(s => { const o = s * (RUN + 13), x = p.x + l.x * o, z = p.z + l.z * o; facBox(20, 34, 80, 'hotel', x, y - 0.3, z, yaw); placed.push([x, z, 45]);
-        const podium = new T.Mesh(new T.BoxGeometry(26, 6, 90), lam(0xe8e0ea)); podium.position.set(x, y + 3, z); podium.rotation.y = yaw; group.add(podium); });
+        const po = s * (RUN + 17), podium = new T.Mesh(new T.BoxGeometry(22, 6, 56), lam(0xe8e0ea)); podium.position.set(p.x + l.x * po, y + 3, p.z + l.z * po); /* kürzer und weiter außen: der 90-m-Sockel ragte in der Kurve in die Fahrbahn (Hinweis Kevin, 07.12.2026) */ podium.rotation.y = yaw; group.add(podium); });
       const br = new T.Mesh(new T.BoxGeometry(2 * (RUN + 24), 5, 24), lam(0xd8d0e0)); br.position.set(p.x, y + 15.5, p.z); br.rotation.y = yaw; group.add(br);
       const brU = new T.Mesh(new T.PlaneGeometry(2 * (RUN + 24), 24).rotateX(Math.PI / 2), flat({ map: ctex(256, 64, (x, w, h) => { x.fillStyle = '#20182e'; x.fillRect(0, 0, w, h); x.fillStyle = '#2fd5ff'; for (let k = 8; k < w; k += 24) x.fillRect(k, 6, 10, h - 12); }) })); brU.position.set(p.x, y + 12.95, p.z); brU.rotation.y = yaw; group.add(brU);
       const gt = ctex(128, 128, (x, w, h) => { x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w, h / 2); x.lineTo(w / 2, h); x.lineTo(0, h / 2); x.closePath(); x.stroke(); x.fillStyle = 'rgba(255,255,255,.08)'; x.fill(); }, 30, 9);

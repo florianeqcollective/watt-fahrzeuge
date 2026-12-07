@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { speedAt, startDuel, stepDuel, DUEL_REL } from '../public/labor/party/duel.js';
+import { speedAt, startDuel, stepDuel, DUEL_REL, duelBoost } from '../public/labor/party/duel.js';
 
 const DT = 1 / 60;
 // Spieler fährt mit festem Anteil der FTP; Tempo wie im Spiel (vereinfacht: beschleunigt mit 4,8 m/s² auf das Zieltempo)
@@ -28,5 +28,13 @@ describe('Sprint gegen die Achterbahn', () => {
   it('Ergebnis mit Vorsprung in Sekunden, danach noch kurz sichtbar', () => {
     const d = race(1.8); expect(d.margin).toBeGreaterThan(0); expect(d.show).toBeGreaterThan(0);
     const show = d.show; stepDuel(d, 1, 0, 0); expect(d.show).toBeCloseTo(show - 1, 6);
+  });
+});
+
+describe('Boost nach Sieg gegen die Achterbahn', () => {
+  it('der Erste bekommt wenig, der Letzte viel', () => {
+    const a = duelBoost(0), z = duelBoost(1), m = duelBoost(0.5);
+    expect(z.secs).toBeGreaterThan(m.secs); expect(m.secs).toBeGreaterThan(a.secs);
+    expect(z.k).toBeGreaterThan(2 * a.k);
   });
 });

@@ -94,13 +94,13 @@ export class GwRace {
     if (e.kind === 'gw-offer' && me) Sfx.jingle();
     else if (e.kind === 'gw-expire' && me) { Sfx.fail(); this.card = { kind: 'bad', until: t + 3, ico: '⌛', t: 'ZU SPÄT', big: 'Challenge verfallen', sub: 'Die nächste kommt zufällig.' }; }
     else if (e.kind === 'gw-fail' && me) { Sfx.fail(); this.card = { kind: 'bad', until: t + 3.5, ico: '💨', t: 'PUFFER AUFGEBRAUCHT', big: 'Kein Sturm diesmal', sub: 'Nächste Chance kommt zufällig, frühestens in 60 s.' }; }
-    else if (e.kind === 'gw-success') { if (me) { Sfx.success(); const tg = e.data.targets; this.card = tg.length ? { kind: 'good', until: t + 4, ico: '🌪️', t: 'GESCHAFFT', big: 'Sturm ist unterwegs!', sub: 'Trifft: ' + tg.map(q => q.name).join(', ') } : { kind: 'good', until: t + 4, ico: '🏁', t: 'GESCHAFFT', big: 'Niemand mehr vor dir', sub: 'Du hast alle überholt, der Sturm verpufft.' }; } if (e.data.targets.length) Sfx.whoosh(); }
+    else if (e.kind === 'gw-success') { if (me) { Sfx.success(); const tg = e.data.targets; this.card = tg.length ? { kind: 'good', until: t + 4, ico: '🌪️', t: 'GESCHAFFT', big: 'Sturm ist unterwegs!', sub: 'Trifft: ' + tg.map(q => q.name).join(', ') + (e.data.len ? ' · ' + Math.round(e.data.len) + ' s lang' : '') } : { kind: 'good', until: t + 4, ico: '🏁', t: 'GESCHAFFT', big: 'Der Sturm verpufft', sub: 'Grund: ' + (e.data.why || 'niemand mehr vor dir') + '.' }; } if (e.data.targets.length) Sfx.whoosh(); }
     else if (e.kind === 'gw-hit' && me) { this.laughAt = t; this.flash = 1; Sfx.laugh(); Sfx.thunder(0.9); }
   }
   // Pro Bild vor dem Zeichnen (nach Kamera): Effekte setzen, Fahrzeuge im Sturm zurückdrücken
   frame(dt, renderer) {
     if (!this.on) return; const R = this.race, P = this.player, t = R.t, cam = this.camera;
-    const lvOf = r => (R.inStorm(r) ? stormLevel(t - r.stormStart) : 0), k = lvOf(P), stT = t - P.stormStart;
+    const lvOf = r => (R.inStorm(r) ? stormLevel(t - r.stormStart, GW, r.stormLen) : 0), k = lvOf(P), stT = t - P.stormStart;
     // Fahrzeuge im Sturm: in Böen zurück und leicht seitlich, Nase hoch; Regenwolke über den anderen
     for (const r of R.R) {
       const rig = this.rigs[r.id], lv = lvOf(r), m = this.minis[r.id]; if (!rig) continue;
@@ -145,7 +145,7 @@ export class GwRace {
     if (k > 0) { Sfx.windStart(); Sfx.setWind(k); } else if (Sfx.windNode) Sfx.windStop();
     // Trainer: Grundlast plus Sturm, alle 0,5 s nachführen (auch wenn erst im Rennen mit Steuerung gekoppelt wird)
     const tr = this.trainer;
-    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = Math.round((GW.baseGrade + (R.inStorm(P) ? stormGrade(stT) : 0)) * 10) / 10; if (this.simT <= 0 && g !== this.simLast) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
+    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = Math.round((GW.baseGrade + (R.inStorm(P) ? stormGrade(stT, GW, P.stormLen) : 0)) * 10) / 10; if (this.simT <= 0 && g !== this.simLast) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
     this.hud(k, stT, show);
   }
   hud(k, stT, show) {
@@ -157,7 +157,7 @@ export class GwRace {
     const on = R.inStorm(P);
     d.storm.classList.toggle('on', on && stT < 2.6); if (on) d.stormS.textContent = 'von ' + (P.stormFrom ? P.stormFrom.name : '?') + '! Dein Widerstand steigt';
     d.res.classList.toggle('on', on);
-    if (on) { const gr = stormGrade(stT); d.resT.textContent = `Gegenwind +${fmt(gr)} % · noch ${Math.ceil(GW.stormS - stT)} s`; d.resB.style.width = (gr / GW.peakGrade) * 100 + '%'; d.resS.textContent = this.trainer && this.trainer.connected && this.trainer.cp ? 'am Trainer spürbar' : 'nur im Spiel (Trainer ohne Steuerung)'; }
+    if (on) { const gr = stormGrade(stT, GW, P.stormLen); d.resT.textContent = `Gegenwind +${fmt(gr)} % · noch ${Math.ceil((P.stormLen || GW.stormS) - stT)} s`; d.resB.style.width = (gr / GW.peakGrade) * 100 + '%'; d.resS.textContent = this.trainer && this.trainer.connected && this.trainer.cp ? 'am Trainer spürbar' : 'nur im Spiel (Trainer ohne Steuerung)'; }
     const bOn = show && t - this.laughAt > 0.25 && t - this.laughAt < 3.4; d.bub.classList.toggle('on', bOn);
     if (bOn) { const p = this.evil.face.localToWorld(new T.Vector3(-6.5, 3.4, 0)).project(this.camera); d.bub.style.left = ((p.x + 1) / 2 * 100) + '%'; d.bub.style.top = ((1 - p.y) / 2 * 100) + '%'; }
   }
