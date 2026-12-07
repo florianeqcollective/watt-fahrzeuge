@@ -13,14 +13,14 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // Tageslauf. fogN/fogF in Metern (die Weltreise hat Sichtweiten bis 40 km).
 export const KEYS = [
-  { at: 0.00, name: 'Morgennebel', clock: '06:40', elev: 3, az: -70, fogN: 15, fogF: 1300, cover: 0.25, rain: 0, wet: 0.3, night: 0, exp: 1.2, sunI: 0.75, sunC: 0xffb070, zen: 0x6a8ab8, hor: 0xf0c8a0, hemi: 0.9, bow: 0 },
-  { at: 0.15, name: 'Klarer Vormittag', clock: '10:15', elev: 38, az: -30, fogN: 900, fogF: 42000, cover: 0.3, rain: 0, wet: 0, night: 0, exp: 1.0, sunI: 1.0, sunC: 0xfff2e0, zen: 0x3f74c0, hor: 0xbcd6ee, hemi: 1.0, bow: 0 },
-  { at: 0.32, name: 'Gewitter zieht auf', clock: '15:30', elev: 30, az: 10, fogN: 400, fogF: 14000, cover: 0.85, rain: 0, wet: 0, night: 0, exp: 1.1, sunI: 0.55, sunC: 0xffe6c0, zen: 0x4a5a70, hor: 0x9aa4b0, hemi: 0.8, bow: 0 },
-  { at: 0.42, name: 'Starkregen', clock: '16:05', elev: 26, az: 20, fogN: 60, fogF: 2600, cover: 1.0, rain: 1, wet: 1, night: 0, exp: 1.3, sunI: 0.2, sunC: 0xd0d8e0, zen: 0x2e3640, hor: 0x5e6670, hemi: 0.7, bow: 0 },
-  { at: 0.55, name: 'Abendsonne nach dem Regen', clock: '19:20', elev: 8, az: 60, fogN: 500, fogF: 20000, cover: 0.45, rain: 0, wet: 0.8, night: 0, exp: 1.05, sunI: 0.9, sunC: 0xffa050, zen: 0x4a6aa0, hor: 0xffb880, hemi: 0.7, bow: 1 },
-  { at: 0.70, name: 'Blaue Stunde', clock: '21:10', elev: -4, az: 80, fogN: 300, fogF: 12000, cover: 0.3, rain: 0, wet: 0.4, night: 0.6, exp: 1.25, sunI: 0.12, sunC: 0x8090ff, zen: 0x101a3a, hor: 0x4a4a78, hemi: 0.45, bow: 0 },
-  { at: 0.84, name: 'Sternennacht', clock: '23:30', elev: -18, az: 100, fogN: 200, fogF: 8000, cover: 0.15, rain: 0, wet: 0.2, night: 1, exp: 1.25, sunI: 0.06, sunC: 0x6a80c0, zen: 0x03060f, hor: 0x141c30, hemi: 0.3, bow: 0 },
-  { at: 1.00, name: 'Morgennebel', clock: '06:40', elev: 3, az: -70, fogN: 15, fogF: 1300, cover: 0.25, rain: 0, wet: 0.3, night: 0, exp: 1.2, sunI: 0.75, sunC: 0xffb070, zen: 0x6a8ab8, hor: 0xf0c8a0, hemi: 0.9, bow: 0 },
+  { at: 0.00, name: 'Morgennebel', clock: '06:40', elev: 3, az: -70, fogN: 15, fogF: 1300, cover: 0.25, rain: 0, wet: 0.3, night: 0, exp: 1.2, sunI: 0.75, sunC: 0xffb070, zen: 0x6a8ab8, hor: 0xf0c8a0, hemi: 0.9, bow: 0, wind: 0.15 },
+  { at: 0.15, name: 'Klarer Vormittag', clock: '10:15', elev: 38, az: -30, fogN: 900, fogF: 42000, cover: 0.3, rain: 0, wet: 0, night: 0, exp: 1.0, sunI: 1.0, sunC: 0xfff2e0, zen: 0x3f74c0, hor: 0xbcd6ee, hemi: 1.0, bow: 0, wind: 0.35 },
+  { at: 0.32, name: 'Gewitter zieht auf', clock: '15:30', elev: 30, az: 10, fogN: 400, fogF: 14000, cover: 0.85, rain: 0, wet: 0, night: 0, exp: 1.1, sunI: 0.55, sunC: 0xffe6c0, zen: 0x4a5a70, hor: 0x9aa4b0, hemi: 0.8, bow: 0, wind: 0.9 },
+  { at: 0.42, name: 'Starkregen', clock: '16:05', elev: 26, az: 20, fogN: 60, fogF: 2600, cover: 1.0, rain: 1, wet: 1, night: 0, exp: 1.3, sunI: 0.2, sunC: 0xd0d8e0, zen: 0x2e3640, hor: 0x5e6670, hemi: 0.7, bow: 0, wind: 1.3 },
+  { at: 0.55, name: 'Abendsonne nach dem Regen', clock: '19:20', elev: 8, az: 60, fogN: 500, fogF: 20000, cover: 0.45, rain: 0, wet: 0.8, night: 0, exp: 1.05, sunI: 0.9, sunC: 0xffa050, zen: 0x4a6aa0, hor: 0xffb880, hemi: 0.7, bow: 1, wind: 0.3 },
+  { at: 0.70, name: 'Blaue Stunde', clock: '21:10', elev: -4, az: 80, fogN: 300, fogF: 12000, cover: 0.3, rain: 0, wet: 0.4, night: 0.6, exp: 1.6, sunI: 0.12, sunC: 0x8090ff, zen: 0x101a3a, hor: 0x4a4a78, hemi: 0.45, bow: 0, wind: 0.15 },
+  { at: 0.84, name: 'Sternennacht', clock: '23:30', elev: -18, az: 100, fogN: 200, fogF: 8000, cover: 0.15, rain: 0, wet: 0.2, night: 1, exp: 1.25, sunI: 0.06, sunC: 0x6a80c0, zen: 0x03060f, hor: 0x141c30, hemi: 0.3, bow: 0, wind: 0.1 },
+  { at: 1.00, name: 'Morgennebel', clock: '06:40', elev: 3, az: -70, fogN: 15, fogF: 1300, cover: 0.25, rain: 0, wet: 0.3, night: 0, exp: 1.2, sunI: 0.75, sunC: 0xffb070, zen: 0x6a8ab8, hor: 0xf0c8a0, hemi: 0.9, bow: 0, wind: 0.15 },
 ];
 
 const NOISE = `float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -57,7 +57,7 @@ function windowMask(rows) {
 }
 
 export function setupKino(ctx) {
-  const { scene, camera, sun, hemi, sky, cloudG, HIGH, MAT, MAT_HOUSE, MAT_CITY, rainM, settings } = ctx;
+  const { scene, camera, sun, hemi, sky, cloudG, HIGH, MAT, MAT_HOUSE, MAT_CITY, rainM, settings, traffic, save, onSave } = ctx;
   const QS = new URLSearchParams(location.search);
   const K = { on: true, period: Number(QS.get('kinozeit')) || 2400, phase0: Number(QS.get('tageszeit') || 0.02), camOn: true, st: {}, t: 0 };
 
@@ -147,6 +147,54 @@ export function setupKino(ctx) {
     g.visible = false; lampG.add(g); return g;
   });
 
+  // ---- Nasse Straße: Pfützen spiegeln den Himmel, Regentropfen kräuseln sie ----
+  const roadU = { uWet: { value: 0 }, uRefl: { value: new T.Color() }, uRain: { value: 0 }, uTime: { value: 0 } };
+  if (MAT && MAT.road) {
+    MAT.road.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, roadU);
+      sh.vertexShader = 'varying vec3 vRw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRw = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = `uniform float uWet; uniform vec3 uRefl; uniform float uRain; uniform float uTime; varying vec3 vRw;
+        float rh(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
+        float rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1.0, 0.0)), f.x), mix(rh(i + vec2(0.0, 1.0)), rh(i + vec2(1.0, 1.0)), f.x), f.y); }
+        ` + sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          float pn = rn(vRw.xz * 0.22) * 0.65 + rn(vRw.xz * 0.9) * 0.35;
+          float puddle = smoothstep(0.62, 0.67, pn) * smoothstep(0.15, 0.6, uWet);
+          float ripple = uRain * step(0.985, rh(floor(vRw.xz * 6.0) + floor(uTime * 8.0)));
+          roughnessFactor = mix(roughnessFactor, 0.16 + ripple * 0.25, puddle);
+          diffuseColor.rgb *= mix(1.0, 0.25, puddle);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+          totalEmissiveRadiance += uRefl * (puddle * 0.22 + uWet * 0.03) * (0.05 + fres * 0.8);`);
+    };
+    MAT.road.needsUpdate = true;
+  }
+  // ---- Wind: Laub, Nadeln und Grasbüschel wiegen sich, im Gewitter kräftig ----
+  const windU = { uT: { value: 0 }, uW: { value: 0.3 } };
+  [MAT && MAT.leaves, MAT && MAT.needles, MAT && MAT.tuft].forEach((m, idx) => {
+    if (!m) return;
+    const amp = idx === 2 ? 0.25 : 0.035;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, windU);
+      sh.vertexShader = 'uniform float uT; uniform float uW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.04;
+          float k = max(position.y, 0.0) * ${amp.toFixed(3)} * (0.3 + uW) * (0.7 + 0.3 * sin(uT * 0.6 + ph * 3.0));
+          transformed.x += sin(uT * (1.2 + uW) + ph) * k; transformed.z += cos(uT * 0.9 + ph * 1.3) * k * 0.6;
+        #endif`);
+    };
+    m.needsUpdate = true;
+  });
+  // ---- Gegenverkehr: Scheinwerfer, Rücklichter und Lichtkegel bei Nacht und Regen ----
+  const headMat = new T.MeshBasicMaterial({ color: new T.Color(0, 0, 0), fog: false }), tailMat = new T.MeshBasicMaterial({ color: new T.Color(0, 0, 0), fog: false });
+  const beamMat = new T.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,240,210,0.9)'); gr.addColorStop(1, 'rgba(255,240,210,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(20, 128); g.lineTo(44, 128); g.lineTo(64, 0); g.lineTo(0, 0); g.fill(); return new T.CanvasTexture(c); })(), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+  (traffic || []).forEach(tr => {
+    const lg = new T.Group(), sg = new T.SphereGeometry(0.13, 8, 6);
+    for (const x of [-0.62, 0.62]) { const h = new T.Mesh(sg, headMat); h.position.set(x, 0.65, 2.25); lg.add(h); const r = new T.Mesh(sg, tailMat); r.position.set(x, 0.75, -2.25); r.scale.setScalar(0.8); lg.add(r); }
+    const beam = new T.Mesh(new T.PlaneGeometry(5, 16), beamMat); beam.rotation.x = -Math.PI / 2; beam.position.set(0, -0.25, 10.5); lg.add(beam);
+    tr.g.add(lg);
+  });
+
   // ---- Fahrerin ----
   const rider = makeRider(riderKit(settings && settings.color ? new T.Color(settings.color).getHex() : undefined), { number: 1 });
   rider.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -159,7 +207,8 @@ export function setupKino(ctx) {
     .ki-cap span{display:block;font:600 12px system-ui,sans-serif;letter-spacing:.3em;opacity:.85}.ki-cap b{display:block;font:400 28px/1.2 Georgia,serif}.ki-cap em{font:italic 14px Georgia,serif;opacity:.85}`;
   document.head.appendChild(css);
   const barT = document.createElement('div'), barB = document.createElement('div'), cap = document.createElement('div');
-  barT.className = 'ki-bar t'; barB.className = 'ki-bar b'; cap.className = 'ki-cap'; cap.innerHTML = '<span></span><b></b><em></em>';
+  barT.className = 'ki-bar t'; barB.className = 'ki-bar b'; cap.className = 'ki-cap'; cap.innerHTML = '<span></span><b></b><em></em><i class="ki-next"></i><i class="ki-streak"></i>';
+  const capNext = cap.children[3], capStreak = cap.children[4];
   document.body.append(barT, barB, cap);
 
   // ---- Nachbearbeitung (ersetzt die Farbabstimmung der Stufe Hoch) ----
@@ -178,6 +227,48 @@ export function setupKino(ctx) {
         gl_FragColor = vec4(c, 1.0); }`,
   };
   K.grade = grade;
+
+  // ---- Dranbleiben: Momente fürs Reisealbum, Zone-2-Serie mit Meilensteinen, Wettervorschau ----
+  const MOMENTS = { morgen: '🌅 Morgennebel', gewitter: '⚡ Gewitter', regenbogen: '🌈 Regenbogen', abendrot: '🌇 Abendsonne', sterne: '✨ Sternennacht', gluehwurm: '🪲 Glühwürmchen' };
+  const album = (save && save.kinoAlbum) || []; if (save) save.kinoAlbum = album;
+  const toastEl = document.createElement('div'); toastEl.className = 'ki-toast'; document.body.appendChild(toastEl);
+  const css2 = document.createElement('style');
+  css2.textContent = `.ki-toast{position:fixed;left:50%;top:138px;transform:translate(-50%,-10px);z-index:3;pointer-events:none;opacity:0;transition:opacity .6s,transform .6s;background:rgba(14,16,22,.78);backdrop-filter:blur(6px);color:#fff;border:1px solid rgba(255,210,120,.55);border-radius:14px;padding:10px 18px;text-align:center;font:600 15px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+    .ki-toast.on{opacity:1;transform:translate(-50%,0)} .ki-toast small{display:block;font:500 12px system-ui;opacity:.75;margin-top:2px}
+    .ki-cap .ki-next{display:block;font:500 12px system-ui,sans-serif;font-style:normal;opacity:.8;margin-top:4px;letter-spacing:.02em} .ki-cap .ki-streak{display:inline-block;font-style:normal;margin-top:4px;font:700 12px system-ui;background:rgba(70,211,107,.22);border:1px solid rgba(70,211,107,.6);border-radius:99px;padding:2px 9px}`;
+  document.head.appendChild(css2);
+  let toastT = 0, rewardT = 0, rideT = 0; const hold = {};
+  const toast = (big, small) => { toastEl.innerHTML = `${big}<small>${small || ''}</small>`; toastEl.classList.add('on'); toastT = 6; };
+  const collect = (key, place) => {
+    if (album.some(a => a.k === key)) return;
+    album.push({ k: key, ort: place || '', tag: new Date().toLocaleDateString('de-DE') });
+    toast(`📸 Moment gesammelt: ${MOMENTS[key]}`, `${place ? place + ' · ' : ''}${album.length} von ${Object.keys(MOMENTS).length} im Reisealbum`);
+    rewardT = 9; K.rewardKind = 'sky'; if (onSave) onSave();
+  };
+  const seen = (key, cond, dt, place) => { hold[key] = cond ? (hold[key] || 0) + dt : 0; if (hold[key] > 8 && rideT > 60) collect(key, place); };
+  let streak = 0, outT = 0, nextMs = 0;
+  const MS = [5, 10, 20, 30, 45, 60, 90, 120];
+  K.engage = (dt, f, s, ph, A, B) => {
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove('on'); }
+    if (rewardT > 0) rewardT -= dt;
+    const place = f.townName || f.nextTown || '';
+    if (!f.paused) {
+      rideT += dt;
+      seen('morgen', s.name === 'Morgennebel' && s.fogF < 3000, dt, place);
+      seen('gewitter', s.rain > 0.5 && K.lastFlash > 0 && K.t - K.lastFlash < 10, dt, place);
+      seen('regenbogen', s.bow > 0.6, dt, place);
+      seen('abendrot', s.name.startsWith('Abendsonne') && s.bow < 0.3, dt, place);
+      seen('sterne', s.night > 0.9, dt, place);
+      seen('gluehwurm', s.night > 0.7 && s.rain < 0.1, dt, place);
+    }
+    const r = f.watts && f.ftp ? f.watts / f.ftp : 0, z2 = r >= 0.55 && r < 0.76 && !f.paused;
+    if (z2) { streak += dt; outT = 0; } else if (!f.paused) { outT += dt; if (outT > 15) { streak = 0; nextMs = 0; } }
+    if (nextMs < MS.length && streak >= MS[nextMs] * 60) { toast(`🔥 ${MS[nextMs]} Minuten Zone 2 am Stück`, 'Genau richtig für die Grundlage. Weiter so!'); rewardT = 9; K.rewardKind = 'front'; nextMs++; }
+    let next = '';
+    if (!(f.WX && f.WX.on && f.WX.ok)) { const min = Math.max(1, Math.round((B.at - ph) * K.period / 60)); next = `In ${min} Min.: ${B.name}`; }
+    K.capExtra = { next, streak: streak >= 60 ? `🔥 Zone-2-Serie ${Math.floor(streak / 60)}:${String(Math.floor(streak % 60)).padStart(2, '0')}` : '' };
+    K.reward = rewardT > 0;
+  };
 
   // ---- Verhalten der Fahrerin (ohne Sprint): Wiegetritt am Berg und bei viel Leistung, Hocke bergab, Trinken, Umschauen, Winken ----
   const env = (x, a, b, e = 0.6) => sm(a, a + e, x) * (1 - sm(b - e, b, x));
@@ -204,12 +295,14 @@ export function setupKino(ctx) {
   K.camera = (dt, f) => { // f: { s, pos(s, lateral) -> Vector3 in Szenenkoordinaten, yawActive }
     if (!K.camOn || f.yawActive) return null;
     const cyc = SHOTS.reduce((a, s) => a + s.d, 0); let tt = K.t % cyc, i = 0; while (tt > SHOTS[i].d) { tt -= SHOTS[i].d; i++; }
-    const S = SHOTS[i], cut = i !== shotI; shotI = i;
+    let S = SHOTS[i]; if (K.reward) { S = { kind: K.rewardKind || 'front' }; i = 99; }
+    const cut = i !== shotI; shotI = i;
     const R = f.pos(f.s, -1.7), up = new T.Vector3(0, 1, 0);
     let p, l;
     if (S.kind === 'follow') return { kind: 'follow', cut };
     if (S.kind === 'side') { p = f.pos(f.s + 1, -7.5).add(up.clone().multiplyScalar(1.1)); l = R.clone().add(new T.Vector3(0, 1.0, 0)); }
     else if (S.kind === 'front') { p = f.pos(f.s + 7, -0.4).add(up.clone().multiplyScalar(1.5)); l = R.clone().add(new T.Vector3(0, 1.2, 0)); }
+    else if (S.kind === 'sky') { p = f.pos(f.s - 9, -2.6).add(up.clone().multiplyScalar(2.2)); l = f.pos(f.s + 120, -1.7).add(up.clone().multiplyScalar(26)); }
     else if (S.kind === 'drone') { p = f.pos(f.s + 28, 9).add(up.clone().multiplyScalar(16)); l = f.pos(f.s - 40, -1.7).add(new T.Vector3(0, 4, 0)); }
     else { if (cut || !fixed) { fixed = f.pos(f.s + 55, -8.5).add(up.clone().multiplyScalar(1.4)); } p = fixed.clone(); l = R.clone().add(new T.Vector3(0, 1, 0)); }
     return { kind: S.kind, cut, p, l };
@@ -226,13 +319,14 @@ export function setupKino(ctx) {
     else ph = (K.phase0 + K.t / K.period) % 1;
     let i = 0; while (KEYS[i + 1].at < ph) i++;
     const A = KEYS[i], B = KEYS[i + 1], k = sm(0, 1, (ph - A.at) / (B.at - A.at));
-    const s = {}; for (const key of ['elev', 'az', 'fogN', 'fogF', 'cover', 'rain', 'wet', 'night', 'exp', 'sunI', 'hemi', 'bow']) s[key] = lerp(A[key], B[key], k);
+    const s = {}; for (const key of ['elev', 'az', 'fogN', 'fogF', 'cover', 'rain', 'wet', 'night', 'exp', 'sunI', 'hemi', 'bow', 'wind']) s[key] = lerp(A[key], B[key], k);
     s.name = k < 0.5 ? A.name : B.name; s.clock = k < 0.5 ? A.clock : B.clock;
     if (WX && WX.on && WX.ok) { // echtes Wetter: Regen, Bewölkung und Nebel kommen von der Wetterabfrage
       s.rain = WX.rain ? 1 : 0; s.cover = Math.max(s.cover * 0.5, WX.ov); s.wet = Math.max(s.wet, WX.rain); if (WX.fog) { s.fogN = 20; s.fogF = 900; } if (WX.rain) { s.fogN = 80; s.fogF = 3000; }
-      s.name = WX.txt || s.name; s.bow = 0; const d = new Date(); s.clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      s.name = WX.txt || s.name; s.bow = 0; s.wind = Math.min(1.5, (WX.wind || 0) / 30); const d = new Date(); s.clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     }
     K.state = s;
+    K.engage(dt, f, s, ph, A, B);
     const el = s.elev * Math.PI / 180, az = s.az * Math.PI / 180;
     sunV.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     if (s.bow > 0.001) { const fw = new T.Vector3(); camera.getWorldDirection(fw); fw.y = 0; fw.normalize(); const hz = new T.Vector3(sunV.x, 0, sunV.z).normalize().lerp(fw.negate(), s.bow).normalize(); const ce = Math.cos(el); sunV.set(hz.x * ce, Math.sin(el), hz.z * ce).normalize(); }
@@ -246,14 +340,20 @@ export function setupKino(ctx) {
     const night = s.night > 0.55; if (night !== wasNight) { scene.environment = night ? null : envDay; wasNight = night; }
     // Regen und nasse Straße
     if (rainM) { rainM.visible = s.rain > 0.15; rainM.material.opacity = 0.75 * s.rain; }
-    if (MAT && MAT.road) { MAT.road.roughness = lerp(0.9, 0.3, s.wet); MAT.road.color.copy(lin(0x6a6d73)).multiplyScalar(lerp(1, 0.65, s.wet)); }
+    if (MAT && MAT.road) { MAT.road.roughness = lerp(0.9, 0.45, s.wet); MAT.road.color.copy(lin(0x6a6d73)).multiplyScalar(lerp(1, 0.65, s.wet)); }
     // Blitze im Gewitter
-    if (s.rain > 0.5 && K.t > nextFlash) { flashT = K.t; nextFlash = K.t + 4 + Math.random() * 6; bolt.userData.strike(); }
+    if (s.rain > 0.5 && K.t > nextFlash) { flashT = K.t; K.lastFlash = K.t; nextFlash = K.t + 4 + Math.random() * 6; bolt.userData.strike(); }
     const fl = flashT > 0 ? Math.max(0, 1 - (K.t - flashT) * 6) * (0.6 + 0.4 * Math.sin((K.t - flashT) * 60)) : 0;
-    skyU.flash.value = fl; bolt.visible = fl > 0.2; grade.uniforms.flash.value = fl * 0.6;
+    K.flashing = fl > 0.2; skyU.flash.value = fl; bolt.visible = fl > 0.2; grade.uniforms.flash.value = fl * 0.6;
     // Regenbogen
     bowG.visible = s.bow * (1 - s.cover * 0.5) > 0.01;
     if (bowG.visible) { bowG.position.copy(camera.position).addScaledVector(sunV, -bowG.userData.D); bowG.lookAt(camera.position); bowG.children.forEach(m => { m.material.uniforms.a.value = s.bow * (1 - s.cover * 0.5); }); }
+    // Nasse Straße und Wind
+    roadU.uWet.value = s.wet; roadU.uRain.value = s.rain; roadU.uTime.value = K.t; roadU.uRefl.value.copy(skyU.hor.value).lerp(skyU.zen.value, 0.35).multiplyScalar(1 - s.night * 0.7);
+    windU.uT.value = K.t; windU.uW.value = s.wind;
+    // Autolichter bei Nacht, Dämmerung, Nebel und Regen
+    const carL = Math.max(sm(0.1, 0.6, s.night), s.rain * 0.7, s.fogF < 3000 ? 0.6 : 0);
+    headMat.color.setRGB(5 * carL, 4.6 * carL, 3.8 * carL); tailMat.color.setRGB(3 * carL, 0.15 * carL, 0.1 * carL); beamMat.opacity = carL * 0.28;
     // Lichter der Nacht
     const glow = sm(0.2, 0.8, s.night) * 1.6;
     glowMats.forEach(m => m.emissive.setRGB(glow * 0.9, glow * 0.62, glow * 0.3));
@@ -271,6 +371,7 @@ export function setupKino(ctx) {
     barT.style.height = barB.style.height = bh + 'px'; cap.style.setProperty('--kib', bh + 'px');
     cap.children[0].textContent = s.clock; cap.children[1].textContent = s.name;
     cap.children[2].textContent = f.townName ? 'bei ' + f.townName : f.nextTown ? 'vor ' + f.nextTown : '';
+    const ex = K.capExtra || {}; capNext.textContent = ex.next || ''; capStreak.textContent = ex.streak || ''; capStreak.style.display = ex.streak ? '' : 'none';
   };
   K.rider = rider;
   return K;

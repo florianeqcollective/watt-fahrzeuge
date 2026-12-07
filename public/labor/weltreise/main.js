@@ -503,7 +503,7 @@ async function fetchWeather() {
   try { const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`), j = await r.json(), now = Date.now();
     const ts = j.properties.timeseries.reduce((a, b) => Math.abs(new Date(b.time) - now) < Math.abs(new Date(a.time) - now) ? b : a), d = ts.data.instant.details, sym = (ts.data.next_1_hours || ts.data.next_6_hours || { summary: {} }).summary.symbol_code || '';
     const hr = new Date().getHours(), day = /_night$/.test(sym) ? 0 : /_day$|_polartwilight$/.test(sym) ? 1 : (hr >= 7 && hr < 17 ? 1 : 0);
-    Object.assign(WX, { code: metCode(sym), cloud: d.cloud_area_fraction ?? 50, temp: d.air_temperature, wind: (d.wind_speed || 0) * 3.6, windDir: d.wind_from_direction || 0, day, ok: true }); applyWeather(); }
+    Object.assign(WX, { code: metCode(sym), cloud: d.cloud_area_fraction ?? 50, temp: d.air_temperature, wind: (d.wind_speed || 0) * 3.6, windDir: d.wind_from_direction || 0, day, ok: true, txt: WX_TXT(metCode(sym)) }); applyWeather(); }
   catch (e) { WX.ok = false; $('#wx').textContent = 'Wetter: keine Verbindung'; }
 }
 // Regen (Striche) und Schnee (Flocken) in einem Kasten um die Kamera
@@ -528,7 +528,7 @@ function applyWeather() {
 // Gegenwind entlang der Fahrtrichtung (m/s, positiv = Gegenwind) aus Windrichtung und Kurs der Route
 function headwind(s) { if (!WX.on || !WX.ok) return 0; const i = Math.min(N - 2, Math.round(s / STEP)), dl = (ROUTE.lon[i + 1] - ROUTE.lon[i]) * Math.cos(ROUTE.lat[i] * RAD), dn = ROUTE.lat[i + 1] - ROUTE.lat[i]; const brg = Math.atan2(dl, dn) / RAD; return WX.wind / 3.6 * Math.cos((WX.windDir - brg) * RAD); }
 function wxLabel() { const c = WX.code, h = WX.head * 3.6;
-  $('#wx').innerHTML = !WX.on ? '☀️ Schönes Wetter <small>(eingestellt)</small>' : WX.ok ? `${WX_ICON(c)} ${WX.temp != null ? Math.round(WX.temp) + ' °C · ' : ''}${WX_TXT(c)}${WX.day ? '' : ' · Nacht'} · ${Math.abs(h) < 2 ? 'Seitenwind' : h > 0 ? 'Gegenwind' : 'Rückenwind'} ${Math.round(Math.abs(h))} km/h <small>live</small>` : 'Wetter wird geladen …'; }
+  $('#wx').innerHTML = !WX.on ? '🎬 Kino-Tag <small>(Tageszeit und Wetter wechseln)</small>' : WX.ok ? `${WX_ICON(c)} ${WX.temp != null ? Math.round(WX.temp) + ' °C · ' : ''}${WX_TXT(c)}${WX.day ? '' : ' · Nacht'} · ${Math.abs(h) < 2 ? 'Seitenwind' : h > 0 ? 'Gegenwind' : 'Rückenwind'} ${Math.round(Math.abs(h))} km/h <small>live</small>` : 'Wetter wird geladen …'; }
 function updateWeather(dt) {
   WX.t -= dt; if (WX.t <= 0) { WX.t = 600; if (WX.on) fetchWeather(); else { Object.assign(WX, { code: 1, cloud: 20, day: 1, wind: 0, ok: false }); applyWeather(); } }
   WX.head = headwind(st.s); WX.lt = (WX.lt || 0) - dt; if (WX.lt <= 0) { WX.lt = 1; wxLabel(); }
@@ -853,7 +853,7 @@ const st = { s: clamp(save.km * 1000, 0, LEN), v: 0, watts: 0, cad: 0, mode: S.d
 const fresh = () => trainer.connected;
 const keys = { up: false, down: false };
 // Kino-Atmosphäre (kino.js): Tageszeit und Wetter, Lichter der Nacht, Filmlook, Kamerafahrten und die neue Fahrerin
-const KINO = setupKino({ scene, camera, sun, hemi, sky, cloudG, HIGH, MAT, MAT_HOUSE, MAT_CITY, rainM, settings: S });
+const KINO = setupKino({ scene, camera, sun, hemi, sky, cloudG, HIGH, MAT, MAT_HOUSE, MAT_CITY, rainM, settings: S, traffic, save, onSave: () => { if (!st.test) writeSave(save); } });
 const rig = { root: KINO.rider }; scene.add(rig.root);
 const camPos = new T.Vector3(), camLook = new T.Vector3(); let camInit = false, yaw = 0, yawT = 0, lookT = 0;
 const LOOK_SEC = 4; // nach so vielen Sekunden schwenkt die Kamera von selbst nach vorn (Wunsch Kevin, 07.12.2026)
@@ -1034,7 +1034,7 @@ function loop(ts) {
   { // Kino: Laternen in Orten, Tageszeit, Wetter, Lichter
     const lamps = []; if (town || townAt((st.s + 250) / 1000) || townAt((st.s - 120) / 1000)) for (let q = Math.max(36, Math.floor((st.s - 120) / 36) * 36); q < Math.min(LEN - 36, st.s + 320) && lamps.length < 18; q += 36) { if (!townAt(q / 1000)) continue; const side = (Math.round(q / 36) % 2) ? 1 : -1, cc = at(q), dd = dirAt(q, 3), lo = side * 5.8, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); lamps.push({ x: x - O.x, y: gy == null ? cc.y : gy, z: z - O.z, ry: side > 0 ? Math.atan2(-dd.z, dd.x) : Math.atan2(dd.z, -dd.x) }); }
     const nt = TOWNS.find(t => t.a * 1000 > st.s);
-    KINO.update(st.paused ? dt * 0.25 : dt, { WX, riderPos: rig.root.position, ground: (x, z) => { const gy = groundAt(x + O.x, z + O.z); return gy == null ? c.y : gy; }, lamps, inTown: !!town, townName: town ? town.name : null, nextTown: nt ? nt.name : null, baseSun: HIGH ? 2.7 : 1.6, baseHemi: HIGH ? 0.22 : 0.6, bloom: bloomPass });
+    KINO.update(st.paused ? dt * 0.25 : dt, { WX, riderPos: rig.root.position, ground: (x, z) => { const gy = groundAt(x + O.x, z + O.z); return gy == null ? c.y : gy; }, lamps, inTown: !!town, townName: town ? town.name : null, nextTown: nt ? nt.name : null, watts: st.watts, ftp: FTP, paused: st.paused || st.test, baseSun: HIGH ? 2.7 : 1.6, baseHemi: HIGH ? 0.22 : 0.6, bloom: bloomPass });
   }
   // Fernboden mitziehen (bleibt unter dem Geländestreifen)
   hudT -= dt; if (hudT <= 0) { hudT = 0.25; hud(); if ($('#map').classList.contains('on')) renderMap(); }
@@ -1086,6 +1086,10 @@ $('#lookBtn').onclick = () => lookTo(yawT === 0 ? 1.25 : yawT > 0 ? -1.25 : 0);
 $('#mini').onclick = () => toggleMap(true); const miniLbl = () => { $('#miniMode').textContent = save.miniAll ? '⇄ Etappe' : (TRIP === 'de' ? '⇄ Deutschland' : '⇄ Welt'); }; miniLbl();
 $('#miniMode').onclick = e => { e.stopPropagation(); save.miniAll = !save.miniAll; miniLbl(); drawMini(); }; $('#mapBtn').onclick = () => toggleMap(); $('#mapClose').onclick = () => toggleMap(false);
 $('#musicBtn').onclick = () => { music.toggle(); musicLabel(); };
+// Wetter während der Fahrt umschalten: Kino-Tag (Tageszeit und Wetter laufen durch) oder echtes, aktuelles Wetter an der Strecke (mit Wind)
+function wxBtnLabel() { const b = $('#wxBtn'); if (b) { b.textContent = WX.on ? '🌦 Echtes Wetter' : '🎬 Kino-Tag'; b.classList.toggle('sel', WX.on); } }
+$('#wxBtn').onclick = () => { WX.on = !WX.on; WX.ok = false; WX.t = 0; try { localStorage.setItem('wf_wetter', WX.on ? 'echt' : 'schoen'); } catch (e) { /* privat */ } wxBtnLabel(); wxLabel(); };
+wxBtnLabel();
 $('#pauseBtn').onclick = () => { st.paused = !st.paused; $('#pauseBtn').textContent = st.paused ? 'Weiter' : 'Pause'; };
 $('#speakBtn').onclick = () => { save.speak = !save.speak; $('#speakBtn').classList.toggle('sel', !!save.speak); };
 $('#againBtn').onclick = () => { st.s = 0; st.finished = false; save.km = 0; save.seen = []; $('#fin').classList.remove('on'); buildChunk(0); };
