@@ -113,7 +113,7 @@ export class Hud {
       }
     } else {
       key = 'n' + (p.p01 < 0.25 ? 'f' : p.p01 < 0.5 ? 'm' : 'b');
-      if (this.cache.gk !== key) { this.cache.gk = key; const gl = p.p01 < 0.25 ? 'Du führst: nur schwache Hilfen (Kadenz).' : p.p01 < 0.5 ? 'Mittelfeld: Kadenz und Intervall möglich.' : 'Du liegst zurück: alle Aufgaben, volle Stärke.'; body.innerHTML = `<div class="muted" style="color:#cfc8ee">${gl}</div><div class="muted" style="color:#cfc8ee">Nächste Aufgabe inKürze …</div>`; }
+      if (this.cache.gk !== key) { this.cache.gk = key; const gl = p.p01 < 0.25 ? 'Du führst: nur schwache Hilfen (Kadenz).' : p.p01 < 0.5 ? 'Mittelfeld: Kadenz und Intervall möglich.' : 'Du liegst zurück: alle Aufgaben, volle Stärke.'; body.innerHTML = `<div class="muted" style="color:#cfc8ee">${gl}</div><div class="muted" style="color:#cfc8ee">Nächste Aufgabe in Kürze …</div>`; }
     }
   }
 }
