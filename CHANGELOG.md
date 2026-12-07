@@ -99,4 +99,4 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - `npm audit` zeigt Funde in alten Entwicklungsabhängigkeiten; nicht erneut bewertet.
 
 ## [0.2.0] und früher
-Frühe Prototypen als einzelne HTML-Datei (nicht mehr ggepflegt, nicht Teil dieses Repos).
+Frühe Prototypen als einzelne HTML-Datei (nicht mehr gepflegt, nicht Teil dieses Repos).
