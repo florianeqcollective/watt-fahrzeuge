@@ -1,6 +1,8 @@
 // Ein Fahrzeug samt Fahrer: gefedertes Fahrwerk (vier Ecken), bewegter Fahrer mit Armen am Lenkrad und Schalthebel.
 import { VEH, buildBody, buildWheel, toon, glowy, inked, box, ball, link, V, Zv, Yv, M, clamp, glowTex, shadowTex } from './vehicles.js';
 import { addDetails, animDetails } from './details.js';
+import { addTeile } from './teile.js';
+import { texturize, tireSkin, skinShared } from './textures.js';
 const T = THREE;
 
 class Sp { constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; } step(t, dt) { this.v += ((t - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
@@ -71,6 +73,9 @@ export class Rig {
     this.sp = { tx: new Sp(70, 8), tz: new Sp(70, 8), ty: new Sp(90, 9), hx: new Sp(120, 7), hz: new Sp(120, 7), hy: new Sp(60, 9), bob: new Sp(160, 10) };
     this.bumpAt = null;
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
+    addTeile(this);   // viele weitere Bauteile (teile.js)
+    skinShared(); texturize(this.body, 1.3); if (this.det && this.det.g) texturize(this.det.g, 1.3);   // Texturen (textures.js)
+    if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
   dispose() { /* Geometrien bleiben klein, die Szene räumt über remove auf */ }
