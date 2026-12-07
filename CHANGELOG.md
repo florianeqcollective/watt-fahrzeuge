@@ -86,15 +86,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 ### Geändert
 - Fahrzeuge wirken nur noch wenige Prozent (ADR-0003), Kadenzverlust höchstens 3 %.
 - `npm run docs:check` verlangt bei umgesetzten Anforderungen einen Code-Verweis, prüft, dass die Dateien existieren, und meldet Anforderungen ohne automatischen Test.
-- Vision und Stakeholder enthalten keine Geschäftsziele mehr; diese stehen nur noch in der Roadmap des privaten Repos `produktlabor`.
+- Vision und Stakeholder enthalten keine Geschäftsziele mehr; diese stehen nur in der Roadmap des privaten Repos `produktlabor`.
 
 ### Entfernt
 - Verweis auf eine fremde Website: Das Repo ist eigenständig und hat keine Verbindung zu anderen Projekten.
 
 ### Bekannt
 - Bluetooth-Anbindung ist nicht mit einem echten Trainer getestet.
-- Balance nur mit Bots belegt, keine Lizenz, keine automatischen Tests der Darstellung (siehe `docs/prozess.md` und arc42 Kapitel 11).
-- `npm audit` zeigt Funde in alten Entwicklungsabhängigkeiten; nicht erneut bewertet.
-
-## [0.2.0] und früher
-Frühe Prototypen als einzelne HTML-Datei (nicht mehr gepflegt, nicht Teil dieses Repos).
+- Balance nur mit Blüetooth...
