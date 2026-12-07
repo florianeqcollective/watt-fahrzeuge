@@ -1,5 +1,6 @@
 // Ein Fahrzeug samt Fahrer: gefedertes Fahrwerk (vier Ecken), bewegter Fahrer mit Armen am Lenkrad und Schalthebel.
 import { VEH, buildBody, buildWheel, toon, glowy, inked, box, ball, link, V, Zv, Yv, M, clamp, glowTex, shadowTex } from './vehicles.js';
+import { addDetails, animDetails } from './details.js';
 const T = THREE;
 
 class Sp { constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; } step(t, dt) { this.v += ((t - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
@@ -69,6 +70,7 @@ export class Rig {
     this.h = 0; this.vh = 0; this.th = 0; this.vth = 0; this.ph = 0; this.vph = 0; this.hacc = 0; this.spin = 0; this.shiftT = -1; this.t = 0; this.boostLvl = 0;
     this.sp = { tx: new Sp(70, 8), tz: new Sp(70, 8), ty: new Sp(90, 9), hx: new Sp(120, 7), hz: new Sp(120, 7), hy: new Sp(60, 9), bob: new Sp(160, 10) };
     this.bumpAt = null;
+    addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
   }
   shift() { this.shiftT = 0; }
   dispose() { /* Geometrien bleiben klein, die Szene räumt über remove auf */ }
@@ -119,6 +121,7 @@ export class Rig {
       const sog = !!st.sog;
       this.lines.forEach(m => { const u = m.userData; u.z += st.v * dt * (1 + this.boostLvl * 0.6) * 1.4; if (u.z > 14) u.z = -12; m.position.set(u.x, u.y, u.z); m.material.color.set(sog ? 0x48e8ff : 0xffffff); m.material.opacity = clamp((st.v - 14) / 20, 0, 1) * 0.25 + this.boostLvl * 0.55 + (sog ? 0.25 : 0); });
     }
+    animDetails(this, st, dt);
     if (!full) return;
     // Fahrer
     const A = this.drv, sp = this.sp, lean0 = v.lean0;

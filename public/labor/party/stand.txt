@@ -1,1 +1,1 @@
-Stand 07.12.2026, 11:10: Version 0.7.0, neun ruhige Aufgaben (langsam und stetig), Auswahl nach Zielmodell.
+Stand 07.12.2026, 11:30: Version 0.8.0, mehr Detailgrad an den Fahrzeugen (Motor, Auspuff, Tanks, Bügel, Profil, Funken).
