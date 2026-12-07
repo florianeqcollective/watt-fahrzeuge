@@ -24,8 +24,14 @@ export function makeCyclingPowerParser() {
   };
 }
 
+// Glättung der Trainerwerte (Flo, 07.12.2026: „die Leistung kommt irgendwie sekundenweise rüber“). Der Kickr meldet etwa einmal pro Sekunde,
+// häufiger abfragen geht also nicht; stattdessen läuft der Wert pro Bild weich auf den letzten Messwert zu (Tiefpass, Zeitkonstante tau in s).
+// tau = 0,8 s ist ein Vorschlag von Claude (nach rund 2,4 s sind 95 % einer Sprungänderung erreicht), nicht mit echtem Trainer abgestimmt.
+export const SMOOTH_TAU = 0.8;
+export function smoothStep(cur, target, dt, tau = SMOOTH_TAU) { return cur + (target - cur) * (1 - Math.exp(-Math.max(0, dt) / tau)); }
+
 export class Trainer {
-  constructor() { this.power = 0; this.cadence = 0; this.last = 0; this.connected = false; this.name = ''; this.kind = ''; this.status = 'Nicht verbunden'; this.count = 0; this.listeners = []; this.dev = null; this.manual = false; this.lastError = ''; this.lines = []; this.prefer = 'ftms'; this.gen = 0; this.handler = null; }
+  constructor() { this.power = 0; this.cadence = 0; this.last = 0; this.connected = false; this.name = ''; this.kind = ''; this.status = 'Nicht verbunden'; this.count = 0; this.listeners = []; this.dev = null; this.manual = false; this.lastError = ''; this.lines = []; this.prefer = 'ctl'; this.sm = null; this.gen = 0; this.handler = null; }
   get supported() { return typeof navigator !== 'undefined' && !!navigator.bluetooth; }
   get browser() { const u = navigator.userAgent; return /Firefox/i.test(u) ? 'Firefox' : /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Chrome|Chromium/i.test(u) ? 'Chrome' : /Safari/i.test(u) ? 'Safari' : 'diesem Browser'; }
   on(f) { this.listeners.push(f); }
@@ -34,7 +40,12 @@ export class Trainer {
   dump() { return ['Watt-Fahrzeuge Trainer-Log', 'Browser: ' + (typeof navigator !== 'undefined' ? navigator.userAgent : '?'), 'Plattform: ' + (typeof navigator !== 'undefined' ? navigator.platform : '?'), 'Gerät: ' + (this.name || '-') + ', Dienst: ' + (this.kind || '-') + ', gewünscht: ' + this.prefer + ', Pakete: ' + this.count, 'Letzter Fehler: ' + (this.lastError || '-'), '---', ...this.lines].join('\n'); }
   set(st) { this.status = st; this.log(st); this.listeners.forEach(f => f(st)); }
   // Letzte Werte; nach 7 s ohne Daten Null (überbrückt kurze Abbrüche der Funkverbindung)
-  read() { const stale = performance.now() - this.last > 7000; return { watts: stale ? 0 : this.power, cad: stale ? 0 : this.cadence, fresh: !stale }; }
+  read() {
+    const now = performance.now(), stale = now - this.last > 7000, rw = stale ? 0 : this.power, rc = stale ? 0 : this.cadence;
+    if (!this.sm) this.sm = { t: now, w: rw, c: rc };
+    const dt = Math.min(0.5, (now - this.sm.t) / 1000); this.sm.t = now; this.sm.w = smoothStep(this.sm.w, rw, dt); this.sm.c = smoothStep(this.sm.c, rc, dt);
+    return { watts: this.sm.w, cad: this.sm.c, rawWatts: rw, rawCad: rc, fresh: !stale };
+  }
   onData(r) {
     const gap = this.last ? Math.round(performance.now() - this.last) : 0; this.last = performance.now(); this.count++;
     if (r.power !== undefined) this.power = Math.max(0, r.power); if (r.cadence !== undefined) this.cadence = Math.max(0, r.cadence);

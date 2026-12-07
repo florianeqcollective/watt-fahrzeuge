@@ -8,6 +8,7 @@ import { Hud } from './ui.js';
 import { Menu } from './menu.js';
 import { Trainer } from './trainer.js';
 import { installTrainerScreen } from './trainer-screen.js';
+import { Feel } from './trainer-feel.js';
 import { Telemetry } from './telemetry.js';
 import { installOnline } from './net/online.js';
 import { bindRace } from './net/race-bind.js';
@@ -144,6 +145,8 @@ let race = null, netBind = null, rigs = {}, player = null, running = false, last
 const ctl = { mode: 'trainer', manual: false, r: 0.85, sprint: false };
 let startHold = false; // Trainer-Modus: Countdown startet erst, wenn auf dem Trainer getreten wird (über START_W) oder eine andere Steuerung gewählt wird
 const START_W = 30;
+const feel = new Feel(); // Widerstand am Trainer folgt der Steigung der Strecke (nicht bei Gegenwind, dort steuert gw-race.js)
+function feelStop() { if (feel.used && trainer.connected && trainer.cp) trainer.setSim(0, 0); feel.reset(); }
 // Steuerung: 'trainer' (Standard: Leistung kommt vom Smarttrainer), 'keys' (Pfeiltasten) oder 'auto' (Auto-Fahrer). Umgestellt wird nur bewusst.
 const MODES = { trainer: 'Trainer', keys: 'Tasten', auto: 'Auto-Fahrer' };
 function applyInput() {
@@ -167,7 +170,7 @@ function noTrainer() {
   if (!d) { d = document.createElement('div'); d.id = 'wfNoTr'; d.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:61;background:rgba(16,10,44,.92);border:2px solid #48e8ff;border-radius:14px;padding:12px 16px;color:#fff;font:600 14px system-ui;text-align:center;max-width:min(520px,90vw)';
     d.innerHTML = '<div id="wfNoTrH" style="font-weight:800;color:#48e8ff;margin-bottom:6px"></div><div id="wfNoTrS" style="color:#c8c0ee;font-size:12px;margin-bottom:8px"></div><button class="btn small cy" id="wfNoTrC">Trainer koppeln</button> <button class="btn small" id="wfNoTrK">Mit Tasten fahren</button> <button class="btn small" id="wfNoTrA">Auto-Fahrer</button>';
     document.body.appendChild(d);
-    document.getElementById('wfNoTrC').onclick = async () => { await trainer.connect(race && race.gwOn ? 'ctl' : undefined); noTrainer(); }; // mit Gegenwind: mit Steuerung, damit der Sturm am Trainer spürbar ist
+    document.getElementById('wfNoTrC').onclick = async () => { await trainer.connect('ctl'); noTrainer(); }; // immer mit Steuerung, damit Steigung und Gegenwind am Trainer spürbar sind
     document.getElementById('wfNoTrK').onclick = () => setMode('keys'); document.getElementById('wfNoTrA').onclick = () => setMode('auto'); }
   d.style.display = 'block'; const con = trainer.connected;
   document.getElementById('wfNoTrH').textContent = con ? 'Tritt in die Pedale, dann startet das Rennen' : 'Kein Trainer verbunden';
@@ -208,7 +211,7 @@ function startRace(lobby, ti) {
   requestAnimationFrame(frame);
 }
 function stopRace() {
-  music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach();
+  music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
@@ -266,9 +269,10 @@ function frame(ts) {
     while (acc >= STEP && n < 8) { applyInput(); race.step(STEP); acc -= STEP; n++; }
     if (acc > STEP * 8) acc = 0;
     if (netBind) netBind.tick(performance.now());
+    if (!race.gwOn && !startHold && race.t >= 0 && !race.done && ctl.mode === 'trainer' && trainer.connected && trainer.cp) { const now = performance.now() / 1000, g = feel.next(now, player.grade || 0); if (g != null) trainer.setSim(g, 0).then(ok => { if (ok) feel.sent(now, g); }); }
     // Countdown
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
-    if (race.done && !race.over) { race.over = true; sendReport('beendet'); menu.go('results', race); }
+    if (race.done && !race.over) { race.over = true; feelStop(); sendReport('beendet'); menu.go('results', race); }
   }
   tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
   // Darstellung
