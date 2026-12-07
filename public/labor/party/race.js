@@ -5,7 +5,7 @@ import { STEADY_GOALS, stepSteady, startSteady, steadyOffers, hooks } from './st
 import { pickKind } from './account/plan.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
-import { speedAt, startDuel, stepDuel, DUEL_LEN } from './duel.js';
+import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
 import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -138,6 +138,8 @@ export class Race {
       return; }
     const d = this.duel, was = d.done; stepDuel(d, dt, r.s - d.s0, r.v);
     if (d.done && !was) { const m = d.margin.toFixed(1).replace('.', ','); this.emit(d.win ? 'Achterbahn geschlagen! ' + m + ' s Vorsprung' : 'Die Achterbahn war ' + m + ' s schneller', 'duel', r, { win: d.win, margin: d.margin, t: d.t }); }
+    // Sieg gegen die Achterbahn: Boost, als Erster wenig, als Letzter viel
+    if (d.done && !was && d.win) { const b = duelBoost(r.p01); r.fx.boost = Math.max(r.fx.boost, b.secs * r.veh.boostMul); r.fx.boostK = b.k; this.emit('Boost für den Sieg: ' + Math.round(b.secs) + ' s' + (r.p01 > 0.6 ? ' (stark, weil du hinten liegst)' : r.p01 < 0.2 ? ' (klein, weil du vorn liegst)' : ''), 'reward', r); }
   }
   // Ferner Fahrer (Online): keine eigene Physik, Position kommt vom Netz (r.net = { s, lat, v, age }), dazwischen Hochrechnung und weiches Nachziehen
   remoteMove(r, dt) {
@@ -148,7 +150,8 @@ export class Race {
 
   // Gegenwind (Idee I-08): zufällige Challenge nach Platz; wer sie schafft, schickt einen Sturm zu allen vor ihm. Kein Vorteil für den Auslöser.
   gegenwind(r, dt, o, rk) {
-    const ev = stepGW(r.gw, dt, { rank: r.rank, n: rk.length, rel: o.r }, Math.random);
+    const busy = !!(r.goal || r.offer || (r.isPlayer && this.duel && !this.duel.done));
+    const ev = stepGW(r.gw, dt, { rank: r.rank, n: rk.length, rel: o.r, busy }, Math.random);
     if (ev.includes('start')) r.gw.startIds = this.R.filter(q => q !== r && !q.finished && !q.remote && q.s > r.s).map(q => q.id);
     for (const e of ev) {
       const ty = r.gw.type;

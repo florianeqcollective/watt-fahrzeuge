@@ -97,6 +97,16 @@ describe('Gegenwind: ruhige Challenges (Räume 70 bis 85 % und 50 bis 65 %)', ()
   });
 });
 
+describe('Gegenwind: nur wer frei ist, bekommt eine Challenge', () => {
+  it('während einer anderen Aufgabe oder dem Achterbahn-Sprint kommt kein Angebot, danach schon', () => {
+    const rng = makeRng(5), s = createGW(rng, GW, 1);
+    const ev = []; for (let t = 0; t < 120; t += DT) ev.push(...stepGW(s, DT, { rank: 4, n: 4, rel: 0.9, busy: true }, rng));
+    expect(ev).not.toContain('offer');
+    const ev2 = []; for (let t = 0; t < 300; t += DT) ev2.push(...stepGW(s, DT, { rank: 4, n: 4, rel: 0.9, busy: false }, rng));
+    expect(ev2).toContain('offer');
+  });
+});
+
 describe('Gegenwind: Sturm', () => {
   it('trifft alle vor dem Auslöser, nicht die dahinter und nicht frisch Getroffene', () => {
     const riders = [{ id: 'du', pos: 100 }, { id: 'a', pos: 300 }, { id: 'b', pos: 200 }, { id: 'c', pos: 50 }, { id: 'd', pos: 400, immuneUntil: 70 }];

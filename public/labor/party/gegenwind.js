@@ -26,6 +26,7 @@ export const GW = {
   checkMaxS: 35,
   chanceLast: 0.35,  // Chance pro Wurf für den Letzten
   chanceBehind: 0.12,// Chance pro Wurf für die Mitte (abgestuft nach Platz), der Erste bekommt nie eine
+  busyRetryS: 3,     // wer gerade beschäftigt ist, bekommt den Wurf so viele Sekunden später
   cooldownS: 60,     // Pause nach einer gelösten oder gescheiterten Challenge
   expireCooldownS: 20, // Pause, wenn man das Angebot verfallen lässt
   stormS: 15,        // Grunddauer des Sturms (Wunsch Kevin: 15 s); im Rennen hängt sie vom Platz des Auslösers ab, siehe stormDuration
@@ -63,7 +64,7 @@ export function forceOffer(s, c = GW, type, rng = Math.random) {
   s.phase = 'offer'; s.wait = c.acceptS; s.charge = 0; s.left = 0; return s;
 }
 
-// Ein Schritt. inp: { rank, n, rel } mit rel = aktuelle Leistung / FTP. Gibt Ereignisse zurück:
+// Ein Schritt. inp: { rank, n, rel, busy } mit rel = aktuelle Leistung / FTP, busy = gerade andere Aufgabe oder Achterbahn-Sprint. Gibt Ereignisse zurück:
 // 'offer' (Challenge eingeblendet), 'start' (erstmals im Bereich, ab jetzt läuft das Zeitfenster), 'expire' (Angebot verfallen), 'fail', 'success' (Sturm auslösen)
 export function stepGW(s, dt, inp, rng, c = GW) {
   const ev = [], k = 1 - Math.exp(-dt / c.smoothS);
@@ -72,7 +73,9 @@ export function stepGW(s, dt, inp, rng, c = GW) {
   if (s.phase === 'idle') {
     s.cooldown = Math.max(0, s.cooldown - dt);
     s.untilCheck -= dt;
-    if (s.untilCheck <= 0) {
+    // Nur wer frei ist (keine andere Aufgabe, kein Achterbahn-Sprint), bekommt eine Challenge; sonst wird der Wurf verschoben (Kevin, 07.12.2026)
+    if (s.untilCheck <= 0 && inp.busy) s.untilCheck = c.busyRetryS;
+    else if (s.untilCheck <= 0) {
       s.untilCheck = nextCheck(rng, c);
       if (s.cooldown <= 0 && rng() < offerChance(inp.rank, inp.n, c)) { forceOffer(s, c, null, rng); ev.push('offer'); }
     }
