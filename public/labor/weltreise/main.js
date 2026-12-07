@@ -702,6 +702,7 @@ function* chunkGen(s) {
   yield;
   const lampP = [], lampH = [], poles = [], wires = [];
   for (let si = Math.ceil(s0 / 32) * 32; si < s1; si += 32) { if (!townAt(si / 1000)) continue; const c = at(si), d = dirAt(si), sd = (Math.round(si / 32) % 2 ? 1 : -1) * 5.8, x = c.x - d.z * sd, z = c.z + d.x * sd;
+    if (roadNear(x, z, 4.8)) continue; // in engen Kurven läge die Laterne auf der Fahrbahn
     lampP.push({ x, y: c.y, z, sx: 0.14, sy: 6, sz: 0.14, c: 0x3a3f46 }); lampH.push({ x: x + d.z * Math.sign(sd) * 0.9, y: c.y + 5.9, z: z - d.x * Math.sign(sd) * 0.9, r: Math.atan2(d.x, d.z), sx: 0.4, sy: 0.18, sz: 1.6, c: 0x3a3f46 }); }
   let lastTop = null;
   for (let si = Math.ceil(s0 / 45) * 45; si < s1; si += 45) { const tw = townAt(si / 1000); const c = at(si), d = dirAt(si); if (tw || onBridge(si) || rbAt(si) || nearSide(c.x - d.z * 9, c.z + d.x * 9, 2) || riverAt(c.x - d.z * 9, c.z + d.x * 9)) { lastTop = null; continue; } const x = c.x - d.z * 9, z = c.z + d.x * 9, h = TH(x, z, si, 9, c.y);
@@ -1035,13 +1036,13 @@ function loop(ts) {
   KINO.lastShot = shot ? shot.kind : 'follow';
   const ktp = shot && shot.p ? shot.p : tp, ktl = shot && shot.p ? shot.l : tl;
   if (!camInit || ts - (loop.lt || 0) > 500 || (shot && shot.cut)) { camPos.copy(ktp); camLook.copy(ktl); camInit = true; }
-  const k = 1 - Math.exp(-dt * (shot && shot.p ? 5 : 4 + vis * 0.6)); camPos.lerp(ktp, k); camLook.lerp(ktl, k); if (!(shot && shot.p)) camPos.y = Math.max(camPos.y, c.y + 2.5); // bei hohem Tempo enger folgen
+  const k = 1 - Math.exp(-dt * (shot && shot.p ? 5 : 4 + vis * 0.6)); camPos.lerp(ktp, k); camLook.lerp(ktl, k); if (!(shot && shot.p)) { camPos.y = Math.max(camPos.y, c.y + 2.5); const gc = groundAt(camPos.x + O.x, camPos.z + O.z); if (gc != null) camPos.y = Math.max(camPos.y, gc + 2.2); } // nie im Hang oder im Gras // bei hohem Tempo enger folgen
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
   updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s); updateWeather(dt); music.setSpeed(st.paused ? 0 : st.v * 1.6);
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
   sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(KINO.sunDir || SUN_DIR, 300);
   { // Kino: Laternen in Orten, Tageszeit, Wetter, Lichter
-    const lamps = []; if (town || townAt((st.s + 250) / 1000) || townAt((st.s - 120) / 1000)) for (let q = Math.max(36, Math.floor((st.s - 120) / 36) * 36); q < Math.min(LEN - 36, st.s + 320) && lamps.length < 18; q += 36) { if (!townAt(q / 1000)) continue; const side = (Math.round(q / 36) % 2) ? 1 : -1, cc = at(q), dd = dirAt(q, 3), lo = side * 5.8, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); lamps.push({ x: x - O.x, y: gy == null ? cc.y : gy, z: z - O.z, ry: side > 0 ? Math.atan2(-dd.z, dd.x) : Math.atan2(dd.z, -dd.x) }); }
+    const lamps = []; if (town || townAt((st.s + 250) / 1000) || townAt((st.s - 120) / 1000)) for (let q = Math.max(36, Math.floor((st.s - 120) / 36) * 36); q < Math.min(LEN - 36, st.s + 320) && lamps.length < 18; q += 36) { if (!townAt(q / 1000)) continue; const side = (Math.round(q / 36) % 2) ? 1 : -1, cc = at(q), dd = dirAt(q, 3), lo = side * 5.8, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); if (roadNear(x, z, 4.8)) continue; lamps.push({ x: x - O.x, y: gy == null ? cc.y : gy, z: z - O.z, ry: side > 0 ? Math.atan2(-dd.z, dd.x) : Math.atan2(dd.z, -dd.x) }); }
     const nt = TOWNS.find(t => t.a * 1000 > st.s);
     KINO.update(st.paused ? dt * 0.25 : dt, { WX, riderPos: rig.root.position, ground: (x, z) => { const gy = groundAt(x + O.x, z + O.z); return gy == null ? c.y : gy; }, lamps, inTown: !!town, townName: town ? town.name : null, nextTown: nt ? nt.name : null, watts: st.watts, ftp: FTP, paused: st.paused || st.test, baseSun: HIGH ? 2.7 : 1.6, baseHemi: HIGH ? 0.22 : 0.6, bloom: bloomPass });
   }
