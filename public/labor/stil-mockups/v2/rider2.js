@@ -112,6 +112,8 @@ export function makeRiderPro(K, o = {}) {
   parent = bike; setRod(rod(M.carbon, 0.032, 0.034), V(0, 0.44, -0.075), V(0, 0.5, -0.125)); parent = g;
 
   // =================== Körper ===================
+  // Alles Körperliche hängt an `body` (rider3.js blendet es aus, wenn das echte Menschenmodell geladen ist)
+  const body = new THREE.Group(); g.add(body); parent = body;
   // Rumpf: Becken, Taille, Rippen, Brust, Schulterblätter, Schulterlinie (vorn = -z)
   const torso = hull(loft([[0, 0.148, 0.12, 0, 0.008], [0.12, 0.153, 0.122, 0, 0.004], [0.3, 0.13, 0.108, 0, -0.004], [0.5, 0.142, 0.122, 0, -0.008], [0.66, 0.156, 0.13, 0, -0.006], [0.8, 0.168, 0.122, 0, 0.012], [0.9, 0.158, 0.104, 0, 0.022], [0.97, 0.11, 0.08, 0, 0.016], [1.0, 0.062, 0.058, 0, 0.006]], SEG), M.jersey);
   const pelvis = el(M.shorts, 0.155, 0.1, 0.13);
@@ -130,7 +132,7 @@ export function makeRiderPro(K, o = {}) {
   const hands = [0, 1].map(s => { const h = new THREE.Group(); const x = s ? -1 : 1; parent = h;
     el(M.glove, 0.034, 0.024, 0.048, 0, 0.012, 0); for (let k = 0; k < 4; k++) { const f = el(M.glove, 0.0105, 0.012, 0.03, x * (k - 1.5) * 0.0195 * -1, -0.012, -0.03); f.rotation.x = 0.9; }
     const th = el(M.glove, 0.011, 0.011, 0.028, x * 0.032, 0.0, -0.012); th.rotation.y = x * 0.6;
-    parent = g; g.add(h); return h; });
+    parent = body; body.add(h); return h; });
   // Beine: Hose bis übers Knie, Beinabschluss, Knie, Wade, Socke, Schuh
   const thighG = loft([[0, 0.074, 0.07], [0.12, 0.08, 0.076, 0, -0.006], [0.4, 0.077, 0.072, 0, -0.01], [0.7, 0.066, 0.062, 0, -0.008], [0.9, 0.056, 0.052], [1, 0.052, 0.05]], 18);
   const gripG = loft([[0, 0.055, 0.052], [1, 0.053, 0.05]], 18);
@@ -144,10 +146,10 @@ export function makeRiderPro(K, o = {}) {
     const cl = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.07), M.accent)); cl.position.set(0, -0.034, -0.035);
     const boa = add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 14), M.accent)); boa.position.set(0.03, 0.048, 0.02); boa.rotation.z = 1.2;
     const strap = add(new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.008, 0.025), M.sole)); strap.position.set(0, 0.05, -0.04);
-    parent = g; g.add(sgp); return sgp; });
+    parent = body; body.add(sgp); return sgp; });
 
   // =================== Kopf ===================
-  const headG = new THREE.Group(); g.add(headG); parent = headG;
+  const headG = new THREE.Group(); body.add(headG); parent = headG;
   el(M.skin, 0.094, 0.106, 0.11, 0, 0.012, 0.006);
   el(M.skin, 0.077, 0.086, 0.06, 0, -0.012, -0.058);
   el(M.skin, 0.07, 0.016, 0.028, 0, 0.026, -0.088);
@@ -158,6 +160,8 @@ export function makeRiderPro(K, o = {}) {
   el(M.lip, 0.024, 0.0055, 0.01, 0, -0.058, -0.1); el(M.lip, 0.022, 0.006, 0.011, 0, -0.066, -0.098);
   for (const x of [-1, 1]) { el(M.eye, 0.015, 0.0095, 0.008, x * 0.031, 0.006, -0.094); el(M.iris, 0.006, 0.006, 0.004, x * 0.031, 0.006, -0.101); const br = add(new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.004, 0.006), M.brow)); br.position.set(x * 0.032, 0.025, -0.104); br.rotation.z = -x * 0.12; }
   if (o.beard) { el(M.hair, 0.068, 0.04, 0.066, 0, -0.068, -0.044); }
+  // Ausrüstung am Kopf (Brille, Helm, Riemen) als eigene Gruppe, damit rider3.js sie auf den Kopf des Menschenmodells setzen kann
+  const gear = new THREE.Group(); headG.add(gear); parent = gear;
   // Brille: gewölbte Gläser, schmaler Rahmen, Bügel
   const lens = add(new THREE.Mesh(new THREE.SphereGeometry(0.111, 32, 6, -Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.16, 0.24), M.lens), false); lens.position.set(0, 0.006, -0.004);
   const gf = add(new THREE.Mesh(new THREE.TorusGeometry(0.111, 0.0035, 4, 32, 1.9), M.carbon), false); gf.rotation.set(-Math.PI / 2, 0, Math.PI / 2 - 0.95); gf.position.set(0, 0.03, -0.004);
@@ -167,8 +171,9 @@ export function makeRiderPro(K, o = {}) {
   const mkShell = sc => { const hg = new THREE.LatheGeometry(helP, 40, 0, Math.PI); hg.rotateX(Math.PI / 2); hg.rotateZ(Math.PI / 2); hg.translate(0, 0, -0.14); hg.scale(sc, sc, sc); return hg; };
   const shell = add(new THREE.Mesh(mkShell(1), M.helmet)); shell.position.set(0, 0.022, 0); shell.rotation.x = -0.12;
   const liner = add(new THREE.Mesh(mkShell(0.93), M.liner), false); liner.position.set(0, 0.02, 0.004); liner.rotation.x = -0.12;
-  el(M.carbon, 0.05, 0.016, 0.02, 0, -0.045, 0.118);
+  el(M.carbon, 0.05, 0.016, 0.02, 0, -0.045, 0.118).name = 'cradle';
   for (const x of [-1, 1]) add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 0.104, 0.04, -0.01), V(x * 0.1, -0.03, 0.0), V(x * 0.07, -0.095, -0.03), V(0, -0.108, -0.05)]), 10, 0.0035, 5), M.carbon), false);
+  parent = headG;
   // Haare: Zopf (schwingt), lang oder kurz
   const tail = new THREE.Group(); tail.position.set(0, -0.035, 0.11); headG.add(tail); parent = tail;
   const tl = o.hair === 'lang' ? 4 : 3; for (let k = 0; k < tl; k++) el(M.hair, 0.03 - k * 0.004, 0.03 - k * 0.004, 0.04, 0, -k * 0.03, 0.02 + k * 0.035);
@@ -182,6 +187,8 @@ export function makeRiderPro(K, o = {}) {
   const ik2 = (A, Bp, a, b, pole) => { const dv = Bp.clone().sub(A); let d = dv.length(); const dir = dv.divideScalar(d); d = Math.min(d, a + b - 0.002);
     const al = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - al * al)); const pp = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(); return A.clone().addScaledVector(dir, al).addScaledVector(pp, h); };
   const lerpV = (a, b, t) => a.clone().lerp(b, t);
+  const pose = { hands: [], elb: [], pd: [], pitch: [] };
+  g.userData.body = body; g.userData.gear = gear; g.userData.shoes = shoes; g.userData.pose = pose; g.userData.mats = M;
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   g.userData.update = (dist, t, st = {}) => {
     const stand = st.stand ?? 0, drink = st.drink ?? 0, look = st.look ?? 0, wave = st.wave ?? 0, tuck = st.tuck ?? 0;
@@ -196,6 +203,7 @@ export function makeRiderPro(K, o = {}) {
     const hipC = V(Math.sin(a0) * 0.008 - roll * 0.25, 0.955 + stand * 0.24 + Math.abs(Math.cos(a0)) * 0.035 * stand, 0.205 - stand * 0.34);
     const shC = V(-roll * 0.45 - prock * 0.15, 1.26 + stand * 0.12 + drink * 0.1 + breath, -0.28 - stand * 0.15 + drink * 0.06);
     hipC.lerp(V(0, 0.92, 0.3), tuck); shC.lerp(V(0, 1.0, -0.43), tuck);
+    Object.assign(pose, { hipC, shC, roll, prock, breath, stand, tuck, drink, wave, look, t, a0 });
     pelvis.position.copy(hipC).add(V(0, -0.01, 0.025)); pelvis.rotation.set(0.25, 0, prock);
     spine.subVectors(shC, hipC); const sl = spine.length(); spine.divideScalar(sl);
     setHull(torso, hipC.clone().addScaledVector(spine, -0.04), shC.clone().addScaledVector(spine, 0.06)); torso.scale.x = 1 + breath * 2; torso.rotateY(prock * 0.6);
@@ -203,6 +211,7 @@ export function makeRiderPro(K, o = {}) {
     num.position.copy(hipC).addScaledVector(spine, sl * 0.48).addScaledVector(back, 0.108); num.quaternion.setFromUnitVectors(V(0, 0, 1), back);
     const neckTop = shC.clone().add(V(0, 0.05, -0.07)).add(V(0, drink * 0.02, drink * 0.03 - tuck * 0.03));
     setHull(neck, shC.clone().addScaledVector(spine, 0.03), neckTop);
+    pose.headPos = headG.position; pose.headRot = headG.rotation;
     headG.position.copy(neckTop).add(V(0, 0.065, -0.03)); headG.rotation.set(-drink * 0.55 + stand * 0.1 + tuck * 0.25 + Math.sin(a0 * 2) * 0.01, look * 1.1, -look * 0.12 + prock * 0.3, 'YXZ');
     tail.rotation.set(0.35 + Math.sin(t * 6.5) * 0.12 + stand * 0.25, Math.sin(a0) * 0.25, 0);
     // Arme
@@ -222,12 +231,14 @@ export function makeRiderPro(K, o = {}) {
       setHull(sleeves[s], shp, elb); sleeves[s].scale.y *= 1.0;
       setHull(cuffs[s], mid, lerpV(mid, elb, 0.1)); setHull(uskin[s], lerpV(mid, elb, 0.05), elb);
       elbows[s].position.copy(elb); setHull(fores[s], elb, hn);
+      pose.hands[s] = hn; pose.elb[s] = elb;
       hands[s].position.copy(hn); hands[s].rotation.set(0.2 + wave * (s ? -1.2 : 0), 0, roll);
       // Beine mit Fußgelenk: Ferse unten bei 3 Uhr, Zehen unten bei 6 Uhr
       const a = a0 + s * Math.PI;
       const pd = rollP(V(x * 0.105, B.y + 0.17 * Math.cos(a), B.z - 0.17 * Math.sin(a)), roll);
       setRod(cranks[s], rollP(V(x * 0.075, B.y, B.z), roll), pd);
       const footPitch = -0.22 - 0.2 * Math.sin(a + 0.6) + stand * 0.15;
+      pose.pd[s] = pd; pose.pitch[s] = footPitch;
       pedals[s].position.copy(pd).add(V(x * 0.02, 0, 0)); pedals[s].rotation.set(footPitch, 0, roll);
       shoes[s].position.copy(pd).add(V(x * 0.012, 0.03, -0.0)); shoes[s].rotation.set(footPitch, 0, roll);
       const ankle = pd.clone().add(V(0, 0.07 * Math.cos(footPitch) + 0.1 * Math.sin(-footPitch) + 0.02, 0.1 * Math.cos(footPitch) - 0.07 * Math.sin(-footPitch) - 0.02));
@@ -248,7 +259,7 @@ export function makeRiderPro(K, o = {}) {
 
 // Trikot mit Muster, Reißverschluss vorn und drei Rückentaschen (UV: u rundherum, v entlang der Wirbelsäule)
 const fullCache = new Map();
-function jerseyFull(K, base, accent, style) {
+export function jerseyFull(K, base, accent, style) {
   const key = base + '|' + accent + '|' + style + '|' + !!K.srgb;
   if (fullCache.has(key)) return fullCache.get(key);
   const src = jerseyTex(K, base, accent, style).image;

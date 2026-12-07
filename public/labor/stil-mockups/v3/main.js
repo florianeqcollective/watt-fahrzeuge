@@ -1,10 +1,12 @@
 // Übersicht der 20 neuen Entwürfe: Vorschaubilder werden nacheinander im Browser erzeugt,
 // ein Klick öffnet den Entwurf live im Vollbild. ?look=<id> öffnet direkt einen Entwurf.
 import { LOOKS20, buildLook } from './looks20.js';
+import { preloadHumans } from '../v2/rider3.js';
+await preloadHumans(); // echtes Menschenmodell vor den Vorschaubildern laden
 
 // Eigene Figur: im Browser gespeichert, gilt für alle Entwürfe
 const AV_KEY = 'wf_figur_v1';
-const AV_DEF = { name: 'KEVIN', jersey: '#1a8fa6', accent: '#ff6a2a', pattern: '0', helmet: '#f4f4f2', visor: '#ff8a3a', frame: '#18191d', skin: '#d9a27e', hair: 'zopf', hairColor: '#4a3426', beard: false };
+const AV_DEF = { name: 'KEVIN', jersey: '#1a8fa6', accent: '#ff6a2a', pattern: '0', helmet: '#f4f4f2', visor: '#ff8a3a', frame: '#18191d', skin: '#d9a27e', hair: 'zopf', hairColor: '#4a3426', beard: false, body: 'frau' };
 let av = (() => { try { return { ...AV_DEF, ...JSON.parse(localStorage.getItem(AV_KEY) || '{}') }; } catch (e) { return { ...AV_DEF }; } })();
 let camMode = (() => { try { return localStorage.getItem('wf_figur_kamera') || 'folgen'; } catch (e) { return 'folgen'; } })();
 const THREE = window.THREE;
@@ -77,7 +79,7 @@ requestAnimationFrame(frame);
 
 // ---- Editor für die eigene Figur ----
 const ed = document.getElementById('editor'), F = id => document.getElementById('f-' + id);
-const FIELDS = ['name', 'jersey', 'accent', 'pattern', 'helmet', 'visor', 'frame', 'skin', 'hair', 'hairColor'];
+const FIELDS = ['name', 'jersey', 'accent', 'pattern', 'helmet', 'visor', 'frame', 'skin', 'body', 'hair', 'hairColor'];
 function fillForm() { FIELDS.forEach(k => { F(k).value = av[k]; }); F('beard').checked = !!av.beard; document.getElementById('meName').textContent = `Unterwegs als ${av.name || 'Fahrer'} · Trikot ${av.jersey}`; }
 let rebuildT = null;
 function onChange() {

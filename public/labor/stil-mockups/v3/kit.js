@@ -3,13 +3,13 @@
 // und Nachbearbeitung.
 const THREE = window.THREE;
 import { buildWorld, followCam } from '../v2/world.js';
-import { makeRiderPro as makeRider } from '../v2/rider2.js';
+import { makeRiderHuman as makeRider } from '../v2/rider3.js';
 
 // Eigene Fahrerin / eigener Fahrer: Einstellungen aus dem Editor in Optionen für makeRider
 const hx = s => typeof s === 'string' ? parseInt(s.replace('#', ''), 16) : s;
 export function riderOpts(av) {
   if (!av) return {};
-  return { name: av.name || undefined, jersey: hx(av.jersey), jersey2: hx(av.accent), nameColor: hx(av.accent), style: Number(av.pattern || 0), helmet: hx(av.helmet), visor: hx(av.visor), skin: hx(av.skin), frame: hx(av.frame), accent: hx(av.accent), hair: av.hair, hairColor: hx(av.hairColor), beard: !!av.beard, sock: 0xffffff };
+  return { name: av.name || undefined, jersey: hx(av.jersey), jersey2: hx(av.accent), nameColor: hx(av.accent), style: Number(av.pattern || 0), helmet: hx(av.helmet), visor: hx(av.visor), skin: hx(av.skin), frame: hx(av.frame), accent: hx(av.accent), hair: av.hair, hairColor: hx(av.hairColor), beard: !!av.beard, body: av.body || (av.beard ? 'mann' : 'frau'), sock: 0xffffff };
 }
 export const CAMS = {
   folgen: { back: 5.6, up: 1.9, side: 1.2, ahead: 12, lookUp: 1.3, stiff: 2.6 },

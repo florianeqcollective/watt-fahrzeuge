@@ -3,7 +3,7 @@
 // Abendsonne mit Regenbogen, blaue Stunde, Sternennacht mit erleuchteten Fenstern und Laternen),
 // Filmlook, Kamerafahrten mit Einblendungen und die neue Fahrerin aus den Stil-Entwürfen.
 // Die Engine der Weltreise bleibt unverändert; main.js ruft nur setup, update und camera auf.
-import { makeRiderPro as makeRider } from '../stil-mockups/v2/rider2.js';
+import { makeRiderHuman as makeRider } from '../stil-mockups/v2/rider3.js';
 import { riderOpts } from '../stil-mockups/v3/kit.js';
 
 const T = window.THREE;

@@ -1,11 +1,14 @@
 // Übersicht der 20 neuen Entwürfe: Vorschaubilder werden nacheinander im Browser erzeugt,
 // ein Klick öffnet den Entwurf live im Vollbild. ?look=<id> öffnet direkt einen Entwurf.
 import { LOOKS as LOOKS20, buildLook } from './looks.js';
+import { preloadHumans } from '../v2/rider3.js';
+await preloadHumans(); // echtes Menschenmodell vor den Vorschaubildern laden
 
 // Eigene Figur: im Browser gespeichert, gilt für alle Entwürfe
 const AV_KEY = 'wf_figur_v1';
-const AV_DEF = { name: 'KEVIN', jersey: '#1a8fa6', accent: '#ff6a2a', pattern: '0', helmet: '#f4f4f2', visor: '#ff8a3a', frame: '#18191d', skin: '#d9a27e', hair: 'zopf', hairColor: '#4a3426', beard: false };
+const AV_DEF = { name: 'KEVIN', jersey: '#1a8fa6', accent: '#ff6a2a', pattern: '0', helmet: '#f4f4f2', visor: '#ff8a3a', frame: '#18191d', skin: '#d9a27e', hair: 'zopf', hairColor: '#4a3426', beard: false, body: 'frau' };
 let av = (() => { try { return { ...AV_DEF, ...JSON.parse(localStorage.getItem(AV_KEY) || '{}') }; } catch (e) { return { ...AV_DEF }; } })();
+{ const q = new URLSearchParams(location.search).get('koerper'); if (q === 'mann') av = { ...av, body: 'mann', hair: 'kurz', beard: true }; else if (q === 'frau') av = { ...av, body: 'frau', beard: false }; } // nur Ansicht, wird nicht gespeichert
 let camMode = (() => { try { return localStorage.getItem('wf_figur_kamera') || 'folgen'; } catch (e) { return 'folgen'; } })();
 const THREE = window.THREE;
 
@@ -63,12 +66,16 @@ document.getElementById('prev').onclick = () => openLook((liveI + LOOKS20.length
 document.getElementById('next').onclick = () => openLook((liveI + 1) % LOOKS20.length);
 addEventListener('keydown', e => { if (!live) return; if (e.key === 'Escape') closeLook(); if (e.key === 'ArrowRight') document.getElementById('next').click(); if (e.key === 'ArrowLeft') document.getElementById('prev').click(); });
 
+const PAUSE = Number(qs.get('pause')) || 0; let PAUSE_N = 0;
+// Prüfansicht: ?pause=30&camat=x,y,z,blickhöhe,fov (Kamera relativ zur Fahrerin)
+if (qs.get('camat')) { const [x, y, z, ly = 1.15, fov = 30] = qs.get('camat').split(',').map(Number); window.__camHold = L => { const r = L.W.rider, c = L.camera; r.updateMatrixWorld(); c.position.copy(r.localToWorld(new THREE.Vector3(x, y, z))); c.lookAt(r.localToWorld(new THREE.Vector3(0, ly, -0.1))); c.fov = fov; c.updateProjectionMatrix(); }; }
 function frame(ms) {
   requestAnimationFrame(frame);
   if (!live) return;
   const now = ms / 1000, dt = Math.max(0, Math.min(0.05, now - last)); last = now;
   const w = innerWidth, h = innerHeight; const sz = renderer.getSize(new THREE.Vector2()); if (sz.x !== w || sz.y !== h) sizeTo(w, h);
   live.camera.aspect = w / h; live.camera.updateProjectionMatrix();
+  if (PAUSE) { live.update(PAUSE, 0.5 * (PAUSE_N++ < 40)); if (window.__camHold) window.__camHold(live); live.render(PAUSE); return; } // Standbild zum Prüfen (?pause=Sekunde)
   live.update(now - t0, dt); live.render(now - t0);
   steigT -= dt; if (steigT <= 0) { steigT = 0.25; const g = live.gradient(); steigEl.querySelector('b').textContent = (g > 0.05 ? '+' : '') + g.toFixed(1).replace('.', ',') + ' %'; steigEl.querySelector('b').style.color = g > 4 ? '#ff8a5a' : g > 1.5 ? '#f2c230' : g < -1.5 ? '#7ad0ff' : '#fff'; steigEl.style.setProperty('--p', Math.min(100, Math.max(4, Math.abs(g) * 12)) + '%'); }
   fN++; fA += dt; if (now - fT > 1) { fT = now; fpsEl.textContent = `${Math.round(fN / fA)} Bilder/s`; fN = 0; fA = 0; }
@@ -84,7 +91,7 @@ requestAnimationFrame(frame);
 
 // ---- Editor für die eigene Figur ----
 const ed = document.getElementById('editor'), F = id => document.getElementById('f-' + id);
-const FIELDS = ['name', 'jersey', 'accent', 'pattern', 'helmet', 'visor', 'frame', 'skin', 'hair', 'hairColor'];
+const FIELDS = ['name', 'jersey', 'accent', 'pattern', 'helmet', 'visor', 'frame', 'skin', 'body', 'hair', 'hairColor'];
 function fillForm() { FIELDS.forEach(k => { F(k).value = av[k]; }); F('beard').checked = !!av.beard; document.getElementById('meName').textContent = `Unterwegs als ${av.name || 'Fahrer'} · Trikot ${av.jersey}`; }
 let rebuildT = null;
 function onChange() {
