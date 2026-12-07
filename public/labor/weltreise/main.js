@@ -77,6 +77,9 @@ const JUNCS = []; (function () { let sd = 77; const rr = () => { sd = (Math.imul
       JUNCS.push({ s, sg, c, d, ex, ez, len, w: town ? 5.6 : 3.6, town, p0: [c.x + ex * 3.4, c.z + ez * 3.4], p1: [c.x + ex * len, c.z + ez * len] }); } };
   TOWNS.forEach(t => { const m = t.church * 1000 + 70; if (t.type === 'dorf') add(m, [rr() < 0.5 ? -1 : 1], true); else { add(m, [-1, 1], true); if (t.b - t.a > 2.5) add((t.a + (t.b - t.a) * 0.3) * 1000, [-1, 1], true); } });
   for (let s = 1500; s < LEN - 800; s += 1400 + rr() * 900) { if (townAt(s / 1000)) continue; if (rr() < 0.6) add(s, [rr() < 0.5 ? -1 : 1], false); } })();
+// Routenpunkte alle 10 m (für die Faltenprüfung des Geländes und den Abstand von Objekten zur Straße)
+const SAMP = []; for (let q = 0; q <= LEN + 10; q += 10) { const c = at(q); SAMP.push([c.x, c.z]); }
+function roadDist(x, z, si, w) { let md = 1e18; for (let q = Math.max(0, si - w); q <= Math.min(LEN, si + w); q += 10) { const p = SAMP[Math.round(q / 10)]; const dd = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (dd < md) md = dd; } return Math.sqrt(md); }
 const nearSide = (x, z, m) => JUNCS.some(j => segDist(x, z, j.p0[0], j.p0[1], j.p1[0], j.p1[1]) < j.w / 2 + m);
 const nearRb = (x, z, m) => RBS.some(r => Math.hypot(x - r.c.x, z - r.c.z) < r.R + 5 + m);
 const IS = ISLANDS.map(i => ({ ...i, p: poly2(i.poly) }));
@@ -86,10 +89,10 @@ function terrainH(x, z, s, off, ry) {
   const zn = zoneAt(s / 1000);
   let n = (fbm(x / 420, z / 420) - 0.45) * 2 * zn.amp + (fbm(x / 1600 + 7, z / 1600 + 3) - 0.45) * zn.amp * 1.4;
   let h = ry - 0.2 + n * sstep((Math.abs(off) - 7) / 70);
-  for (const r of RBS) { const dd = Math.hypot(x - r.c.x, z - r.c.z); if (dd < r.R + 40) h = lerp(r.c.y - 0.2, h, sstep((dd - r.R - 6) / 34)); }
+  for (const r of RBS) { const dd = Math.hypot(x - r.c.x, z - r.c.z); if (dd < r.R + 40) h = Math.min(h, lerp(Math.min(r.c.y, ry) - 0.25, h, sstep((dd - r.R - 6) / 34))); }
   for (const L of LK) { if (!inBox(L.box, x, z)) continue; const d = polyDist(L.p, x, z); if (d < 0) h = L.level - 3 - Math.min(-d * 0.02, 20); else if (d < 800) h = lerp(L.level + 0.5, h, sstep(d / 800)); }
   for (const R of RV) { if (!inBox(R.box, x, z)) continue; const d = lineDist(R.l, x, z), hw = R.w / 2; if (d < hw) h = R.level - 2.5; else if (d < hw + 45) h = Math.min(h, lerp(R.level - 2.5, h, sstep((d - hw) / 45))); }
-  if (Math.abs(off) < 11 && !bridgeAt(s)) h = Math.max(h, ry - 0.2 - Math.max(0, Math.abs(off) - 6) * 0.6);
+  if (Math.abs(off) < 11 && !bridgeAt(s)) { const e = Math.max(0, Math.abs(off) - 6) * 0.6; h = clamp(h, ry - 0.2 - e, ry - 0.2 + e); } // Straße hat Vorrang vor Ufer und Hügel
   return h;
 }
 const inWater = (x, z) => LK.some(L => inBox(L.box, x, z) && inPoly(L.p, x, z)) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 6);
@@ -219,7 +222,7 @@ function gable(w, h, d, y0) { const A = [-w / 2, y0, -d / 2], B = [w / 2, y0, -d
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([A, R2, R1, A, D, R2, B, R1, R2, B, R2, Cc, A, R1, B, D, Cc, R2, A, B, Cc, A, Cc, D].flat(), 3)); return g; }
 function houseGeo(o) {
   const W = o.W, D = o.D, H = o.H, P = [], wall = 0xffffff, win = 0x2a3442, frame = 0xf4f2ec, sh = o.shutter, add = (g, c) => P.push([g, c]);
-  add(bxg(W, H, D, 0, 0, 0), wall); add(bxg(W + 0.12, 0.55, D + 0.12, 0, 0, 0), 0x9b968b);
+  add(bxg(W, H, D, 0, 0, 0), wall); add(bxg(W + 0.12, 4.05, D + 0.12, 0, -3.5, 0), 0x9b968b);
   const rows = o.rows, wx = (z, y, sd, ww, wh) => { add(bxg(0.1, wh, ww, sd * (W / 2 + 0.03), y, z), win); add(bxg(0.06, 0.12, ww + 0.25, sd * (W / 2 + 0.05), y - 0.08, z), frame); if (sh) { add(bxg(0.07, wh, 0.34, sd * (W / 2 + 0.05), y, z - ww / 2 - 0.2), sh); add(bxg(0.07, wh, 0.34, sd * (W / 2 + 0.05), y, z + ww / 2 + 0.2), sh); } };
   const wz = (x, y, sd, ww, wh) => { add(bxg(ww, wh, 0.1, x, y, sd * (D / 2 + 0.03)), win); if (sh) { add(bxg(0.34, wh, 0.07, x - ww / 2 - 0.2, y, sd * (D / 2 + 0.05)), sh); add(bxg(0.34, wh, 0.07, x + ww / 2 + 0.2, y, sd * (D / 2 + 0.05)), sh); } };
   for (const sd of [-1, 1]) { rows.forEach((y, ri) => { for (let i = 0; i < o.cols; i++) { const z = -D / 2 + D * (i + 0.5) / o.cols; if (ri === 0 && i === Math.floor(o.cols / 2) && o.door) continue; wx(z, y, sd, o.ww, o.wh); } });
@@ -231,7 +234,7 @@ function houseGeo(o) {
   if (o.parapet) { add(bxg(0.6, o.parapet, D + 0.1, W / 2 - 0.3, H, 0), wall); add(bxg(0.6, o.parapet, D + 0.1, -W / 2 + 0.3, H, 0), wall); add(bxg(W + 0.3, 0.3, D + 0.3, 0, H - 0.3, 0), 0xe6e1d6); add(gable(W - 1, o.parapet * 0.9, D, H), 0x6b6f75); }
   else add(gable(W + o.over * 2, o.roofH, D + o.over * 2, H), o.roof);
   if (o.chimney) add(bxg(0.7, o.roofH + 0.8, 0.7, W * 0.18, H, D * 0.2), 0x8a857e);
-  if (o.garage) { add(bxg(4.2, 3, 6.5, 0, 0, D / 2 + 3.6), wall); add(bxg(4.4, 0.25, 6.7, 0, 3, D / 2 + 3.6), 0x55595f); for (const sd of [-1, 1]) add(bxg(0.1, 2.3, 3, sd * 2.13, 0.2, D / 2 + 3.6), 0x8d939a); }
+  if (o.garage) { add(bxg(4.3, 3.5, 6.6, 0, -3.5, D / 2 + 3.6), 0x9b968b); add(bxg(4.2, 3, 6.5, 0, 0, D / 2 + 3.6), wall); add(bxg(4.4, 0.25, 6.7, 0, 3, D / 2 + 3.6), 0x55595f); for (const sd of [-1, 1]) add(bxg(0.1, 2.3, 3, sd * 2.13, 0.2, D / 2 + 3.6), 0x8d939a); }
   if (o.shopGround) for (const sd of [-1, 1]) add(bxg(0.08, 0.35, D * 0.9, sd * (W / 2 + 0.06), 3.0, 0), 0xe6e1d6);
   return mergeParts(P);
 }
@@ -402,7 +405,7 @@ const CAR_COLS = [0xd8d8d8, 0x1f1f1f, 0x2c4a8a, 0xb3261e, 0x7d8a93, 0xf2f2f2, 0x
 // Tankstelle (freie Gestaltung): Platz, Dach auf Stützen, Zapfsäulen, Shop, Preismast
 function gasStation(g, x, y, z, ry, cars) {
   const t = new T.Group(); t.position.set(x, y, z); t.rotation.y = ry; g.add(t);
-  const pad = new T.Mesh(G.box, MAT_CONC); pad.scale.set(30, 0.25, 34); pad.position.y = -0.05; pad.receiveShadow = true; t.add(pad);
+  const pad = new T.Mesh(G.box, MAT_CONC); pad.scale.set(30, 3.2, 34); pad.position.y = -3.0; pad.receiveShadow = true; t.add(pad);
   const roof = new T.Mesh(G.box, MAT_WHITE2); roof.scale.set(14, 1.1, 16); roof.position.set(-3, 5.2, 0); roof.castShadow = true; t.add(roof);
   const band = new T.Mesh(G.box, lam(0x13a89e)); band.scale.set(14.2, 0.45, 16.2); band.position.set(-3, 5.7, 0); t.add(band);
   for (const px of [-8, 2]) for (const pz of [-6, 6]) { const p = new T.Mesh(G.box, MAT_WHITE2); p.scale.set(0.5, 5.2, 0.5); p.position.set(px, 0, pz); p.castShadow = true; t.add(p); }
@@ -421,7 +424,7 @@ function gasStation(g, x, y, z, ry, cars) {
 // Supermarkt mit Parkplatz am Ortsrand
 function supermarket(g, x, y, z, ry, cars, seedK) {
   const t = new T.Group(); t.position.set(x, y, z); t.rotation.y = ry; g.add(t);
-  const lot = new T.Mesh(G.box, lam(0x5d6066, { map: TEX.asphalt })); lot.scale.set(40, 0.2, 60); lot.position.y = -0.05; lot.receiveShadow = true; t.add(lot);
+  const lot = new T.Mesh(G.box, lam(0x5d6066, { map: TEX.asphalt })); lot.scale.set(40, 3.2, 60); lot.position.y = -3.0; lot.receiveShadow = true; t.add(lot);
   const b = new T.Mesh(G.box, lam(0xe9e4da)); b.scale.set(28, 7, 46); b.position.set(14, 0, 0); b.castShadow = true; t.add(b);
   const gl = plane(16, 3, MAT_GLASS); gl.rotation.y = -Math.PI / 2; gl.position.set(-0.03, 1.8, 0); t.add(gl);
   const sg = plane(14, 2, new T.MeshBasicMaterial({ map: textTex('Supermarkt', '#c62828', '#ffffff', 768, 128) })); sg.rotation.y = -Math.PI / 2; sg.position.set(-0.05, 5.6, 0); t.add(sg);
@@ -496,6 +499,7 @@ function church(x, y, z, r, k) {
   const nave = new T.Mesh(G.box, MAT.white); nave.scale.set(11 * k, 10 * k, 24 * k); nave.position.z = 8 * k; g.add(nave);
   const nr = new T.Mesh(G.roof, MAT.roofRed); nr.scale.set(11.6 * k, 5 * k, 25 * k); nr.rotation.y = Math.PI / 2; nr.position.set(0, 10 * k, 8 * k); nr.scale.set(25 * k, 5 * k, 11.6 * k); g.add(nr);
   const tw = new T.Mesh(G.box, MAT.white); tw.scale.set(6 * k, 26 * k, 6 * k); g.add(tw);
+  const fd = new T.Mesh(G.box, lam(0x9b968b)); fd.scale.set(12 * k, 4, 30 * k); fd.position.set(0, -4, 6 * k); g.add(fd);
   const on = new T.Mesh(new T.SphereGeometry(3.6 * k, 12, 10), MAT.onion); on.scale.set(1, 1.25, 1); on.position.y = 29.5 * k; g.add(on);
   const sp = new T.Mesh(G.cone, MAT.onion); sp.scale.set(1.2 * k, 6 * k, 1.2 * k); sp.position.y = 33 * k; g.add(sp);
   return g;
@@ -509,8 +513,21 @@ function hMesh(si, off) { if (!TM.H) return null; const r = (si - TM.s0) / TM.RS
   let k = 0; while (k < OFF.length - 2 && OFF[k + 1] < off) k++; const fk = clamp((off - OFF[k]) / (OFF[k + 1] - OFF[k]), 0, 1), n = OFF.length, H = TM.H;
   const h00 = H[i0 * n + k], h01 = H[i0 * n + k + 1], h10 = H[(i0 + 1) * n + k], h11 = H[(i0 + 1) * n + k + 1];
   return fk + fr <= 1 ? h00 + fk * (h01 - h00) + fr * (h10 - h00) : h11 + (1 - fk) * (h10 - h11) + (1 - fr) * (h01 - h11); }
-// Bodenhöhe für Objekte: auf dem sichtbaren Netz, sonst Formel
-function TH(x, z, si, off, ry) { const h = hMesh(si, off); return h == null ? terrainH(x, z, si, off, ry) : h; }
+// Raster über die Dreiecke des sichtbaren Geländes (Zellen 25 m): exakte Bodenhöhe an jeder Position
+const GR = { cells: new Map(), P: null, I: null }, GC = 25, gkey = (i, j) => i * 100003 + j;
+function buildGroundGrid(P, I) { GR.cells = new Map(); GR.P = P; GR.I = I;
+  for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const x0 = Math.floor(Math.min(P[a], P[b], P[c]) / GC), x1 = Math.floor(Math.max(P[a], P[b], P[c]) / GC), z0 = Math.floor(Math.min(P[a + 2], P[b + 2], P[c + 2]) / GC), z1 = Math.floor(Math.max(P[a + 2], P[b + 2], P[c + 2]) / GC);
+    if ((x1 - x0 + 1) * (z1 - z0 + 1) > 600) continue;
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = gkey(i, j); let L = GR.cells.get(k); if (!L) GR.cells.set(k, L = []); L.push(t); } } }
+function groundAt(x, z) { const L = GR.cells.get(gkey(Math.floor(x / GC), Math.floor(z / GC))); if (!L) return null; const P = GR.P, I = GR.I;
+  for (const t of L) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, x1 = P[a], z1 = P[a + 2], x2 = P[b], z2 = P[b + 2], x3 = P[c], z3 = P[c + 2];
+    const d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-9) continue; const l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / d, l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / d, l3 = 1 - l1 - l2;
+    if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * P[a + 1] + l2 * P[b + 1] + l3 * P[c + 1]; } return null; }
+// Bodenhöhe für Objekte: zuerst das sichtbare Netz an der echten Position, sonst Netz nach Parametern, sonst Formel
+function lotH(x, z, r) { const hs = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, -r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, r * 0.7]].map(([a, b]) => groundAt(x + a, z + b)).filter(v => v != null); return hs.length >= 6 && Math.max(...hs) - Math.min(...hs) < 2.6 ? Math.max(...hs) : null; }
+const flatEnough = (x, z, r) => lotH(x, z, r) != null;
+function TH(x, z, si, off, ry) { const g = groundAt(x, z); if (g != null) return g; const h = hMesh(si, off); return h == null ? terrainH(x, z, si, off, ry) : h; }
 const C = { meadow: [0xffffff, 0xeef5e0, 0xe2ecd2, 0xf7f3dc], field: [0xffe9a0, 0xc9a07a, 0xe7f2b0, 0xd2dc98], forest: 0x86977a, moor: 0xd2c9a0, town: 0xc7c2b8, shore: 0xe6d8a8, deep: 0x6f8f9c };
 function groundColor(x, z, s, off, h) {
   const km = s / 1000, zn = zoneAt(km), tw = townAt(km), lakeNear = LK.find(L => inBox(L.box, x, z) && polyDist(L.p, x, z) < 25);
@@ -534,10 +551,18 @@ function buildChunk(s) {
   const far = staticG.getObjectByName('far'); far.position.set(c0.x, farY, c0.z);
   // Gelände
   const rows = Math.floor((s1 - s0) / RS) + 1, cols = OFF.length, pos = new Float32Array(rows * cols * 3), clr = new Float32Array(rows * cols * 3), idx = [];
+  // Gegen Falten in engen Kurven: jede Spalte muss vorwärts laufen und darf nicht über einen anderen Teil der Straße geraten
+  const pvx = new Float64Array(cols), pvz = new Float64Array(cols);
   for (let r = 0; r < rows; r++) {
     const si = s0 + r * RS, c = at(si);
     for (let k = 0; k < cols; k++) {
-      const off = OFF[k], d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)), x = c.x - d.z * off, z = c.z + d.x * off;
+      const off = OFF[k], d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)); let x = c.x - d.z * off, z = c.z + d.x * off;
+      if (Math.abs(off) >= 8 && Math.abs(off) < 2400) {
+        if (r > 0) { const t = (x - pvx[k]) * d.x + (z - pvz[k]) * d.z; if (t < 0.5) { x = pvx[k] + d.x * 0.5; z = pvz[k] + d.z * 0.5; } }
+        if (r > 0) { const lim = Math.min(Math.abs(off) * 0.6 - 2, 350), l2 = lim * lim; let hit = false; for (let q = Math.max(0, s0 - 900); q <= Math.min(LEN, s1 + 900); q += 20) { const p = SAMP[Math.round(q / 10)]; if (!p) continue; if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < l2) { hit = true; break; } }
+          if (hit) { x = pvx[k]; z = pvz[k]; } }
+      }
+      pvx[k] = x; pvz[k] = z;
       let h = Math.abs(off) >= 2400 ? farY : terrainH(x, z, si, off, c.y);
       const i3 = (r * cols + k) * 3; pos[i3] = x; pos[i3 + 1] = h; pos[i3 + 2] = z;
       col.set(groundColor(x, z, si, off, h)).convertSRGBToLinear(); const v = 0.92 + hash(Math.round(x / 9), Math.round(z / 9)) * 0.12; clr[i3] = col.r * v; clr[i3 + 1] = col.g * v; clr[i3 + 2] = col.b * v;
@@ -546,6 +571,16 @@ function buildChunk(s) {
   for (let r = 0; r < rows - 1; r++) for (let k = 0; k < cols - 1; k++) { const a = r * cols + k, b = a + 1, c = a + cols, d = c + 1; idx.push(a, b, c, b, d, c); }
   const uv = new Float32Array(rows * cols * 2); for (let i = 0; i < rows * cols; i++) { uv[i * 2] = pos[i * 3] / 7; uv[i * 2 + 1] = pos[i * 3 + 2] / 7; }
   TM.s0 = s0; TM.rows = rows; TM.RS = RS; TM.H = new Float32Array(rows * cols); for (let i = 0; i < rows * cols; i++) TM.H[i] = pos[i * 3 + 1];
+  buildGroundGrid(pos, idx);
+  // Liegt ein Geländedreieck einer anderen Reihe über der Straße (Route kommt sich selbst nahe), wird es unter die Fahrbahn gezogen
+  for (let pass = 0; pass < 2; pass++) { let changed = false;
+    for (let si = s0; si <= s1; si += 4) { const c = at(si), d = dirAt(si), rowE = (si - s0) / RS;
+      for (const o of [-5, -2.5, 0, 2.5, 5]) { const x = c.x - d.z * o, z = c.z + d.x * o, L = GR.cells.get(gkey(Math.floor(x / GC), Math.floor(z / GC))); if (!L) continue;
+        for (const t of L) { const row = Math.floor(idx[t] / cols); if (Math.abs(row - rowE) < 4) continue; const a = idx[t] * 3, b = idx[t + 1] * 3, e = idx[t + 2] * 3;
+          const x1 = pos[a], z1 = pos[a + 2], x2 = pos[b], z2 = pos[b + 2], x3 = pos[e], z3 = pos[e + 2], dn = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(dn) < 1e-9) continue;
+          const l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / dn, l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / dn; if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
+          for (const v of [a, b, e]) if (pos[v + 1] > c.y - 1.5) { pos[v + 1] = c.y - 1.5; changed = true; } } } }
+    if (!changed) break; }
   const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(clr, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
   const tm = new T.Mesh(tg, MAT.terrain); tm.receiveShadow = true; chunk.add(tm);
   // Straße mit Randlinien und Mittelstreifen, Brücken über Flüsse
@@ -602,19 +637,19 @@ function buildChunk(s) {
     for (let k = 0; k < 14; k++) {
       const u = rnd() * 2 - 1, off = Math.sign(u) * (16 + Math.pow(Math.abs(u), 1.6) * 900), d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)), x = c.x - d.z * off + (rnd() - 0.5) * 9, z = c.z + d.x * off + (rnd() - 0.5) * 9;
       if (tw && Math.abs(off) < (tw.type === 'stadt' ? 400 : 140)) continue;
-      const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2)) continue;
+      const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2) || (Math.abs(off) < 200 && roadDist(x, z, si, Math.abs(off) + 60) < 9)) continue;
       const h = TH(x, z, si, off, c.y), sp = rnd() < (zn.kind === 'moor' ? 0.5 : 0.72);
       if (sp) { const ht = 14 + rnd() * 14; spruce.push({ x, y: h - 0.4, z, r: rnd() * 6.3, sx: ht * 0.5, sy: ht, sz: ht * 0.5, c: TINT[Math.floor(rnd() * TINT.length)] }); }
       else { const ht = 9 + rnd() * 7; trees2.push({ x, y: h - 0.3, z, r: rnd() * 6.3, sx: ht * 0.85, sy: ht, sz: ht * 0.85, c: TINT[Math.floor(rnd() * TINT.length)] }); }
     }
   }
   for (let si = s0; si <= s1; si += 7) { const c = at(si), km = si / 1000; if (townAt(km)) continue; if (fbm(c.x / 260 + 3, c.z / 260) < 0.52) continue; seed = Math.floor(si) * 3 + 1;
-    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3)) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
+    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3) || roadDist(x, z, si, 60) < 6) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
   addTrees(chunk, spruce, 'spruce'); addTrees(chunk, trees2, 'leaf'); addTrees(chunk, leaf.map(b => ({ ...b, c: 0xffffff })), 'bush');
   // Grasbüschel am Straßenrand (nah am Fahrer, keine Schatten)
   const tufts = []; seed = Math.floor(s0) * 5 + 3;
   for (let si = s0; si <= Math.min(s1, s0 + 3200); si += 1.7) { const c = at(si), d = dirAt(si), tw = townAt(si / 1000); if (onBridge(si) || rbAt(si)) continue;
-    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0)) continue;
+    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0) || roadDist(x, z, si, 50) < 4.5) continue;
       const w = 0.7 + rnd() * 0.9; tufts.push({ x, y: TH(x, z, si, off, c.y) - 0.05, z, r: rnd() * 3.14, sx: w, sy: 0.6 + rnd() * 0.8, sz: w, c: [0xffffff, 0xeaf3d8, 0xf6f0c8, 0xdfe9c9][Math.floor(rnd() * 4)] }); } }
   if (tufts.length) chunk.add(instanced(TREE.tuft, MAT.tuft, tufts, false));
   // Häuser: Orte an der Straße, verstreute Höfe dazwischen
@@ -622,14 +657,14 @@ function buildChunk(s) {
   const cars = { items: [] }; let shopK = Math.floor(s0 / 97);
   const ppl = { legs: [], body: [], head: [] }, ani = { box: [], ico: [] }, HT = {}; for (const k in TPL) HT[k] = [];
   const nearBridge = si => BRIDGES.some(b => si > b.a - 45 && si < b.b + 45);
-  const place = (si, off, kind, front) => { if (nearBridge(si)) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
+  const place = (si, off, kind, front) => { if (nearBridge(si) || si > LEN - 25 || si < 0) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; if (roadDist(x, z, si, 260) < Math.min(Math.abs(off), 13) - 2) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
     const id = kind === 'stadt' ? (front ? (rnd() < 0.55 ? 'buerger' : 'buerger2') : (rnd() < 0.25 ? 'block' : rnd() < 0.5 ? 'buerger' : 'buerger2')) : (kind === 'hof' || rnd() < 0.62 ? (rnd() < 0.5 ? 'bauer' : 'bauer2') : 'efh'), ks = kind === 'stadt' ? 1 : 0.92 + rnd() * 0.14, hw = TPL[id].hw * ks;
     if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; if (rnd() < (kind === 'stadt' ? 0.75 : 0.45)) shopFront(chunk, x + tx * (hw + 0.05), h - 0.2, z + tz * (hw + 0.05), tx, tz, dp, shopK++);
       if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     HT[id].push({ x, y: h - 0.45, z, r, sx: ks, sy: kind === 'stadt' ? 0.9 + rnd() * 0.25 : ks, sz: ks, c: kind === 'stadt' ? PASTEL[Math.floor(rnd() * PASTEL.length)] : WALLW[Math.floor(rnd() * WALLW.length)] });
     if (kind !== 'stadt') { const w = hw * 2;
       if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = TH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
-        barns.push({ x: bx, y: bh - 0.5, z: bz, r, sx: bw, sy: 7, sz: bd, c: rnd() < 0.5 ? 0x6b4a2e : 0x7d5a38 }); roofs.push({ x: bx, y: bh + 6.5, z: bz, r, sx: bw + 2, sy: 3.5, sz: bd + 2, c: rnd() < 0.5 ? 0x5b5f66 : 0x6d4330 });
+        barns.push({ x: bx, y: bh - 3.5, z: bz, r, sx: bw, sy: 10, sz: bd, c: rnd() < 0.5 ? 0x6b4a2e : 0x7d5a38 }); roofs.push({ x: bx, y: bh + 6.5, z: bz, r, sx: bw + 2, sy: 3.5, sz: bd + 2, c: rnd() < 0.5 ? 0x5b5f66 : 0x6d4330 });
         // Kühe auf der Weide hinter dem Hof (Fleckvieh, braun-weiß)
         const horses = rnd() < 0.2, n = (horses ? 2 : 4) + Math.floor(rnd() * (horses ? 3 : 6)), side = Math.sign(off) || 1;
         for (let k = 0; k < n; k++) { const co = off + side * (45 + rnd() * 70), cs = si + (rnd() - 0.5) * 90, cc = at(cs), cd = dirAt(cs, 20), cx = cc.x - cd.z * co, cz = cc.z + cd.x * co; if (inWater(cx, cz) || fbm(cx / 700, cz / 700) > 0.62) continue;
@@ -638,14 +673,14 @@ function buildChunk(s) {
           if (horses) { beast(ani, 'pferd', cx, ch, cz, cr); continue; }
           cows.push({ x: cx, y: ch + 0.7, z: cz, r: cr, sx: 0.65, sy: 0.75, sz: 1.7, c: colr }); cowHeads.push({ x: cx + sn * 1.0, y: ch + 1.05, z: cz + cs2 * 1.0, r: cr, sx: 0.45, sy: 0.45, sz: 0.55, c: 0xf1ece0 });
           for (const lz of [-0.6, 0.6]) cowLegs.push({ x: cx + sn * lz, y: ch - 0.05, z: cz + cs2 * lz, r: cr, sx: 0.55, sy: 0.8, sz: 0.14, c: 0x3a2a1c }); } } } };
-  TOWNS.forEach(tw => { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000); if (a >= b) return; seed = Math.floor(tw.a * 100);
+  TOWNS.forEach(tw => { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000, LEN - 30); if (a >= b) return; seed = Math.floor(tw.a * 100);
     const step = tw.type === 'stadt' ? 15 : tw.type === 'ort' ? 19 : 24, depth = tw.type === 'stadt' ? 5 : tw.type === 'ort' ? 3 : 2, kind = tw.type === 'stadt' ? 'stadt' : 'dorf';
     for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? (tw.type === 'dorf' ? 18 + rnd() * 4 : 13.5) : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); }
     const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, TH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1));
       if (tw.type !== 'stadt') { const mx = c.x + d.z * 16, mz = c.z - d.x * 16; maypole(chunk, mx, TH(mx, mz, ck, -16, c.y), mz); } }
     // Tankstelle vor dem Ort (rechts), Supermarkt am Ortsrand gegenüber (nur größere Orte)
-    if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) gasStation(chunk, x, TH(x, z, gs, off, c.y) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
-      const sm = tw.b * 1000 - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) supermarket(chunk, x, TH(x, z, sm, off, c.y) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } });
+    if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 18)) gasStation(chunk, x, lotH(x, z, 18) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
+      const sm = Math.min(tw.b * 1000, LEN) - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 30)) supermarket(chunk, x, lotH(x, z, 30) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } });
   TOWNS.forEach(tw => { const a = tw.a * 1000 - 40, b = tw.b * 1000 + 40; if (tw.a > 0 && a > s0 && a < s1) chunk.add(townSign(tw, a, false)); if (b > s0 && b < s1 && b < LEN) chunk.add(townSign(tw, b, true)); });
   for (let si = Math.ceil(s0 / 280) * 280; si < s1; si += 280) { seed = si; if (townAt(si / 1000) || rnd() > 0.45) continue; const off = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 380); place(si, off, 'hof'); if (rnd() < 0.4) place(si + 30, off + 26 * Math.sign(off), 'dorf'); }
   // Siloballen auf den Feldern (weiß in Folie oder Stroh)
@@ -737,7 +772,7 @@ function drawWorld(cv, big) {
     if (s.mode === 'ride') { const doneKm = save.done.includes(i) ? s.km : (i === save.cur ? Math.min(km, s.km) : 0); if (doneKm > 0) { const t = doneKm / s.km; g.setLineDash([]); g.lineWidth = big ? 4 : 2.6; g.strokeStyle = '#ffd21f'; seg(x1, y1, lerp(x1, x2, t), lerp(y1, y2, t)); } }
   });
   g.setLineDash([]);
-  if (big) { g.font = '11px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)'; ['rosenheim', 'istanbul', 'tiflis', 'nairobi', 'kapstadt', 'perth', 'sydney', 'queenstown', 'ushuaia', 'lima', 'anchorage', 'newyork', 'lissabon'].forEach(k => { const p = PLACES[k]; g.beginPath(); g.arc(X(p[1]), Y(p[2]), 2.5, 0, 7); g.fill(); g.fillText(p[0], X(p[1]) + 5, Y(p[2]) - 4); }); }
+  if (big) { g.font = '11px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)'; ['rosenheim', 'istanbul', 'tiflis', 'samarkand', 'xian', 'bangkok', 'singapur', 'darwin', 'sydney', 'anchorage', 'newyork', 'lissabon'].forEach(k => { const p = PLACES[k]; g.beginPath(); g.arc(X(p[1]), Y(p[2]), 2.5, 0, 7); g.fill(); g.fillText(p[0], X(p[1]) + 5, Y(p[2]) - 4); }); }
   // eigene Position
   const i = Math.min(N - 1, Math.round(st.s / STEP)), px = X(ROUTE.lon[i]), py = Y(ROUTE.lat[i]), pulse = 3 + (performance.now() / 300 % 1) * (big ? 9 : 6);
   g.strokeStyle = 'rgba(255,46,154,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, pulse, 0, 7); g.stroke(); g.fillStyle = '#ff2e9a'; g.beginPath(); g.arc(px, py, big ? 4.5 : 3, 0, 7); g.fill();
@@ -900,4 +935,4 @@ buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
