@@ -1,1 +1,1 @@
-Stand 07.12.2026, 11:50: Version 0.9.0, Texturen und viele weitere Bauteile an den Fahrzeugen (Lack, Profil, Federn, Kühler, Bremsen, Batterie, Spoiler).
+Stand 07.12.2026, 12:20: Version 0.10.0, Streckendetails (Asphalt, Gummispur, Leitplanken, Reifenstapel, Entfernungstafeln).
