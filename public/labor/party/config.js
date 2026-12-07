@@ -20,10 +20,12 @@ export const BOT_NAMES = ['Nova', 'Pixel', 'Turbo', 'Mira', 'Kiko', 'Flash', 'Bo
 export const COLORS = ['#ff2e9a', '#ffd21f', '#2fd5ff', '#46d36b', '#ff7a1f', '#c04dff', '#ffffff', '#ff4d4d'];
 
 // Aufgaben (Power-Ups) – Verfügbarkeit hängt von der Position ab (p = 0 vorn … 1 hinten)
+import { STEADY_GOALS } from './steady.js';
 export const GOALS = {
-  sprint: { id: 'sprint', name: 'Sprint', ico: '⚡', minP: 0.5, win: 14, text: 'Sprinte über 120 % FTP', reward: 'Boost' },
-  interval: { id: 'interval', name: 'Intervall', ico: '🛡', minP: 0.25, win: 50, text: '30 s in Zone 4 bleiben', reward: 'Schild' },
-  cadence: { id: 'cadence', name: 'Kadenz', ico: '🌀', minP: 0, win: 34, text: 'Kadenz im Bereich halten', reward: 'Sog' }
+  sprint: { band: 'hard', id: 'sprint', name: 'Sprint', ico: '⚡', minP: 0.5, win: 14, text: 'Sprinte über 120 % FTP', reward: 'Boost' },
+  interval: { band: 'tempo', id: 'interval', name: 'Intervall', ico: '🛡', minP: 0.25, win: 50, text: '30 s in Zone 4 bleiben', reward: 'Schild' },
+  cadence: { band: 'tempo', id: 'cadence', name: 'Kadenz', ico: '🌀', minP: 0, win: 34, text: 'Kadenz im Bereich halten', reward: 'Sog' },
+  ...STEADY_GOALS
 };
 // Stärke der Belohnung: vorn schwach, hinten stark
 export const strength = p => 0.4 + 0.9 * p;

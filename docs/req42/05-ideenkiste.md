@@ -11,9 +11,9 @@ Quelle: Flo, 06.12.2026.
 
 **Einordnung (Vorschlag, nicht entschieden):**
 - Der heutige Fair-Modus (ADR-0002) bleibt die Grundlage beider Modi: Leistung relativ zur FTP, damit jede und jeder gewinnen *kann*. Er ist näher am Race-Modus, die Bonus-Tore sind dort Skill-Elemente.
-- Der Party-Modus würde zusätzlich eine Aufholmechanik („Gummiband") und Gegenstände einführen. Das ist ein eigener Regelsatz im Spielkern (`src/core`) und braucht eigene Balance-Tests (z. B. Abstand Erster/Letzter, Gewinnchance je Platz).
+- Der Party-Modus würde zusätzlich eine Aufholmechanik („Gummiband“) und Gegenstände einführen. Das ist ein eigener Regelsatz im Spielkern (`src/core`) und braucht eigene Balance-Tests (z. B. Abstand Erster/Letzter, Gewinnchance je Platz).
 - Zielkonflikt: Gummiband verwässert, dass Training zählt. Deshalb getrennte Modi, klar benannt.
-- Abgrenzung (Einordnung Claude, 06.12.2026, 13:47): Flo nennt das Gesamterlebnis ebenfalls „Party" (gemeinsame Sitzung mit Sprachchat, FR-18 und FR-19). Das ist etwas anderes als der Party-Modus hier (Regelsatz mit Aufholhilfen). Ob beides zusammengehört, ist offen.
+- Abgrenzung (Einordnung Claude, 06.12.2026, 13:47): Flo nennt das Gesamterlebnis ebenfalls „Party“ (gemeinsame Sitzung mit Sprachchat, FR-18 und FR-19). Das ist etwas anderes als der Party-Modus hier (Regelsatz mit Aufholhilfen). Ob beides zusammengehört, ist offen.
 
 **Offene Fragen:**
 - Wie stark darf der Letzte aufholen (Zeitabstand, den er maximal aufholen kann)?
@@ -23,7 +23,7 @@ Quelle: Flo, 06.12.2026.
 - Ab wann relevant: erst bei Mehrspieler (FR-12) oder schon gegen Testfahrer?
 
 ## I-02 Abstimmung über die nächste Challenge
-Quelle: Flo, 06.12.2026, 13:47 („vielleicht durch Abstimmung im Menü").
+Quelle: Flo, 06.12.2026, 13:47 („vielleicht durch Abstimmung im Menü“).
 
 **Idee:** In der gemeinsamen Sitzung (FR-19) wählen die Teilnehmenden die nächste Challenge durch Abstimmung im Menü. Ob es eine Abstimmung, eine feste Reihenfolge oder eine Zufallswahl gibt, ist nicht entschieden.
 
@@ -41,7 +41,7 @@ Diese Fragen ergeben sich aus FR-18 bis FR-21 und müssen vor der Umsetzung gekl
 ## I-04 Stilreferenz, Fahrer schaltet sichtbar mit, weiche Federung
 Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-Beitrag eines Dritten (https://www.reddit.com/r/ClaudeAI/s/UKSbfZKZbY). Die Seite ist für Claude gesperrt; Flo hat deshalb um 13:58 drei Standbilder aus dem Video geschickt. Was hier steht, beschreibt nur die Stilmerkmale in eigenen Worten. Es ist eine Orientierung, **keine Vorlage zum Nachbauen**.
 
-**Stand 14:18:** Eine Vorschau (eigener Entwurf, Federung, bewegter Fahrer, Schalthebel) liegt in [`labor/`](../../labor/README.md). Flo hat sie angesehen: „das sieht ja richtig gut aus, bleiben wir dabei" und „die Optik ist super" (14:18). Die einzelnen Ideen unten bleiben unentschieden.
+**Stand 14:18:** Eine Vorschau (eigener Entwurf, Federung, bewegter Fahrer, Schalthebel) liegt in [`labor/`](../../labor/README.md). Flo hat sie angesehen: „das sieht ja richtig gut aus, bleiben wir dabei“ und „die Optik ist super“ (14:18). Die einzelnen Ideen unten bleiben unentschieden.
 
 **Richtung (Flo):** Der Stil der Fahrzeuge und ihr Verhalten in dem Beitrag gefällt ihm sehr. Das Spiel orientiert sich nur daran und baut es **nicht nach**: eigene Fahrzeuge, eigene Gestaltung.
 
@@ -55,13 +55,13 @@ Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-B
 **Beobachtung aus dem Video (Flo, 13:59):** Der Buggy ist weich gefedert, und der Fahrer bewegt sich sehr natürlich passend zur jeweiligen Fahrsituation. Das Bewegungsverhalten ist es, was Flo am meisten gefällt. Claude hat das Video nicht gesehen, das ist Flos Beschreibung.
 
 **Ideen (Flo, noch nicht entschieden):**
-- Beim Schalten schaltet auch der Fahrer im Fahrzeug sichtbar mit („witzig").
+- Beim Schalten schaltet auch der Fahrer im Fahrzeug sichtbar mit („witzig“).
 - Eine weiche Federung lässt die Fahrzeuge schön anzusehen wirken und macht das Verhalten zu etwas komplett anderem als ein Fahrrad. Das stützt QR-08 (eigenständiger Spielcharakter).
 - Der Fahrer reagiert sichtbar auf die Fahrsituation (Beschleunigen, Bremsen, Kurven, Anstiege, Boost) statt starr zu sitzen.
 
 **Einordnung (Vorschlag Claude, nicht entschieden):**
 - Betrifft Darstellung und Gefühl (`src/render/vehicles.js`), nicht die Spielregeln. Die Fahrphysik in `src/core` bleibt davon unberührt; Federung und Fahrerbewegung wären reine Optik.
-- Fahrer und Federung bräuchten Signale vom Spielkern (Beschleunigung, Steigung, Boost, Schalten). Welche davon heute schon vorliegen, ist zu prüfen. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten" im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden. Die Vorschau löst den Schalthebel bei einem Kadenz-Stufenwechsel aus, als Beispiel.
+- Fahrer und Federung bräuchten Signale vom Spielkern (Beschleunigung, Steigung, Boost, Schalten). Welche davon heute schon vorliegen, ist zu prüfen. Heute kennt das Spiel nur Leistung und Kadenz, keine Gangwahl. Was „Schalten“ im Spiel ist (zum Beispiel ein Wechsel der Kadenz oder ein Wechsel zwischen Bonus-Tor-Arten), müsste zuerst geklärt werden. Die Vorschau löst den Schalthebel bei einem Kadenz-Stufenwechsel aus, als Beispiel.
 - Das Boost-Gefühl (Flammen, Lichtstreifen) passt zu den Bonus-Toren (Sprint = Nitro), ist aber reine Optik.
 - Wichtig: kein Nachbau von Figuren, Fahrzeugen oder Gestaltung des Beitrags. Eigene Entwürfe.
 
@@ -72,7 +72,7 @@ Quelle: Flo, 06.12.2026, 13:50, 13:58 und 13:59. Flo verweist auf einen Reddit-B
 - Wie aufwändig darf die Fahrerbewegung sein, ohne QR-03 (30 Bilder pro Sekunde auf einem Mittelklasse-Laptop) zu gefährden?
 
 ## I-05 Engine: entschieden, siehe ADR-0009
-Flo, 06.12.2026, 14:05: „dann starten wir mit der WebGL"; 14:18 nach Ansicht der Vorschau: „bleiben wir dabei". Wir bleiben bei Browser-3D (three.js), Unity ist zurückgestellt. Begründung, Alternativen und Anlass zur Neubewertung stehen in [ADR-0009](../adr/0009-browser-3d-bleibt.md).
+Flo, 06.12.2026, 14:05: „dann starten wir mit der WebGL“; 14:18 nach Ansicht der Vorschau: „bleiben wir dabei“. Wir bleiben bei Browser-3D (three.js), Unity ist zurückgestellt. Begründung, Alternativen und Anlass zur Neubewertung stehen in [ADR-0009](../adr/0009-browser-3d-bleibt.md).
 
 **Offen bleibt:**
 - Wer erstellt die Fahrzeugmodelle und die Fahrerfigur (selbst, Zukauf, Auftrag)? Das ist für jede Engine der größte Aufwand. Die Vorschau zeigt, dass sich aus einfachen Körpern schon ein guter Look bauen lässt.
@@ -80,7 +80,7 @@ Flo, 06.12.2026, 14:05: „dann starten wir mit der WebGL"; 14:18 nach Ansicht d
 ## I-06 Sechs Fahrzeuge im Mario-Kart-Stil und Belohnungs-Logik
 Quelle: Flo, 06.12.2026, 14:18 und 14:19. Aus der Anforderung wurden FR-22 und FR-23 (Status geplant). Die Details unten sind offen.
 
-**Wunsch (Flo, 14:18):** Zum Start sechs Fahrzeugmodelle, die sich wie bei Mario Kart unterscheiden: ein fetter Bowser mit großer Höchstgeschwindigkeit, einer, der schnell beschleunigt und wenig Höchstgeschwindigkeit hat, etwas Ausgeglichenes und so weiter. Sie müssen auch sehr unterschiedlich aussehen. Dazu eine Logik, wie sich die „Goodies" auswirken: Sprint in eine Zone schaltet etwas frei; ein bestimmtes Intervall (z. B. 30 s in Zone 4) bringt Boni; die Kadenz im Bereich zu halten bringt etwas; weitere Ziele („usw."). Die Demo soll einen Rundkurs haben und keine Gebäude, die auftauchen und verschwinden.
+**Wunsch (Flo, 14:18):** Zum Start sechs Fahrzeugmodelle, die sich wie bei Mario Kart unterscheiden: ein fetter Bowser mit großer Höchstgeschwindigkeit, einer, der schnell beschleunigt und wenig Höchstgeschwindigkeit hat, etwas Ausgeglichenes und so weiter. Sie müssen auch sehr unterschiedlich aussehen. Dazu eine Logik, wie sich die „Goodies“ auswirken: Sprint in eine Zone schaltet etwas frei; ein bestimmtes Intervall (z. B. 30 s in Zone 4) bringt Boni; die Kadenz im Bereich zu halten bringt etwas; weitere Ziele („usw.“). Die Demo soll einen Rundkurs haben und keine Gebäude, die auftauchen und verschwinden.
 
 **Stand der Vorschau (Claude, 14:20):** In [`labor/`](../../labor/README.md) liegen sechs Entwürfe (Koloss, Blitz, Wattbuggy, Gleiter, Gipfelstürmer, Pfeil) mit je eigenen Werten und einem Talent sowie die Belohnungen Sprint, Zone-4-Intervall und Kadenzband. Namen, Werte und Schwellen (Sprint ab 120 % FTP, Zone 4, Kadenz 85 bis 95, Zeiten und Pausen) sind **Vorschläge von Claude**, nicht entschieden, und nicht ausbalanciert.
 
@@ -92,3 +92,10 @@ Quelle: Flo, 06.12.2026, 14:18 und 14:19. Aus der Anforderung wurden FR-22 und F
 - Sind die Schwellen fest oder relativ zur FTP (Vorschlag: relativ, wie bei den Bonus-Toren)? Welche Zonen-Einteilung?
 - Wirken Belohnungen nur im Spiel oder auch auf den Trainer-Widerstand (FR-17)?
 - Wer erstellt die endgültigen Modelle (siehe I-05)?
+
+## I-07 Neun „langsam und stetig“-Aufgaben (umgesetzt in Stage 0.7.0)
+Quelle: Flo, 07.12.2026, 10:41 (Frage) und 10:52 („mir gefallen alle, nicht alles gleichzeitig“). Alle Werte relativ zur FTP, **Vorschläge von Claude, fachlich nicht geprüft** (ADR-0008).
+- Wassertransport 💧: 60 bis 70 % FTP halten, sonst schwappt es. Takt 🥁: Kadenz 85 bis 95 bei unter 78 % FTP. Schleicher 🤫: gleichmäßige Leistung (Schwankung unter 4 %). Gleitflug 🪂: enges Band (±3,5 %) um ein zufälliges Ziel von 58 bis 72 %.
+- Warmfahren 🔧: unter 62 % bei mindestens 60 rpm, nur zu Rennbeginn. Garten 🌱: Zone 2 (55 bis 75 %), Pausen schaden nicht. Erkundung 🧭: 700 m ruhig fahren (unter 85 %).
+- Konvoi 🚐: höchstens 30 m neben einem anderen Fahrer (mindestens drei im Rennen). Gruppenpuls 💓: im Gleichschritt (±7 %) mit dem Mittel der anderen.
+- Belohnung: Gelassenheit 🍃 (kurzer Tempobonus, stärker für Zurückliegende) oder Sog. Nicht gleichzeitig: ein aktives Ziel, Abklingzeit, und das Zielmodell wählt das Band (Grundverteilung ruhig 60 %, mittel 28 %, hart 12 %; mit Verlauf nach Wochenlast).

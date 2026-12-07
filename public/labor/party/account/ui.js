@@ -3,12 +3,14 @@
 import { getAccount, canSignIn } from './account.js';
 import { exportAll, deleteAll } from './store.js';
 import { loadHistory, load } from './history.js';
-import { bandShares, TARGET } from './plan.js';
+import { bandShares, TARGET, challengeWeights } from './plan.js';
+import { hooks } from '../steady.js';
 import { uploadEnabled, setUploadEnabled } from '../telemetry.js';
 
 const pct = x => Math.round(100 * x) + ' %';
 
 export function installAccountUi(menu, storage = localStorage) {
+  hooks.weights = () => challengeWeights(loadHistory(storage), Date.now());   // Auswahl der Aufgaben folgt dem Verlauf (Wochenlast)
   const orig = menu.r_config.bind(menu);
   menu.r_config = function (el) {
     orig(el);
