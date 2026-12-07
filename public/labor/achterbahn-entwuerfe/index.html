@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHATZZZ UP? · 10 Achterbahn-Entwürfe (Labor)</title>
+<style>
+  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --cy: #48e8ff; --pk: #ff2e9a; --yel: #ffe14a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #2a0f4a 0%, transparent 60%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  header { max-width: 1500px; margin: 0 auto; padding: 24px 22px 6px; }
+  h1 { margin: 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; text-shadow: 0 0 18px rgba(255, 46, 154, .55), 3px 3px 0 #000; }
+  h1 span { color: var(--pk); }
+  .note { color: var(--dim); max-width: 1000px; margin: 6px 0 0; }
+  main { max-width: 1500px; margin: 0 auto; padding: 14px 20px 50px; display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 2.5px solid #000; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line) inset, 5px 5px 0 #000; overflow: hidden; }
+  .card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-bottom: 2.5px solid #000; }
+  .info { padding: 10px 14px 13px; }
+  .info h2 { margin: 0 0 3px; font-size: 17px; }
+  .info h2 b { color: var(--yel); margin-right: 6px; }
+  .info p { margin: 0; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>10 <span>Achterbahn</span>-Entwürfe</h1>
+  <p class="note">Design-Ideen für die Achterbahn im Freizeitpark auf Yas Marina, gegen die man auf der langen Geraden sprintet. Blick von der Rennstrecke: links die Fahrbahn, rechts daneben die Abschussgerade, dahinter Anstieg und Looping. Eigene Entwürfe ohne Marken oder Logos echter Parks, gezeichnet in 2D als Vorschau. Ohne Ton.</p>
+</header>
+<main id="grid"></main>
+<script>
+const TAU = Math.PI * 2, rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+// ---------- Kulisse: Abendhimmel, Meer, Freizeitpark-Kuppel, Rennstrecke links ----------
+function scene(g, w, h, t, o = {}) {
+  const hor = h * 0.58, sk = g.createLinearGradient(0, 0, 0, hor); sk.addColorStop(0, o.sky0 || '#2a1060'); sk.addColorStop(0.6, o.sky1 || '#c0408a'); sk.addColorStop(1, o.sky2 || '#ffb070'); g.fillStyle = sk; g.fillRect(0, 0, w, hor);
+  if (!o.noSun) { g.fillStyle = 'rgba(255,220,150,.9)'; g.beginPath(); g.arc(w * 0.18, hor - h * 0.04, h * 0.07, 0, TAU); g.fill(); }
+  g.fillStyle = o.city || '#3a1a50'; for (let i = 0; i < 22; i++) { const x = rnd(i) * w, bw = w * (0.02 + rnd(i, 2) * 0.03), bh = h * (0.03 + rnd(i, 3) * 0.09); g.fillRect(x, hor - bh, bw, bh); }
+  g.fillStyle = o.dome || '#c8202a'; g.strokeStyle = '#07030f'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.55, hor); for (let k = 0; k < 3; k++) { const cx = w * (0.62 + k * 0.1); g.quadraticCurveTo(cx - w * 0.05, hor - h * 0.16, cx, hor - h * 0.12); g.quadraticCurveTo(cx + w * 0.05, hor - h * 0.16, cx + w * 0.07, hor); } g.lineTo(w * 0.55, hor); g.fill(); g.stroke();
+  g.fillStyle = o.ground || '#2a1a3a'; g.fillRect(0, hor, w, h - hor);
+  // Rennstrecke links unten in Perspektive
+  g.fillStyle = '#24203a'; g.beginPath(); g.moveTo(w * 0.36, hor); g.lineTo(w * 0.42, hor); g.lineTo(w * 0.32, h); g.lineTo(-w * 0.3, h); g.fill();
+  g.lineWidth = Math.max(2, w / 300); g.strokeStyle = '#48e8ff'; g.beginPath(); g.moveTo(w * 0.36, hor); g.lineTo(-w * 0.3, h); g.stroke(); g.strokeStyle = '#ff2e9a'; g.beginPath(); g.moveTo(w * 0.42, hor); g.lineTo(w * 0.32, h); g.stroke();
+  g.fillStyle = '#ffe14a'; const off = (t * 4) % 1; for (let k = 0; k < 10; k++) { const z = 1 + (k + off) * 1.3, y = hor + (h - hor) / z * 0.95; if (y > h) continue; const x = w * 0.39 - (w * 0.39 - w * 0.01) * (y - hor) / (h - hor); g.fillRect(x - w * 0.004 / z * 3, y, w * 0.008 / z * 3, h * 0.03 / z * 2); }
+  return hor;
+}
+// eigenes Fahrzeug unten links (Sprint gegen den Zug)
+function racer(g, w, h, t) { const s = w / 900; g.save(); g.translate(w * 0.13, h * 0.9 + Math.sin(t * 9) * 2 * s); g.scale(s * 0.7, s * 0.7); g.lineWidth = 4; g.strokeStyle = '#07030f';
+  for (const sx of [-60, 60]) { g.fillStyle = '#15121f'; g.beginPath(); g.roundRect(sx - 18, -30, 36, 42, 9); g.fill(); g.stroke(); }
+  g.fillStyle = '#ff2e9a'; g.beginPath(); g.roundRect(-48, -54, 96, 40, 11); g.fill(); g.stroke(); g.fillStyle = '#2b2a6e'; g.beginPath(); g.roundRect(-20, -94, 40, 40, 9); g.fill(); g.stroke(); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(0, -106, 17, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(255,150,40,.9)'; for (const sx of [-30, 30]) { g.beginPath(); g.moveTo(sx - 8, -20); g.lineTo(sx + 8, -20); g.lineTo(sx, 10 + Math.random() * 14); g.fill(); } g.restore(); }
+// Bahnverlauf: Abschussgerade (rechts neben der Strecke), Anstieg, Looping; u in 0..1 → Punkt auf dem Bildschirm
+function path(w, h, u, hor, shape = 1) {
+  const y0 = hor + h * 0.02; if (u < 0.4) { const k = u / 0.4; return [w * (0.2 + k * 0.38), y0 + (1 - k) * h * 0.14]; }
+  if (u < 0.55) { const k = (u - 0.4) / 0.15; return [w * (0.58 + k * 0.1), y0 - Math.sin(k * Math.PI / 2) * h * 0.46 * shape]; }
+  if (u < 0.85) { const k = (u - 0.55) / 0.3, a = Math.PI / 2 - k * TAU, R = h * 0.2; return [w * 0.8 + Math.cos(a) * R * 1.05 - R * 0.55, y0 - h * 0.26 * shape - Math.sin(a) * R + R * 0.2]; }
+  const k = (u - 0.85) / 0.15; return [w * (0.86 + k * 0.2), y0 - h * 0.06 * (1 - k)];
+}
+function trackLine(g, w, h, hor, o) { const pts = []; for (let i = 0; i <= 200; i++) pts.push(path(w, h, i / 200, hor, o.shape || 1));
+  if (o.supports) for (let i = 0; i <= 200; i += o.supportStep || 8) { const [x, y] = pts[i]; o.supports(g, x, y, hor + h * 0.04, i); }
+  for (const [c, lw] of o.rails) { g.strokeStyle = c; g.lineWidth = lw * 1.6 * w / 900; if (o.glow) { g.shadowColor = c; g.shadowBlur = o.glow; } g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.shadowBlur = 0; }
+  if (o.ties) { g.strokeStyle = o.ties; g.lineWidth = 2 * w / 900; for (let i = 0; i < 200; i += 3) { const [x, y] = pts[i], [x2, y2] = pts[i + 1]; const a = Math.atan2(y2 - y, x2 - x) + Math.PI / 2, l = 6 * w / 900; g.beginPath(); g.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
+}
+// Zug: n Wagen hintereinander auf dem Pfad, car(g, i, s) zeichnet einen Wagen in lokalen Koordinaten (Fahrtrichtung +x)
+function train(g, w, h, hor, t, n, car, o = {}) { const s = w / 900, speed = o.speed || 0.11, head = (t * speed) % 1;
+  for (let i = n - 1; i >= 0; i--) { const u = head - i * (o.gap || 0.022) * 1.6; if (u < 0) continue; const [x, y] = path(w, h, u, hor, o.shape || 1), [x2, y2] = path(w, h, Math.min(1, u + 0.002), hor, o.shape || 1);
+    g.save(); g.translate(x, y); g.rotate(Math.atan2(y2 - y, x2 - x)); g.scale(s * 2, s * 2); car(g, i, t); g.restore(); } }
+function rider(g, x, y, col = '#ffd21f', arms = true, t = 0) { g.fillStyle = col; g.strokeStyle = '#07030f'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); g.stroke(); if (arms) { g.beginPath(); g.moveTo(x - 3, y + 2); g.lineTo(x - 7, y - 9 - Math.sin(t * 8 + x) * 2); g.moveTo(x + 3, y + 2); g.lineTo(x + 7, y - 9 - Math.cos(t * 8 + x) * 2); g.stroke(); } }
+function box(g, x, y, w, h, r, fill, ink = '#07030f', lw = 3) { g.fillStyle = fill; g.strokeStyle = ink; g.lineWidth = lw; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.stroke(); }
+
+const D = [
+  { n: 'Holz-Klassiker', d: 'Hölzernes Stützgitter, knallroter Zug mit weißen Streifen und Lampen. Vertraut und warm, setzt einen schönen Kontrast zur Neon-Stadt.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t); trackLine(g, w, h, hor, { supportStep: 5, supports: (g, x, y, gy, i) => { g.strokeStyle = '#8a5a30'; g.lineWidth = 3 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 8 * w / 900, gy); g.moveTo(x, y); g.lineTo(x + 8 * w / 900, gy); g.stroke(); if (i % 10 === 0) { g.beginPath(); g.moveTo(x - 8 * w / 900, gy); g.lineTo(x + 8 * w / 900, (y + gy) / 2); g.stroke(); } }, rails: [['#5a3418', 7], ['#c8905a', 3]], ties: '#5a3418' });
+      train(g, w, h, hor, t, 6, (g, i, t) => { box(g, -18, -14, 34, 14, 4, '#e0262e'); g.fillStyle = '#fff'; g.fillRect(-16, -9, 30, 3); rider(g, -6, -18, '#ffd21f', true, t); rider(g, 6, -18, '#48e8ff', true, t); g.fillStyle = '#222'; g.beginPath(); g.arc(-10, 1, 4, 0, TAU); g.arc(10, 1, 4, 0, TAU); g.fill(); if (i === 0) { g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(17, -8, 3, 0, TAU); g.fill(); } }); racer(g, w, h, t); } },
+  { n: 'Neon-Looping', d: 'Stahlbahn mit leuchtenden pinken und cyanfarbenen Schienen, schlanker schwarzer Zug mit Lichtband. Passt am besten zur Abendstimmung und zum Spiel-Look.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t, { sky0: '#100830', sky1: '#5a1a7a', sky2: '#c0408a', noSun: true }); trackLine(g, w, h, hor, { supportStep: 14, supports: (g, x, y, gy) => { g.strokeStyle = '#2a2050'; g.lineWidth = 5 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); }, rails: [['#ff2e9a', 5], ['#48e8ff', 2]], glow: 14 });
+      train(g, w, h, hor, t, 5, (g, i, t) => { box(g, -20, -13, 38, 13, 6, '#0a0618', '#48e8ff', 2); g.fillStyle = '#ff2e9a'; g.shadowColor = '#ff2e9a'; g.shadowBlur = 8; g.fillRect(-18, -5, 34, 2); g.shadowBlur = 0; rider(g, -6, -17, '#c6ff3d', true, t); rider(g, 6, -17, '#ffe14a', true, t); }, { speed: 0.13 }); racer(g, w, h, t); } },
+  { n: 'Raketen-Abschuss', d: 'Der Zug sieht aus wie eine Rakete und startet mit Flammenstrahl über die Abschussgerade. Unterstreicht das Sprint-Duell: man fährt gegen eine Rakete.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t); trackLine(g, w, h, hor, { supportStep: 12, supports: (g, x, y, gy) => { g.strokeStyle = '#c8c8d8'; g.lineWidth = 4 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); }, rails: [['#9aa3b8', 6], ['#ffffff', 2]] });
+      train(g, w, h, hor, t, 4, (g, i, t) => { if (i === 3) { g.fillStyle = 'rgba(255,150,40,.9)'; g.beginPath(); g.moveTo(-20, -10); g.lineTo(-20, 0); g.lineTo(-48 - Math.random() * 20, -5); g.fill(); g.fillStyle = 'rgba(255,240,150,.9)'; g.beginPath(); g.moveTo(-20, -8); g.lineTo(-20, -2); g.lineTo(-34, -5); g.fill(); }
+        box(g, -20, -14, 38, 14, 7, '#f0f0f8'); g.fillStyle = '#e0262e'; if (i === 0) { g.beginPath(); g.moveTo(18, -14); g.quadraticCurveTo(34, -7, 18, 0); g.fill(); g.stroke(); } g.fillStyle = '#48e8ff'; g.beginPath(); g.arc(2, -7, 3, 0, TAU); g.fill(); rider(g, -8, -18, '#ffd21f', true, t); }, { speed: 0.15, gap: 0.026 }); racer(g, w, h, t); } },
+  { n: 'Drachenzug', d: 'Der vorderste Wagen ist ein grüner Drachenkopf mit Hörnern, die Wagen haben Schuppen und einen Schwanz am Ende. Verspielt, gut für Kinder und Partys.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t); trackLine(g, w, h, hor, { supportStep: 10, supports: (g, x, y, gy) => { g.strokeStyle = '#3a2a5a'; g.lineWidth = 4 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); }, rails: [['#3a2a5a', 7], ['#c6ff3d', 2]] });
+      train(g, w, h, hor, t, 6, (g, i, t) => { box(g, -18, -14, 34, 14, 6, '#46d36b'); g.fillStyle = '#2a9a4a'; for (let k = -12; k < 14; k += 8) { g.beginPath(); g.moveTo(k, -14); g.lineTo(k + 4, -20); g.lineTo(k + 8, -14); g.fill(); }
+        if (i === 0) { box(g, 14, -22, 18, 16, 6, '#46d36b'); g.fillStyle = '#fff'; g.beginPath(); g.arc(26, -17, 3, 0, TAU); g.fill(); g.fillStyle = '#07030f'; g.beginPath(); g.arc(27, -17, 1.5, 0, TAU); g.fill(); g.fillStyle = '#ffe14a'; g.beginPath(); g.moveTo(18, -22); g.lineTo(16, -30); g.lineTo(22, -22); g.fill(); g.fillStyle = 'rgba(255,120,40,.85)'; g.beginPath(); g.moveTo(32, -10); g.lineTo(44 + Math.sin(t * 20) * 4, -14); g.lineTo(44, -6); g.fill(); }
+        if (i === 5) { g.fillStyle = '#46d36b'; g.beginPath(); g.moveTo(-18, -10); g.quadraticCurveTo(-34, -6, -36, -20 + Math.sin(t * 6) * 4); g.lineTo(-18, -4); g.fill(); g.stroke(); } else rider(g, 0, -18, '#ff2e9a', true, t); }); racer(g, w, h, t); } },
+  { n: 'Wüstenschlange', d: 'Sandfarbene Bahn auf Stelzen wie Palmenstämme, der Zug als goldene Schlange mit Muster. Passt zur Wüste rund um Yas Marina.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t, { sky0: '#5a3a7a', sky1: '#e08a50', sky2: '#ffd8a0', ground: '#c8985a', city: '#8a5a3a', dome: '#c8402a' }); trackLine(g, w, h, hor, { supportStep: 9, supports: (g, x, y, gy, i) => { g.strokeStyle = '#8a6a40'; g.lineWidth = 6 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); g.strokeStyle = '#6a4a28'; g.lineWidth = 2 * w / 900; for (let yy = y + 6; yy < gy; yy += 8 * w / 900) { g.beginPath(); g.moveTo(x - 3 * w / 900, yy); g.lineTo(x + 3 * w / 900, yy + 2); g.stroke(); } }, rails: [['#6a4a28', 6], ['#f0d090', 2]] });
+      train(g, w, h, hor, t, 7, (g, i, t) => { box(g, -16, -13, 32, 13, 6, '#e8b830'); g.fillStyle = '#8a5a10'; for (let k = -10; k < 14; k += 7) { g.beginPath(); g.moveTo(k, -13); g.lineTo(k + 3, -6); g.lineTo(k + 6, -13); g.fill(); }
+        if (i === 0) { box(g, 12, -17, 20, 12, 6, '#e8b830'); g.fillStyle = '#07030f'; g.beginPath(); g.arc(25, -13, 2, 0, TAU); g.fill(); g.strokeStyle = '#ff2e40'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, -9); g.lineTo(38, -9 + Math.sin(t * 15) * 2); g.stroke(); } else rider(g, 0, -17, '#ffffff', true, t); }, { gap: 0.02 }); racer(g, w, h, t); } },
+  { n: 'Rennwagen-Zug', d: 'Die Wagen sehen aus wie offene Rennwagen mit Heckflügel, Startnummern und Reifen. Ein Rennen gegen Rennwagen, als Anspielung auf die Rennstrecke, ohne echte Marken.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t); trackLine(g, w, h, hor, { supportStep: 12, supports: (g, x, y, gy, i) => { g.strokeStyle = i % 24 ? '#ffffff' : '#e0262e'; g.lineWidth = 4 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); }, rails: [['#2a2a3a', 6], ['#e0262e', 2]] });
+      train(g, w, h, hor, t, 5, (g, i, t) => { box(g, -18, -10, 36, 9, 3, ['#e0262e', '#ffe14a', '#48e8ff', '#46d36b', '#ff2e9a'][i]); g.fillStyle = '#07030f'; g.fillRect(-20, -18, 4, 9); g.fillRect(-22, -19, 9, 3); g.beginPath(); g.arc(-12, 1, 5, 0, TAU); g.arc(12, 1, 5, 0, TAU); g.fill();
+        g.fillStyle = '#fff'; g.font = '900 8px system-ui'; g.textAlign = 'center'; g.fillText(String(i + 1), 4, -3); rider(g, -2, -14, '#ffffff', false, t); }, { speed: 0.14, gap: 0.025 }); racer(g, w, h, t); } },
+  { n: 'Hängebahn', d: 'Die Sitze hängen unter der Schiene, die Füße baumeln frei. Wirkt luftig und modern, die Fahrgäste sind gut sichtbar.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t); trackLine(g, w, h, hor, { supportStep: 16, supports: (g, x, y, gy) => { g.strokeStyle = '#48e8ff'; g.lineWidth = 5 * w / 900; g.beginPath(); g.moveTo(x - 12 * w / 900, gy); g.lineTo(x, y - 10 * w / 900); g.lineTo(x + 12 * w / 900, gy); g.stroke(); }, rails: [['#1a2a4a', 8], ['#48e8ff', 2]] });
+      train(g, w, h, hor, t, 6, (g, i, t) => { g.strokeStyle = '#07030f'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 10); g.stroke(); box(g, -12, 10, 24, 10, 4, '#ffe14a'); rider(g, -5, 16, '#ff2e9a', false, t); rider(g, 5, 16, '#48e8ff', false, t);
+        g.beginPath(); g.moveTo(-5, 21); g.lineTo(-6 + Math.sin(t * 10 + i) * 3, 30); g.moveTo(5, 21); g.lineTo(6 + Math.cos(t * 10 + i) * 3, 30); g.stroke(); }); racer(g, w, h, t); } },
+  { n: 'Splash-Bahn', d: 'Die Bahn endet in einem Becken, der Zug ist ein Boot und schlägt eine große Gischt-Welle. Erfrischend, mit Wasser als Gegenpol zur Wüste.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t); g.fillStyle = '#2a8ad8'; g.fillRect(w * 0.88, hor - h * 0.02, w * 0.12, h * 0.06); trackLine(g, w, h, hor, { supportStep: 10, supports: (g, x, y, gy) => { g.strokeStyle = '#d8e8f8'; g.lineWidth = 4 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); }, rails: [['#2a6ab8', 9], ['#9ad8ff', 3]] });
+      const head = (t * 0.11) % 1; if (head > 0.86) { const k = (head - 0.86) / 0.14; g.fillStyle = 'rgba(220,245,255,.85)'; for (let i = 0; i < 26; i++) { const a = -Math.PI * rnd(i), r = k * h * 0.18 * rnd(i, 2); g.beginPath(); g.arc(w * 0.94 + Math.cos(a) * r, hor + Math.sin(a) * r, 4 * w / 900, 0, TAU); g.fill(); } }
+      train(g, w, h, hor, t, 3, (g, i, t) => { g.fillStyle = '#ff7a1f'; g.strokeStyle = '#07030f'; g.lineWidth = 3; g.beginPath(); g.moveTo(-22, -12); g.lineTo(22, -12); g.lineTo(16, 2); g.lineTo(-18, 2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(-18, -8, 36, 3); rider(g, -8, -16, '#ffd21f', true, t); rider(g, 6, -16, '#46d36b', true, t); }, { gap: 0.032 }); racer(g, w, h, t); } },
+  { n: 'Retro-Kirmes', d: 'Bunte Lichterketten mit Glühbirnen an der Bahn, Wagen wie verzierte Kutschen in Gold und Rot. Nostalgisch, mit vielen warmen Lichtpunkten am Abend.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t, { sky0: '#1a0a40', sky1: '#6a2a7a', sky2: '#e08a70' }); trackLine(g, w, h, hor, { supportStep: 12, supports: (g, x, y, gy) => { g.strokeStyle = '#f0e0c0'; g.lineWidth = 3 * w / 900; g.beginPath(); g.moveTo(x, y); g.lineTo(x, gy); g.stroke(); }, rails: [['#7a2a2a', 6], ['#f0c040', 2]] });
+      for (let i = 0; i <= 120; i++) { const [x, y] = path(w, h, i / 120, hor); g.fillStyle = ['#ff4a4a', '#ffe14a', '#46d36b', '#48e8ff'][i % 4]; g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6 + i); g.beginPath(); g.arc(x, y + 6 * w / 900, 2.5 * w / 900, 0, TAU); g.fill(); } g.globalAlpha = 1;
+      train(g, w, h, hor, t, 5, (g, i, t) => { box(g, -18, -16, 36, 16, 8, '#b0202a', '#f0c040', 2.5); g.strokeStyle = '#f0c040'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, -8, 5, 0, TAU); g.stroke(); rider(g, -7, -20, '#fff0c0', true, t); rider(g, 7, -20, '#ffe14a', true, t); }); racer(g, w, h, t); } },
+  { n: 'Magnet-Gleiter', d: 'Futuristisch: Der Zug schwebt in einer gläsernen Röhre über Magnetringen, Hologramm-Streifen ziehen mit. Sehr schnell und sauber, wie aus der Zukunft.',
+    f(g, w, h, t) { const hor = scene(g, w, h, t, { sky0: '#05101a', sky1: '#1a4a6a', sky2: '#6ad8e8', noSun: true, dome: '#2a6a8a', city: '#0a2030' }); trackLine(g, w, h, hor, { supportStep: 20, supports: (g, x, y, gy) => { g.strokeStyle = 'rgba(160,240,255,.6)'; g.lineWidth = 3 * w / 900; g.beginPath(); g.moveTo(x, y + 8 * w / 900); g.lineTo(x, gy); g.stroke(); g.strokeStyle = '#48e8ff'; g.beginPath(); g.ellipse(x, y, 4 * w / 900, 12 * w / 900, 0, 0, TAU); g.stroke(); }, rails: [['rgba(160,240,255,.25)', 22], ['rgba(200,250,255,.7)', 2]], glow: 10 });
+      train(g, w, h, hor, t, 4, (g, i, t) => { g.fillStyle = 'rgba(72,232,255,.35)'; g.fillRect(-60, -6, 40, 2); box(g, -20, -10, 40, 12, 7, '#e8fbff', '#48e8ff', 2); g.fillStyle = '#0a2a3a'; g.beginPath(); g.roundRect(-14, -8, 28, 5, 2); g.fill(); g.fillStyle = 'rgba(72,232,255,.8)'; g.fillRect(-20, 3, 40, 2); }, { speed: 0.17, gap: 0.03 }); racer(g, w, h, t); } },
+];
+
+const grid = document.getElementById('grid'), cards = D.map((e, i) => {
+  const c = document.createElement('div'); c.className = 'card'; c.innerHTML = `<canvas></canvas><div class="info"><h2><b>${i + 1}</b>${e.n}</h2><p>${e.d}</p></div>`; grid.appendChild(c);
+  return { e, cv: c.querySelector('canvas'), vis: true };
+});
+const io = new IntersectionObserver(es => es.forEach(x => { const k = cards.find(c => c.cv === x.target); if (k) k.vis = x.isIntersecting; })); cards.forEach(c => io.observe(c.cv));
+function frame(now) { const t = now / 1000;
+  for (const c of cards) { if (!c.vis) continue; const r = c.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (c.cv.width !== w || c.cv.height !== h) { c.cv.width = w; c.cv.height = h; }
+    const g = c.cv.getContext('2d'); g.save(); try { c.e.f(g, w, h, t); } catch (err) { console.error(c.e.n, err); } g.restore(); }
+  requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+window.__bahn = { draw: (i, t) => { const c = cards[i]; c.e.f(c.cv.getContext('2d'), c.cv.width, c.cv.height, t); } };
+</script>
+</body>
+</html>
