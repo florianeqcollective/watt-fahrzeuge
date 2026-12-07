@@ -38,7 +38,8 @@ export function dueInfo(pois, km, seen) { return pois.find(p => km >= p.km && !s
 export function nextInfo(pois, km) { return pois.find(p => p.km > km) || null; }
 
 // Speicherstand im Browser
-const KEY = 'whatzzzup-weltreise-v1';
+// Schlüssel mit Präfix wf_, damit „Meine Daten exportieren/löschen“ in der Konfiguration ihn erfasst (account/store.js). Früherer Schlüssel wird übernommen.
+export const SAVE_KEY = 'wf_weltreise_v1'; const OLD_KEY = 'whatzzzup-weltreise-v1';
 export const freshSave = () => ({ cur: 0, km: 0, done: [], seen: [], rideSec: 0, z2Sec: 0, scale: 4 });
-export function loadSave(store) { try { const o = JSON.parse((store || localStorage).getItem(KEY) || 'null'); return o ? Object.assign(freshSave(), o) : freshSave(); } catch (e) { return freshSave(); } }
-export function writeSave(s, store) { try { (store || localStorage).setItem(KEY, JSON.stringify(s)); } catch (e) { /* privat oder voll */ } }
+export function loadSave(store) { try { const st = store || localStorage; let raw = st.getItem(SAVE_KEY); if (raw == null && st.getItem(OLD_KEY) != null) { raw = st.getItem(OLD_KEY); st.setItem(SAVE_KEY, raw); st.removeItem(OLD_KEY); } const o = JSON.parse(raw || 'null'); return o ? Object.assign(freshSave(), o) : freshSave(); } catch (e) { return freshSave(); } }
+export function writeSave(s, store) { try { (store || localStorage).setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* privat oder voll */ } }

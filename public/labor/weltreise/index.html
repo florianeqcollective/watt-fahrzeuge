@@ -44,11 +44,13 @@
 <div id="card" class="panel"></div>
 <div id="town"></div>
 
+<div id="testBar" class="panel"><b>TESTFAHRT</b> <span id="testSpeed">0 km/h</span><small>↑ Gas bis 700 km/h · ↓ Bremse und rückwärts · ←/→ umschauen · zählt nicht für die Reise</small><button class="btn small" id="testEnd">Testfahrt beenden (Esc)</button></div>
 <div id="ctrl">
   <button class="btn" id="lookBtn" title="Zur Seite schauen (Pfeil links/rechts)">👀 Umschauen</button>
   <button class="btn" id="mapBtn">🗺 Karte (M)</button>
   <button class="btn" id="speakBtn" title="Tafeln vorlesen lassen (Sprachausgabe des Browsers)">🔊 Vorlesen</button>
   <button class="btn" id="pauseBtn">Pause</button>
+  <button class="btn" id="saveBtn" title="Stand speichern und zum Reisemenü">💾 Speichern &amp; beenden</button>
 </div>
 
 <!-- Start -->
@@ -57,7 +59,7 @@
     <h1>Reisen <small>Entwurf</small></h1>
     <p class="sub">Einmal um die Welt, Etappe für Etappe, in Zone 2. Unterwegs erzählen Tafeln von Landschaft und Geschichte. Dein Fortschritt bleibt auf diesem Gerät gespeichert.</p>
     <div class="trips">
-      <button class="trip sel" data-trip="welt"><b>🌍 Einmal um die Welt</b><span>rund 41.000 km · Etappe 1 spielbar</span></button>
+      <button class="trip sel" data-trip="welt"><b>🌍 Einmal um die Welt</b><span>rund 40.200 km · Etappe 1 spielbar</span></button>
       <button class="trip soon" data-trip="deutschland"><b>🇩🇪 Quer durch Deutschland</b><span>Strecke folgt</span></button>
       <button class="trip soon" data-trip="afrika"><b>🌍 Durch Afrika</b><span>Strecke folgt</span></button>
     </div>
@@ -73,7 +75,7 @@
         <div class="chips"><button class="chip" data-scale="1">×1</button><button class="chip" data-scale="2">×2</button><button class="chip" data-scale="4">×4</button><button class="chip" data-scale="8">×8</button></div>
         <div class="muted" id="scaleInfo"></div></div>
     </div>
-    <div class="row"><button class="btn main" id="goBtn">Losfahren</button><button class="btn small" id="resetBtn">Reise zurücksetzen</button><a class="btn small" href="../../">← Zum Menü</a></div>
+    <div class="row"><button class="btn main" id="goBtn">Losfahren</button><button class="btn cy" id="testBtn" title="Strecke ansehen: Pfeil hoch beschleunigt bis 700 km/h, Pfeil runter bremst und fährt rückwärts. Zählt nicht für die Reise.">Strecke testen mit Pfeiltasten</button><button class="btn small" id="resetBtn">Reise zurücksetzen</button><a class="btn small" href="../../">← Zum Menü</a></div>
     <p class="muted foot">Route: OpenStreetMap-Mitwirkende (ODbL), berechnet mit BRouter, Höhen aus SRTM. Landschaft vereinfacht und teils erfunden, Einwohnerzahlen gerundet. Tasten: ↑/↓ Leistung, ←/→ umschauen, A Auto-Fahrer, 1–4 Reisetempo, M Karte, P Pause.</p>
   </div>
 </div>

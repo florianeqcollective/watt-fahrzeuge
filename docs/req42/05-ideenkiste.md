@@ -105,6 +105,8 @@ Quelle: Kevin, 07.12.2026, 10:31 („around the world-modus sozusagen. pack das 
 - Untermenü mit drei Reisen: Welt (spielbar), Quer durch Deutschland und Durch Afrika (angekündigt; Kevin, 11:08: „die Strecken dazu entwickeln wir später“).
 - Routenvorschlag um die Welt (58 gefahrene Abschnitte, rund 41.200 km, Kilometer geschätzt) in `world.js`; ein zweiter Vorschlag mit Afrika- und Japan-Variante kam aus einer eigenen Sitzung im Chat.
 
+**Nachträge 11:15 bis 11:40 (Kevin):** Testfahrt mit Pfeiltasten (bis 700 km/h, rückwärts), „Speichern & beenden“, Weltumrundung im Profil (Konfiguration → Konto und Daten), Ortsleben (Läden, Tankstellen, Supermärkte, Maibäume, Autos), echte Flussverläufe mit Brücken. **Weltroute: Variante A über Afrika gewählt** (Kevin, im Chat der Routen-Sitzung): 87 Abschnitte, 40.232 km. Gemieden werden Russland/Ukraine (Krieg), Iran (Gefahr von Festnahmen), Afghanistan/Pakistan/Myanmar (Bürgerkrieg, Terror), Xinjiang (Polizeikontrollen), Darién-Lücke und Mexiko (keine Straße, Kartelle), Sahel und Nord-Kenia (Terror), Cabo Delgado (Aufstand). Begründungen sind Einschätzungen von Claude, keine geprüften Reisewarnungen.
+
 Offen: Widerstand am Trainer nach Steigung (FTMS-Simulation), weitere Etappen (bei rund 400 Etappen nur automatisiert machbar), Gesamtdauer der Reise für Spieler, Rennrad „Weltenbummler“ als Fahrzeug der Reise.
 
 **Idee:** Ein Einzelspielermodus, in dem man einmal um die Welt fährt oder durch Länder, Landschaften, Gebirge und Kontinente. Der Fortschritt sammelt sich über viele Fahrten.

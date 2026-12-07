@@ -53,7 +53,14 @@ function lineDist(l, x, z) { let d = 1e9; for (let i = 1; i < l.length; i++) d =
 function nearestS(x, z) { let b = 0, bd = 1e18; for (let i = 0; i < N; i++) { const d = (RX[i] - x) ** 2 + (RZ[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return { s: b * STEP, d: Math.sqrt(bd) }; }
 
 const LK = LAKES.map(l => { const p = poly2(l.poly); return { ...l, p, box: bbox(p, 900) }; });
-const RV = RIVERS.map(r => { const l = poly2(r.line); const ns = l.map(q => nearestS(q[0], q[1])).sort((a, b) => a.d - b.d)[0]; return { ...r, l, box: bbox(l, r.w + 300), level: at(ns.s).y - 7 }; });
+// Flüsse in Stücke von etwa 1,5 km teilen, jedes Stück mit eigener Wasserhöhe (nächster Routenpunkt minus 7 m)
+const RV = []; RIVERS.forEach(r => r.lines.forEach(line => { const l0 = poly2(line); for (let i = 0; i < l0.length - 1; i += 38) { const l = l0.slice(i, i + 39); if (l.length < 2) continue; const ns = l.map(q => nearestS(q[0], q[1])).sort((a, b) => a.d - b.d)[0]; RV.push({ name: r.name, w: r.w, l, box: bbox(l, r.w + 300), level: at(ns.s).y - 7 }); } }));
+// Brücken: wo die Route eine Flusslinie schneidet; Bereich ± halbe Breite plus Rampe
+function segX(ax, az, bx, bz, cx, cz, dx, dz) { const r1 = bx - ax, r2 = bz - az, s1 = dx - cx, s2 = dz - cz, den = r1 * s2 - r2 * s1; if (Math.abs(den) < 1e-9) return null; const t = ((cx - ax) * s2 - (cz - az) * s1) / den, u = ((cx - ax) * r2 - (cz - az) * r1) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { t, sin: Math.abs(den) / (Math.hypot(r1, r2) * Math.hypot(s1, s2)) } : null; }
+const BRIDGES = [];
+RV.forEach(R => { for (let i = 0; i < N - 1; i++) for (let k = 1; k < R.l.length; k++) { const h = segX(RX[i], RZ[i], RX[i + 1], RZ[i + 1], R.l[k - 1][0], R.l[k - 1][1], R.l[k][0], R.l[k][1]); if (!h) continue;
+  const sc = (i + h.t) * STEP, half = (R.w / 2 + 12) / Math.max(0.35, h.sin); if (!BRIDGES.some(b => Math.abs(b.s - sc) < 30)) BRIDGES.push({ s: sc, a: sc - half, b: sc + half, R }); } });
+const bridgeAt = s => BRIDGES.find(b => s >= b.a && s <= b.b) || null;
 const IS = ISLANDS.map(i => ({ ...i, p: poly2(i.poly) }));
 
 // Geländehöhe an (x, z); s/off/ry beschreiben den zugehörigen Straßenpunkt
@@ -63,31 +70,54 @@ function terrainH(x, z, s, off, ry) {
   let h = ry - 0.2 + n * sstep((Math.abs(off) - 7) / 70);
   for (const L of LK) { if (!inBox(L.box, x, z)) continue; const d = polyDist(L.p, x, z); if (d < 0) h = L.level - 3 - Math.min(-d * 0.02, 20); else if (d < 800) h = lerp(L.level + 0.5, h, sstep(d / 800)); }
   for (const R of RV) { if (!inBox(R.box, x, z)) continue; const d = lineDist(R.l, x, z), hw = R.w / 2; if (d < hw) h = R.level - 2.5; else if (d < hw + 45) h = Math.min(h, lerp(R.level - 2.5, h, sstep((d - hw) / 45))); }
+  if (Math.abs(off) < 11 && !bridgeAt(s)) h = Math.max(h, ry - 0.2 - Math.max(0, Math.abs(off) - 6) * 0.6);
   return h;
 }
 const inWater = (x, z) => LK.some(L => inBox(L.box, x, z) && inPoly(L.p, x, z)) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 6);
 const riverAt = (x, z) => RV.find(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 10) || null;
+const onBridge = s => !!bridgeAt(s);
 
 // ---------- Three.js Grundgerüst ----------
 const canvas = $('#gl');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const HAZE = 0xc8dbe8; scene.background = new T.Color(0x8fc0ea); scene.fog = new T.Fog(HAZE, 900, 42000);
 const camera = new T.PerspectiveCamera(62, 1, 0.3, 70000);
 scene.add(new T.HemisphereLight(0xe4f0ff, 0x56653a, 0.78));
-const sun = new T.DirectionalLight(0xfff2dc, 0.72); sun.position.set(-0.5, 0.9, 0.35); scene.add(sun);
+const sun = new T.DirectionalLight(0xfff0d6, 0.8), SUN_DIR = new T.Vector3(-0.45, 0.75, 0.5).normalize(); scene.add(sun); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 700 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.4;
+// Wolken und Sonne: wandern mit der Kamera (sehr weit weg), drehen sich langsam
+const cloudG = new T.Group(); scene.add(cloudG);
+(function clouds() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) { const x = 50 + Math.random() * 156, y = 90 + Math.random() * 70, r = 28 + Math.random() * 46, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  const tex = new T.CanvasTexture(c);
+  for (let i = 0; i < 34; i++) { const m = new T.SpriteMaterial({ map: tex, fog: false, transparent: true, depthWrite: false, opacity: 0.75 + Math.random() * 0.2, color: 0xffffff }); const sp = new T.Sprite(m);
+    const a = Math.random() * Math.PI * 2, d = 6000 + Math.random() * 16000, sc = 2500 + Math.random() * 4000; sp.position.set(Math.cos(a) * d, 1800 + Math.random() * 1800 + d * 0.05, Math.sin(a) * d); sp.scale.set(sc * 1.8, sc * 0.8, 1); sp.renderOrder = -1; cloudG.add(sp); }
+  const sc2 = document.createElement('canvas'); sc2.width = sc2.height = 128; const sg = sc2.getContext('2d'), gr = sg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,252,235,1)'); gr.addColorStop(0.12, 'rgba(255,248,220,1)'); gr.addColorStop(0.3, 'rgba(255,240,200,0.35)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 128, 128);
+  const sunS = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(sc2), fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); sunS.position.copy(SUN_DIR).multiplyScalar(30000); sunS.scale.set(9000, 9000, 1); cloudG.add(sunS);
+})();
 // Himmel: Verlauf, wandert mit der Kamera
 const sky = new T.Mesh(new T.SphereGeometry(60000, 24, 12), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
   vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'varying vec3 p; void main(){ float h = normalize(p).y; vec3 top = vec3(0.32,0.56,0.86), hor = vec3(0.78,0.86,0.91); gl_FragColor = vec4(mix(hor, top, smoothstep(0.0, 0.45, h)), 1.0); }' }));
+  fragmentShader: 'varying vec3 p; void main(){ float h = normalize(p).y; vec3 top = vec3(0.22,0.47,0.83), mid = vec3(0.5,0.7,0.9), hor = vec3(0.84,0.88,0.9); vec3 c = mix(hor, mid, smoothstep(0.0, 0.12, h)); c = mix(c, top, smoothstep(0.12, 0.6, h)); gl_FragColor = vec4(c, 1.0); }' }));
 scene.add(sky);
 const world = new T.Group(); scene.add(world); // alles in Weltkoordinaten; world.position = -Ursprung (gegen Ungenauigkeit bei großen Zahlen)
 let O = { x: 0, z: 0 };
 
 // Materialien und Grundformen
 const lam = (c, o) => new T.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
-const MAT = { terrain: lam(0xffffff, { vertexColors: true }), road: lam(0x55585e), line: lam(0xf2f2ea), water: new T.MeshPhongMaterial({ color: 0x3f7fa6, shininess: 80, specular: 0x6688aa, transparent: true, opacity: 0.93 }),
+function noiseTex(base, spread, blades, w) {
+  const c = document.createElement('canvas'); c.width = c.height = w || 256; const g = c.getContext('2d'), N2 = c.width, im = g.createImageData(N2, N2);
+  for (let i = 0; i < N2 * N2; i++) { const v = base + (Math.random() - 0.5) * spread; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  for (let i = 0; i < blades; i++) { const x = Math.random() * N2, y = Math.random() * N2, l = 3 + Math.random() * 6, v = base + (Math.random() - 0.3) * spread * 1.6; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y - l); g.stroke(); }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const TEX = { grass: noiseTex(225, 60, 1400), asphalt: noiseTex(150, 70, 0), gravel: noiseTex(170, 110, 0, 128) };
+const MAT = { terrain: lam(0xffffff, { vertexColors: true, map: TEX.grass }), road: lam(0x6a6d73, { map: TEX.asphalt }), shoulder: lam(0x9b927c, { map: TEX.gravel }), post: lam(0xf4f4f0), postBand: lam(0x161616), refl: new T.MeshBasicMaterial({ color: 0xff9a1f }), line: lam(0xf2f2ea), water: new T.MeshPhongMaterial({ color: 0x2f6f99, shininess: 120, specular: 0xbfd8ee, transparent: true, opacity: 0.94 }),
   far: lam(0x5f8a45), mount: lam(0xffffff, { vertexColors: true }), tree: lam(0xffffff), white: lam(0xf4f1e8), roofRed: lam(0x9b4a33), onion: lam(0x4f8a6a), rail: lam(0xb9bcc2), bridge: lam(0x9a9a92), stone: lam(0xe9e4d6), island: lam(0x5d8a43) };
 function facadeTex(rows, shutters) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
@@ -97,26 +127,27 @@ function facadeTex(rows, shutters) {
 const MAT_HOUSE = new T.MeshLambertMaterial({ map: facadeTex(2, true) }), MAT_CITY = new T.MeshLambertMaterial({ map: facadeTex(4, false) });
 const G = {
   box: new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  cylX: new T.CylinderGeometry(1, 1, 1, 14).rotateZ(Math.PI / 2),
   roof: (() => { const r = 1 / Math.sqrt(3); const g = new T.CylinderGeometry(r, r, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, r / 2, 0).scale(1, 1 / (1.5 * r), 1).toNonIndexed(); g.computeVertexNormals(); return g; })(),
   cone: (() => { const g = new T.ConeGeometry(1, 1, 7).translate(0, 0.5, 0).toNonIndexed(); g.computeVertexNormals(); return g; })(),
   ico: new T.IcosahedronGeometry(1, 1)
 };
 const dummy = new T.Object3D(), col = new T.Color();
-function instanced(geo, mat, list) {
-  const m = new T.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length;
+function instanced(geo, mat, list, shadow) {
+  const m = new T.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length; m.frustumCulled = false; if (shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
   list.forEach((it, i) => { dummy.position.set(it.x, it.y, it.z); dummy.rotation.set(0, it.r || 0, 0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (it.c != null) m.setColorAt(i, col.set(it.c)); });
   if (m.instanceColor) m.instanceColor.needsUpdate = true; m.instanceMatrix.needsUpdate = true; return m;
 }
 
 // ---------- Statische Welt: Berge, Seen, Inseln, Festung ----------
 function mountain(x, z, peak, base, sd) {
-  const H = peak - base, R = H * 1.7, rings = 6, segs = 22, pos = [], cols = [], idx = [];
+  const H = peak - base, R = H * 1.7, rings = 10, segs = 34, pos = [], cols = [], idx = [];
   const cS = new T.Color(0xf6f8fb), cR = new T.Color(0x8f9196), cF = new T.Color(0x3e5c35), cM = new T.Color(0x6f8a4a), c = new T.Color();
   pos.push(x, peak, z); cols.push(...(peak > 1850 ? cS : cR).toArray());
   for (let k = 1; k <= rings; k++) { const t = k / rings; for (let a = 0; a < segs; a++) { const an = a / segs * Math.PI * 2, nn = vnoise(a * 0.7 + sd, k * 0.9 + sd * 2);
-    const r = R * Math.pow(t, 0.85) * (0.7 + nn * 0.6), y = peak - H * Math.pow(t, 0.75) * (0.85 + vnoise(a + sd * 3, k) * 0.3);
+    const ridge = 1 - Math.abs(vnoise(a * 0.45 + sd * 5, 3.3) * 2 - 1), r = R * Math.pow(t, 0.85) * (0.62 + nn * 0.5 + ridge * 0.25), y = peak - H * Math.pow(t, 0.75) * (0.82 + vnoise(a * 1.7 + sd * 3, k * 1.3) * 0.32);
     pos.push(x + Math.cos(an) * r, Math.max(base, y), z + Math.sin(an) * r * 0.75);
-    if (y > 1850 && vnoise(a * 1.3, sd) > 0.25) c.copy(cS); else if (y > 1450) c.copy(cR).lerp(cS, y > 1700 ? 0.25 : 0); else if (y > 1100) c.copy(cR).lerp(cF, 0.55); else c.copy(cF).lerp(cM, vnoise(a, k + sd) * 0.5);
+    if (y > 1850 && vnoise(a * 1.3, sd) > 0.25) c.copy(cS); else if (y > 1450) c.copy(cR).lerp(cS, y > 1700 ? 0.25 : 0); else if (y > 1100) c.copy(cR).lerp(cF, 0.35 + vnoise(a * 2.3, k + sd) * 0.4); else c.copy(cF).lerp(cM, vnoise(a, k + sd) * 0.5); c.multiplyScalar(0.9 + vnoise(a * 3.1 + sd, k * 2.7) * 0.2);
     cols.push(c.r, c.g, c.b); } }
   for (let a = 0; a < segs; a++) idx.push(0, 1 + (a + 1) % segs, 1 + a);
   for (let k = 1; k < rings; k++) for (let a = 0; a < segs; a++) { const p = 1 + (k - 1) * segs, q = 1 + k * segs, a1 = (a + 1) % segs; idx.push(p + a, p + a1, q + a, p + a1, q + a1, q + a); }
@@ -134,7 +165,13 @@ const staticG = new T.Group(); world.add(staticG);
   // Voralpen-Hügel vor der Kette
   for (let i = 0; i < 16; i++) { seed = 900 + i; const lon = 12.15 + i * 0.055 + rnd() * 0.02, lat = 47.765 - rnd() * 0.02; staticG.add(mountain(gx(lon), gz(lat), 760 + rnd() * 220, 430, 50 + i)); }
   // Seen
-  LK.forEach(L => { const sh = new T.Shape(L.p.map(q => new T.Vector2(q[0], -q[1]))); const g = new T.ShapeGeometry(sh).rotateX(-Math.PI / 2); g.translate(0, L.level, 0); staticG.add(new T.Mesh(g, MAT.water)); });
+  LK.forEach(L => { const sh = new T.Shape(L.p.map(q => new T.Vector2(q[0], -q[1]))); const g = new T.ShapeGeometry(sh).rotateX(-Math.PI / 2); g.translate(0, L.level, 0); L.mesh = new T.Mesh(g, MAT.water); staticG.add(L.mesh); });
+  // Segelboote auf dem Chiemsee
+  { const L = LK.find(l => l.name === 'Chiemsee'), b = bbox(L.p, 0), hulls = [], sails = []; seed = 4242;
+    const sailG = (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, -0.5, 0, 1, 0, 0, 0, 0.5], 3)); g.computeVertexNormals(); return g; })();
+    for (let k = 0; k < 60 && hulls.length < 16; k++) { const x = lerp(b[0], b[1], rnd()), z = lerp(b[2], b[3], rnd()); if (polyDist(L.p, x, z) > -150 || IS.some(I => inPoly(I.p, x, z))) continue; const r = rnd() * 6.28;
+      hulls.push({ x, y: L.level - 0.3, z, r, sx: 2.2, sy: 1.1, sz: 7, c: 0xffffff }); sails.push({ x, y: L.level + 0.8, z, r, sx: 1, sy: 9, sz: 5, c: rnd() < 0.8 ? 0xffffff : 0xffd21f }); }
+    staticG.add(instanced(G.box, lam(0xffffff), hulls, false)); const sm = instanced(sailG, lam(0xffffff, { side: T.DoubleSide }), sails, false); staticG.add(sm); }
   // Inseln mit Bäumen, Schloss und Kloster
   IS.forEach(I => {
     const sh = new T.Shape(I.p.map(q => new T.Vector2(q[0], -q[1]))); const g = new T.ExtrudeGeometry(sh, { depth: 4 + I.h, bevelEnabled: false }).rotateX(-Math.PI / 2); g.translate(0, 514, 0); staticG.add(new T.Mesh(g, MAT.island));
@@ -185,6 +222,73 @@ function townSign(t, s, end) {
   return g;
 }
 
+// ---------- Ortsleben: Läden, Tankstellen, Supermärkte, Maibaum, Autos (eigene Gestaltung, keine echten Marken) ----------
+const textCache = {};
+function textTex(txt, bg, fg, w, h, icon) {
+  const key = [txt, bg, fg, w, h, icon].join('|'); if (textCache[key]) return textCache[key];
+  const c = document.createElement('canvas'); c.width = w || 512; c.height = h || 128; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = Math.round(c.height * 0.56); g.font = '800 ' + fs + 'px Georgia, serif'; while (g.measureText(txt).width > c.width * 0.86 && fs > 14) { fs -= 2; g.font = '800 ' + fs + 'px Georgia, serif'; }
+  let x = c.width / 2; if (icon === 'cross') { g.fillStyle = '#19a34a'; const s2 = c.height * 0.6, cx = c.height * 0.55, cy = c.height / 2; g.fillRect(cx - s2 / 6, cy - s2 / 2, s2 / 3, s2); g.fillRect(cx - s2 / 2, cy - s2 / 6, s2, s2 / 3); g.fillStyle = fg; x += c.height * 0.3; }
+  g.fillText(txt, x, c.height / 2 + 2);
+  const t = new T.CanvasTexture(c); t.anisotropy = 8; return (textCache[key] = t);
+}
+const plane = (w, h, mat) => new T.Mesh(new T.PlaneGeometry(w, h), mat);
+const MAT_GLASS = new T.MeshPhongMaterial({ color: 0x9fc3d8, shininess: 90, specular: 0xffffff }), MAT_DARK = lam(0x2b2f36), MAT_CONC = lam(0xc9c6bd, { map: TEX.gravel }), MAT_WHITE2 = lam(0xf5f5f2);
+const SHOPS = [['Bäckerei', '#7a4a22', '#fff3d6'], ['Metzgerei', '#8f1d22', '#ffffff'], ['Apotheke', '#ffffff', '#19a34a', 'cross'], ['Café', '#2d4a3a', '#f3e6c8'], ['Blumen', '#e7f2e2', '#2e6b2e'], ['Getränke', '#1d4f8f', '#ffffff'],
+  ['Friseur', '#222', '#f4d03f'], ['Radladen', '#ff2e9a', '#ffffff'], ['Optiker', '#f2f2f2', '#2b2b2b'], ['Bücher', '#3b2a5a', '#f3e6c8'], ['Eisdiele', '#ffe0ef', '#c2185b'], ['Gasthof zur Post', '#f3ecd8', '#5a3a1a'], ['Brauereigasthof', '#1f3b2a', '#f3e6c8'], ['Bank', '#0e3b6b', '#ffffff'], ['Dorfladen', '#6b4a2e', '#fff6e0']];
+const AWN = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6d4c41, 0xad1457], awnCache = {};
+function awnMat(c) { if (awnCache[c]) return awnCache[c]; const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8; const g = cv.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f4f1e8' : '#' + c.toString(16).padStart(6, '0'); g.fillRect(i * 8, 0, 8, 8); } const t = new T.CanvasTexture(cv); t.wrapS = T.RepeatWrapping; t.repeat.set(3, 1); return (awnCache[c] = lam(0xffffff, { map: t })); }
+// Ladenfront an der zur Straße zeigenden Hauswand: Schaufenster, Markise, Schild
+function shopFront(g, x, y, z, nx, nz, width, k) {
+  const sh = SHOPS[k % SHOPS.length], ry = Math.atan2(nx, nz), f = new T.Group(); f.position.set(x + nx * 0.06, y, z + nz * 0.06); f.rotation.y = ry;
+  const win = plane(width * 0.8, 2.3, MAT_GLASS); win.position.set(0, 1.55, 0.02); f.add(win);
+  const fr = new T.Mesh(G.box, MAT_DARK); fr.scale.set(width * 0.84, 0.18, 0.12); fr.position.set(0, 2.72, 0.05); f.add(fr);
+  const aw = new T.Mesh(G.box, awnMat(AWN[k % AWN.length])); aw.scale.set(width * 0.86, 0.08, 1.3); aw.position.set(0, 3.15, 0.62); aw.rotation.x = 0.35; f.add(aw);
+  const sign = plane(Math.min(width * 0.8, 7), 1.0, new T.MeshBasicMaterial({ map: textTex(sh[0], sh[1], sh[2], 512, 96, sh[3]) })); sign.position.set(0, 3.75, 0.08); f.add(sign);
+  g.add(f);
+}
+function car(list, x, y, z, r, c) { const sn = Math.sin(r), cs = Math.cos(r);
+  list.body.push({ x, y: y + 0.3, z, r, sx: 1.8, sy: 0.75, sz: 4.3, c }); list.cab.push({ x: x - sn * 0.25, y: y + 1.05, z: z - cs * 0.25, r, sx: 1.6, sy: 0.6, sz: 2.2, c: 0x2d3b48 });
+  for (const lz of [-1.4, 1.4]) list.wheel.push({ x: x + sn * lz, y: y + 0.32, z: z + cs * lz, r: r + Math.PI / 2, sx: 0.34, sy: 0.34, sz: 1.85, c: 0x151515 }); }
+const CAR_COLS = [0xd8d8d8, 0x1f1f1f, 0x2c4a8a, 0xb3261e, 0x7d8a93, 0xf2f2f2, 0x3d6b45, 0xc9a227];
+// Tankstelle (freie Gestaltung): Platz, Dach auf Stützen, Zapfsäulen, Shop, Preismast
+function gasStation(g, x, y, z, ry, cars) {
+  const t = new T.Group(); t.position.set(x, y, z); t.rotation.y = ry; g.add(t);
+  const pad = new T.Mesh(G.box, MAT_CONC); pad.scale.set(30, 0.25, 34); pad.position.y = -0.05; pad.receiveShadow = true; t.add(pad);
+  const roof = new T.Mesh(G.box, MAT_WHITE2); roof.scale.set(14, 1.1, 16); roof.position.set(-3, 5.2, 0); roof.castShadow = true; t.add(roof);
+  const band = new T.Mesh(G.box, lam(0x13a89e)); band.scale.set(14.2, 0.45, 16.2); band.position.set(-3, 5.7, 0); t.add(band);
+  for (const px of [-8, 2]) for (const pz of [-6, 6]) { const p = new T.Mesh(G.box, MAT_WHITE2); p.scale.set(0.5, 5.2, 0.5); p.position.set(px, 0, pz); p.castShadow = true; t.add(p); }
+  for (const pz of [-4, 4]) { const isl = new T.Mesh(G.box, MAT_CONC); isl.scale.set(1.6, 0.3, 6); isl.position.set(-3, 0.05, pz); t.add(isl);
+    for (const dz of [-1.6, 1.6]) { const pu = new T.Mesh(G.box, lam(0x13a89e)); pu.scale.set(0.8, 1.9, 0.6); pu.position.set(-3, 0.3, pz + dz); pu.castShadow = true; t.add(pu); const top = new T.Mesh(G.box, MAT_WHITE2); top.scale.set(0.85, 0.3, 0.65); top.position.set(-3, 2.2, pz + dz); t.add(top); } }
+  const shop = new T.Mesh(G.box, MAT_WHITE2); shop.scale.set(9, 4.2, 14); shop.position.set(9.5, 0, 0); shop.castShadow = true; t.add(shop);
+  const glass = plane(10, 2.6, MAT_GLASS); glass.rotation.y = -Math.PI / 2; glass.position.set(4.98, 1.6, 0); t.add(glass);
+  const ss = plane(8, 1.1, new T.MeshBasicMaterial({ map: textTex('Tankstelle · Shop · Backwaren', '#13a89e', '#ffffff', 768, 96) })); ss.rotation.y = -Math.PI / 2; ss.position.set(4.95, 3.55, 0); t.add(ss);
+  const mast = new T.Mesh(G.box, MAT_DARK); mast.scale.set(0.3, 6, 0.3); mast.position.set(-13, 0, -14); t.add(mast);
+  const pc = document.createElement('canvas'); pc.width = 256; pc.height = 512; const q = pc.getContext('2d'); q.fillStyle = '#13a89e'; q.fillRect(0, 0, 256, 512); q.fillStyle = '#fff'; q.font = '800 46px Arial'; q.textAlign = 'center'; q.fillText('TANKEN', 128, 70);
+  [['Super', '1,79'], ['E10', '1,73'], ['Diesel', '1,69']].forEach((r, i) => { q.fillStyle = '#111'; q.fillRect(16, 110 + i * 130, 224, 110); q.fillStyle = '#ffd21f'; q.font = '700 30px Arial'; q.fillText(r[0], 128, 148 + i * 130); q.font = '800 52px Arial'; q.fillText(r[1] + '⁹', 128, 202 + i * 130); });
+  const pt = new T.CanvasTexture(pc), pm = new T.MeshBasicMaterial({ map: pt }); for (const fy of [0, Math.PI]) { const pp = plane(2.4, 4.8, pm); pp.position.set(-13, 6.3, -14); pp.rotation.y = fy + Math.PI / 2; t.add(pp); }
+  // Autos an den Säulen (Weltkoordinaten)
+  [[-4.6, -4], [-1.4, 4]].forEach(([lx, lz], i) => { const wx = x + Math.cos(ry) * lx + Math.sin(ry) * lz, wz = z - Math.sin(ry) * lx + Math.cos(ry) * lz; car(cars, wx, y, wz, ry, CAR_COLS[(i * 3 + 1) % CAR_COLS.length]); });
+}
+// Supermarkt mit Parkplatz am Ortsrand
+function supermarket(g, x, y, z, ry, cars, seedK) {
+  const t = new T.Group(); t.position.set(x, y, z); t.rotation.y = ry; g.add(t);
+  const lot = new T.Mesh(G.box, lam(0x5d6066, { map: TEX.asphalt })); lot.scale.set(40, 0.2, 60); lot.position.y = -0.05; lot.receiveShadow = true; t.add(lot);
+  const b = new T.Mesh(G.box, lam(0xe9e4da)); b.scale.set(28, 7, 46); b.position.set(14, 0, 0); b.castShadow = true; t.add(b);
+  const gl = plane(16, 3, MAT_GLASS); gl.rotation.y = -Math.PI / 2; gl.position.set(-0.03, 1.8, 0); t.add(gl);
+  const sg = plane(14, 2, new T.MeshBasicMaterial({ map: textTex('Supermarkt', '#c62828', '#ffffff', 768, 128) })); sg.rotation.y = -Math.PI / 2; sg.position.set(-0.05, 5.6, 0); t.add(sg);
+  for (let i = 0; i < 9; i++) { const ln = new T.Mesh(G.box, MAT.line); ln.scale.set(5, 0.05, 0.12); ln.position.set(-12, 0.12, -24 + i * 3); t.add(ln); }
+  seed = seedK; for (let i = 0; i < 8; i++) { if (rnd() < 0.35) continue; const lx = -12, lz = -22.5 + i * 3, wx = x + Math.cos(ry) * lx + Math.sin(ry) * lz, wz = z - Math.sin(ry) * lx + Math.cos(ry) * lz; car(cars, wx, y, wz, ry + Math.PI / 2, CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
+}
+// Maibaum: weiß-blau gestreift mit Kranz
+const maiTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 256); g.fillStyle = '#2a6fdb'; for (let i = -4; i < 12; i++) { g.beginPath(); g.moveTo(0, i * 32); g.lineTo(64, i * 32 + 32); g.lineTo(64, i * 32 + 48); g.lineTo(0, i * 32 + 16); g.fill(); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1, 8); return t; })();
+function maypole(g, x, y, z) {
+  const p = new T.Mesh(new T.CylinderGeometry(0.22, 0.38, 28, 10), lam(0xffffff, { map: maiTex })); p.position.set(x, y + 14, z); p.castShadow = true; g.add(p);
+  const w = new T.Mesh(new T.TorusGeometry(1.4, 0.25, 6, 18), lam(0x2f6b2a)); w.rotation.x = Math.PI / 2; w.position.set(x, y + 25, z); g.add(w);
+  for (let i = 0; i < 4; i++) { const arm = new T.Mesh(G.box, lam(0xffffff)); arm.scale.set(3.2, 0.12, 0.12); arm.position.set(x, y + 9 + i * 4, z); arm.rotation.y = i * 0.8; g.add(arm); }
+}
+
 // Kirche mit Zwiebelturm (Schiff, Turm, Zwiebel, Spitze)
 function church(x, y, z, r, k) {
   k = k || 1; const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = r;
@@ -199,25 +303,26 @@ function church(x, y, z, r, k) {
 // ---------- Abschnitt (Chunk) um die aktuelle Position ----------
 const OFF = [-2400, -1700, -1150, -800, -560, -390, -270, -185, -125, -85, -58, -38, -24, -14, -8, -4.5, 0, 4.5, 8, 14, 24, 38, 58, 85, 125, 185, 270, 390, 560, 800, 1150, 1700, 2400];
 let chunk = null, chunkS = -1e9, farY = 500;
-const C = { meadow: [0x6a9444, 0x76a04b, 0x5f8a3d, 0x83a855], field: [0xbfa95a, 0x9c7f4c, 0xa8b862, 0x7f9145], forest: 0x35592b, moor: 0x857f55, town: 0x8c8a80, shore: 0xb9b08a, deep: 0x2f5f7c };
+const C = { meadow: [0x5c9a3c, 0x68a644, 0x548f34, 0x76ae4a], field: [0xc4ae5c, 0x9a7c4a, 0x9fbb5a, 0x86a042], forest: 0x31572a, moor: 0x7b8a50, town: 0x8c8a80, shore: 0xb9b08a, deep: 0x2f5f7c };
 function groundColor(x, z, s, off, h) {
   const km = s / 1000, zn = zoneAt(km), tw = townAt(km), lakeNear = LK.find(L => inBox(L.box, x, z) && polyDist(L.p, x, z) < 25);
   if (lakeNear && h < lakeNear.level + 0.8) return C.shore;
   if (RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 3)) return C.deep;
   const fm = fbm(x / 700, z / 700); if (fm > 0.66 - zn.forest * 0.32 && Math.abs(off) > 10) return C.forest;
   if (tw && tw.type === 'stadt' && Math.abs(off) < 300 && hash(Math.floor(x / 40), Math.floor(z / 40)) < 0.7) return C.town;
-  if (zn.kind === 'moor' && fbm(x / 300 + 4, z / 300) > 0.55) return C.moor;
+  if (zn.kind === 'moor' && fbm(x / 300 + 4, z / 300) > 0.64) return C.moor;
   const f = hash(Math.floor((x + z * 0.35) / 170), Math.floor((z - x * 0.35) / 120));
-  return f < 0.62 ? C.meadow[Math.floor(f * 6.4) % 4] : C.field[Math.floor(f * 40) % 4];
+  return f < 0.74 ? C.meadow[Math.floor(f * 5.4) % 4] : C.field[Math.floor(f * 40) % 4];
 }
-function disposeGroup(g) { g.traverse(o => { if (o.geometry && o.geometry !== G.box && o.geometry !== G.roof && o.geometry !== G.cone && o.geometry !== G.ico) o.geometry.dispose(); }); }
+function disposeGroup(g) { g.traverse(o => { if (o.geometry && o.geometry !== G.box && o.geometry !== G.roof && o.geometry !== G.cone && o.geometry !== G.ico && o.geometry !== G.cylX) o.geometry.dispose(); }); }
 
 function buildChunk(s) {
   if (chunk) { world.remove(chunk); disposeGroup(chunk); }
   chunk = new T.Group(); chunkS = s; const c0 = at(s); O = { x: c0.x, z: c0.z }; world.position.set(-O.x, 0, -O.z);
   const s0 = Math.max(0, s - 700), s1 = Math.min(LEN, s + 3400), RS = 12;
   // ferner Boden: an Seen auf Seehöhe, sonst etwas unter der Straße
-  const lakeClose = LK.filter(L => polyDist(L.p, c0.x, c0.z) < 7000); farY = lakeClose.length ? Math.min(...lakeClose.map(L => L.level)) - 2.5 : c0.y - 30;
+  const lakeClose = LK.filter(L => polyDist(L.p, c0.x, c0.z) < 7000); farY = Math.min(c0.y - 30, ...lakeClose.map(L => L.level - 2.5));
+  LK.forEach(L => { if (L.mesh) L.mesh.visible = polyDist(L.p, c0.x, c0.z) < 4000 || c0.y > L.level + 10; });
   const far = staticG.getObjectByName('far'); far.position.set(c0.x, farY, c0.z);
   // Gelände
   const rows = Math.floor((s1 - s0) / RS) + 1, cols = OFF.length, pos = new Float32Array(rows * cols * 3), clr = new Float32Array(rows * cols * 3), idx = [];
@@ -231,20 +336,37 @@ function buildChunk(s) {
     }
   }
   for (let r = 0; r < rows - 1; r++) for (let k = 0; k < cols - 1; k++) { const a = r * cols + k, b = a + 1, c = a + cols, d = c + 1; idx.push(a, b, c, b, d, c); }
-  const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(clr, 3)); tg.setIndex(idx); tg.computeVertexNormals();
-  chunk.add(new T.Mesh(tg, MAT.terrain));
+  const uv = new Float32Array(rows * cols * 2); for (let i = 0; i < rows * cols; i++) { uv[i * 2] = pos[i * 3] / 4; uv[i * 2 + 1] = pos[i * 3 + 2] / 4; }
+  const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(clr, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
+  const tm = new T.Mesh(tg, MAT.terrain); tm.receiveShadow = true; chunk.add(tm);
   // Straße mit Randlinien und Mittelstreifen, Brücken über Flüsse
-  const strip = (w0, w1, dy, step, keep) => { const p = [], ix = []; let n = 0; for (let si = s0; si <= s1; si += step) { const c = at(si), d = dirAt(si); if (keep && !keep(si)) { n = 0; continue; }
-      p.push(c.x - d.z * w0, c.y + dy, c.z + d.x * w0, c.x - d.z * w1, c.y + dy, c.z + d.x * w1); const m = p.length / 3; if (n > 0) ix.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); n++; }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-  chunk.add(new T.Mesh(strip(-3.4, 3.4, 0.28, 4), MAT.road));
+  const strip = (w0, w1, dy, step, keep) => { const p = [], ix = [], uv = []; let n = 0; for (let si = s0; si <= s1; si += step) { const c = at(si), d = dirAt(si); if (keep && !keep(si)) { n = 0; continue; }
+      p.push(c.x - d.z * w0, c.y + dy, c.z + d.x * w0, c.x - d.z * w1, c.y + dy, c.z + d.x * w1); uv.push(0, si / 5, (w1 - w0) / 5, si / 5); const m = p.length / 3; if (n > 0) ix.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); n++; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  const rd = new T.Mesh(strip(-3.4, 3.4, 0.28, 4), MAT.road); rd.receiveShadow = true; chunk.add(rd);
+  for (const [a, b] of [[-4.4, -3.4], [3.4, 4.4]]) { const sh = new T.Mesh(strip(a, b, 0.2, 4, si => !townAt(si / 1000) && !onBridge(si)), MAT.shoulder); sh.receiveShadow = true; chunk.add(sh); }
+  for (const [a, b] of [[-6.2, -3.4], [3.4, 6.2]]) { const sw = new T.Mesh(strip(a, b, 0.42, 4, si => !!townAt(si / 1000) && !onBridge(si)), lam(0xb9b5ac, { map: TEX.gravel })); sw.receiveShadow = true; chunk.add(sw); }
+  const lampP = [], lampH = [], poles = [], wires = [];
+  for (let si = Math.ceil(s0 / 32) * 32; si < s1; si += 32) { if (!townAt(si / 1000)) continue; const c = at(si), d = dirAt(si), sd = (Math.round(si / 32) % 2 ? 1 : -1) * 5.8, x = c.x - d.z * sd, z = c.z + d.x * sd;
+    lampP.push({ x, y: c.y, z, sx: 0.14, sy: 6, sz: 0.14, c: 0x3a3f46 }); lampH.push({ x: x + d.z * Math.sign(sd) * 0.9, y: c.y + 5.9, z: z - d.x * Math.sign(sd) * 0.9, r: Math.atan2(d.x, d.z), sx: 0.4, sy: 0.18, sz: 1.6, c: 0x3a3f46 }); }
+  let lastTop = null;
+  for (let si = Math.ceil(s0 / 45) * 45; si < s1; si += 45) { const tw = townAt(si / 1000); const c = at(si), d = dirAt(si); if (tw || onBridge(si) || riverAt(c.x - d.z * 9, c.z + d.x * 9)) { lastTop = null; continue; } const x = c.x - d.z * 9, z = c.z + d.x * 9, h = terrainH(x, z, si, 9, c.y);
+    poles.push({ x, y: h - 0.3, z, sx: 0.22, sy: 8.5, sz: 0.22, c: 0x6b5236 }); const top = [x, h + 8, z]; if (lastTop) wires.push(lastTop[0], lastTop[1], lastTop[2], top[0], top[1], top[2], lastTop[0], lastTop[1] - 0.6, lastTop[2], top[0], top[1] - 0.6, top[2]); lastTop = top; }
+  if (lampP.length) { chunk.add(instanced(G.box, lam(0xffffff), lampP)); chunk.add(instanced(G.box, lam(0xffffff), lampH, false)); }
+  if (poles.length) { chunk.add(instanced(G.box, lam(0xffffff), poles)); const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); chunk.add(new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x2a2a2a }))); }
+  const posts = [], bands = [], refl = [];
+  for (let si = Math.ceil(s0 / 50) * 50; si < s1; si += 50) { if (townAt(si / 1000)) continue; const c = at(si), d = dirAt(si), ry = Math.atan2(d.x, d.z); if (onBridge(si)) continue;
+    for (const sd of [-5, 5]) { const x = c.x - d.z * sd, z = c.z + d.x * sd; posts.push({ x, y: c.y, z, r: ry, sx: 0.14, sy: 1.15, sz: 0.14 }); bands.push({ x, y: c.y + 0.8, z, r: ry, sx: 0.15, sy: 0.24, sz: 0.15 }); refl.push({ x: x - d.x * 0.08, y: c.y + 0.86, z: z - d.z * 0.08, r: ry, sx: 0.08, sy: 0.12, sz: 0.02 }); } }
+  if (posts.length) { chunk.add(instanced(G.box, MAT.post, posts)); chunk.add(instanced(G.box, MAT.postBand, bands, false)); chunk.add(instanced(G.box, MAT.refl, refl, false)); }
   chunk.add(new T.Mesh(strip(-3.15, -3.0, 0.31, 4), MAT.line)); chunk.add(new T.Mesh(strip(3.0, 3.15, 0.31, 4), MAT.line));
   chunk.add(new T.Mesh(strip(-0.07, 0.07, 0.31, 2, si => (si % 12) < 5.5), MAT.line));
   const rails = [], piers = [];
-  for (let si = s0; si <= s1; si += 3) { const c = at(si); const R = riverAt(c.x, c.z); if (!R) continue; const d = dirAt(si), ry = Math.atan2(d.x, d.z);
-    for (const sd of [-3.9, 3.9]) rails.push({ x: c.x - d.z * sd, y: c.y + 0.3, z: c.z + d.x * sd, r: ry, sx: 0.25, sy: 1.1, sz: 3.1, c: 0xb9bcc2 });
-    if (Math.round(si) % 24 < 3) piers.push({ x: c.x, y: R.level - 3, z: c.z, r: ry, sx: 8, sy: c.y - R.level + 3, sz: 2, c: 0x9a9a92 }); }
-  if (rails.length) { chunk.add(instanced(G.box, MAT.rail, rails)); chunk.add(instanced(G.box, MAT.bridge, piers)); }
+  const deck = [];
+  for (let si = s0; si <= s1; si += 3) { const B = bridgeAt(si); if (!B) continue; const c = at(si), d = dirAt(si), ry = Math.atan2(d.x, d.z);
+    deck.push({ x: c.x, y: c.y - 1.3, z: c.z, r: ry, sx: 10.4, sy: 1.55, sz: 3.2, c: 0xa7a59d });
+    for (const sd of [-4.9, 4.9]) { rails.push({ x: c.x - d.z * sd, y: c.y + 0.25, z: c.z + d.x * sd, r: ry, sx: 0.45, sy: 0.55, sz: 3.1, c: 0xc9c6bd }); rails.push({ x: c.x - d.z * sd, y: c.y + 1.15, z: c.z + d.x * sd, r: ry, sx: 0.12, sy: 0.12, sz: 3.1, c: 0x6f7780 }); }
+    if (Math.round(si) % 27 < 3 && si > B.a + 10 && si < B.b - 10) piers.push({ x: c.x, y: B.R.level - 4, z: c.z, r: ry, sx: 7.5, sy: c.y - B.R.level + 2.7, sz: 2.4, c: 0x9a9a92 }); }
+  if (deck.length) { chunk.add(instanced(G.box, MAT.bridge, deck)); chunk.add(instanced(G.box, MAT.rail, rails)); if (piers.length) chunk.add(instanced(G.box, MAT.bridge, piers)); }
   // Flüsse als Wasserband
   RV.forEach(R => { if (lineDist(R.l, c0.x, c0.z) > 4500) return; const p = [], ix = []; for (let i = 0; i < R.l.length; i++) { const a = R.l[Math.max(0, i - 1)], b = R.l[Math.min(R.l.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
       const nx = -dz / l * R.w / 2, nz = dx / l * R.w / 2; p.push(R.l[i][0] + nx, R.level, R.l[i][1] + nz, R.l[i][0] - nx, R.level, R.l[i][1] - nz); if (i) { const m = p.length / 3; ix.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); } }
@@ -262,23 +384,52 @@ function buildChunk(s) {
       else { const r = 2.8 + rnd() * 2; leaf.push({ x, y: h + r * 0.9 + 3, z, sx: r, sy: r * 1.2, sz: r, r: rnd() * 6, c: [0x56823a, 0x628c3e, 0x4a7533][Math.floor(rnd() * 3)] }); trunk.push({ x, y: h - 0.3, z, sx: 0.5, sy: 3.5 + r * 0.6, sz: 0.5, c: 0x5a4330 }); }
     }
   }
+  for (let si = s0; si <= s1; si += 7) { const c = at(si), km = si / 1000; if (townAt(km)) continue; if (fbm(c.x / 260 + 3, c.z / 260) < 0.52) continue; seed = Math.floor(si) * 3 + 1;
+    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z)) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: terrainH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
   chunk.add(instanced(G.cone, MAT.tree, spruce)); chunk.add(instanced(G.ico, MAT.tree, leaf)); chunk.add(instanced(G.box, MAT.tree, trunk));
   // Häuser: Orte an der Straße, verstreute Höfe dazwischen
-  const houses = [], city = [], roofs = [], balc = [];
-  const place = (si, off, kind) => { const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z)) return; const h = off === 0 ? c.y : terrainH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (rnd() < 0.3 ? Math.PI / 2 : 0);
+  const houses = [], city = [], roofs = [], balc = [], flowers = [], barns = [], cows = [], cowHeads = [], cowLegs = [], bales = [], fences = [];
+  const cars = { body: [], cab: [], wheel: [] }; let shopK = Math.floor(s0 / 97);
+  const nearBridge = si => BRIDGES.some(b => si > b.a - 45 && si < b.b + 45);
+  const place = (si, off, kind, front) => { if (nearBridge(si)) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; const h = off === 0 ? c.y : terrainH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
+    if (front) { const w = kind === 'stadt' ? 12 + rnd() * 4 : 10 + rnd() * 3, dp = 13 + rnd() * 6, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; if (rnd() < (kind === 'stadt' ? 0.75 : 0.45)) shopFront(chunk, x + tx * w / 2, h - 0.2, z + tz * w / 2, tx, tz, dp, shopK++);
+      if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.2, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     if (kind === 'stadt') { const w = 12 + rnd() * 8, dp = 11 + rnd() * 6, ht = 9 + rnd() * 7; city.push({ x, y: h - 0.5, z, r, sx: w, sy: ht, sz: dp, c: [0xf3e7c9, 0xe9d3a3, 0xf2d6cf, 0xd6e3ea, 0xdfe8cf, 0xffffff, 0xf0c99a][Math.floor(rnd() * 7)] });
       if (rnd() < 0.55) roofs.push({ x, y: h - 0.5 + ht, z, r, sx: w + 0.6, sy: 3 + rnd() * 2, sz: dp + 0.6, c: rnd() < 0.6 ? 0x8c3f2c : 0x5b5f66 }); }
     else { const w = 11 + rnd() * 5, dp = 9 + rnd() * 3, ht = 6 + rnd() * 1.5; houses.push({ x, y: h - 0.5, z, r, sx: w, sy: ht, sz: dp, c: rnd() < 0.7 ? 0xfbf8f0 : 0xf2e7cf });
       roofs.push({ x, y: h - 0.5 + ht, z, r, sx: w + 2.4, sy: 2.6 + rnd(), sz: dp + 2.2, c: rnd() < 0.6 ? 0x6d4330 : 0x8c3f2c });
-      for (const sd of [-1, 1]) balc.push({ x: x + Math.sin(r) * sd * (dp / 2 + 0.5), y: h + ht * 0.62, z: z + Math.cos(r) * sd * (dp / 2 + 0.5), r, sx: w * 0.85, sy: 0.9, sz: 1.0, c: 0x7a5233 }); } };
+      for (const sd of [-1, 1]) { balc.push({ x: x + Math.sin(r) * sd * (dp / 2 + 0.5), y: h + ht * 0.62, z: z + Math.cos(r) * sd * (dp / 2 + 0.5), r, sx: w * 0.85, sy: 0.9, sz: 1.0, c: 0x7a5233 });
+        flowers.push({ x: x + Math.sin(r) * sd * (dp / 2 + 1.05), y: h + ht * 0.62 + 0.75, z: z + Math.cos(r) * sd * (dp / 2 + 1.05), r, sx: w * 0.8, sy: 0.4, sz: 0.4, c: rnd() < 0.6 ? 0xd8263c : 0xe5568a }); }
+      if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = terrainH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
+        barns.push({ x: bx, y: bh - 0.5, z: bz, r, sx: bw, sy: 7, sz: bd, c: rnd() < 0.5 ? 0x6b4a2e : 0x7d5a38 }); roofs.push({ x: bx, y: bh + 6.5, z: bz, r, sx: bw + 2, sy: 3.5, sz: bd + 2, c: rnd() < 0.5 ? 0x5b5f66 : 0x6d4330 });
+        // Kühe auf der Weide hinter dem Hof (Fleckvieh, braun-weiß)
+        const n = 4 + Math.floor(rnd() * 6), side = Math.sign(off) || 1;
+        for (let k = 0; k < n; k++) { const co = off + side * (45 + rnd() * 70), cs = si + (rnd() - 0.5) * 90, cc = at(cs), cd = dirAt(cs, 20), cx = cc.x - cd.z * co, cz = cc.z + cd.x * co; if (inWater(cx, cz) || fbm(cx / 700, cz / 700) > 0.62) continue;
+          const ch = terrainH(cx, cz, cs, co, cc.y), cr = rnd() * 6.28, sn = Math.sin(cr), cs2 = Math.cos(cr), colr = [0x8b5a2b, 0xf1ece0, 0x6e4526, 0xa06a3a][Math.floor(rnd() * 4)];
+          if (k === 0) { const fo = off + side * 38; for (let fs = -60; fs <= 60; fs += 4) { const fc = at(si + fs), fd = dirAt(si + fs, 20), fx = fc.x - fd.z * fo, fz = fc.z + fd.x * fo; if (inWater(fx, fz)) continue; const fh = terrainH(fx, fz, si + fs, fo, fc.y); fences.push({ x: fx, y: fh - 0.2, z: fz, sx: 0.12, sy: 1.3, sz: 0.12, c: 0x7a5a3a }); fences.push({ x: fx, y: fh + 0.85, z: fz, r: Math.atan2(fd.x, fd.z), sx: 0.06, sy: 0.08, sz: 4, c: 0x8a6a48 }); } }
+          cows.push({ x: cx, y: ch + 0.7, z: cz, r: cr, sx: 0.65, sy: 0.75, sz: 1.7, c: colr }); cowHeads.push({ x: cx + sn * 1.0, y: ch + 1.05, z: cz + cs2 * 1.0, r: cr, sx: 0.45, sy: 0.45, sz: 0.55, c: 0xf1ece0 });
+          for (const lz of [-0.6, 0.6]) cowLegs.push({ x: cx + sn * lz, y: ch - 0.05, z: cz + cs2 * lz, r: cr, sx: 0.55, sy: 0.8, sz: 0.14, c: 0x3a2a1c }); } } } };
   TOWNS.forEach(tw => { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000); if (a >= b) return; seed = Math.floor(tw.a * 100);
     const step = tw.type === 'stadt' ? 15 : tw.type === 'ort' ? 19 : 24, depth = tw.type === 'stadt' ? 5 : tw.type === 'ort' ? 3 : 2, kind = tw.type === 'stadt' ? 'stadt' : 'dorf';
-    for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf')); }
-    const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, terrainH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1)); } });
+    for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? 13.5 : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); }
+    const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, terrainH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1));
+      if (tw.type !== 'stadt') { const mx = c.x + d.z * 16, mz = c.z - d.x * 16; maypole(chunk, mx, terrainH(mx, mz, ck, -16, c.y), mz); } }
+    // Tankstelle vor dem Ort (rechts), Supermarkt am Ortsrand gegenüber (nur größere Orte)
+    if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) gasStation(chunk, x, c.y + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
+      const sm = tw.b * 1000 - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) supermarket(chunk, x, c.y + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } });
   TOWNS.forEach(tw => { const a = tw.a * 1000 - 40, b = tw.b * 1000 + 40; if (tw.a > 0 && a > s0 && a < s1) chunk.add(townSign(tw, a, false)); if (b > s0 && b < s1 && b < LEN) chunk.add(townSign(tw, b, true)); });
-  for (let si = Math.ceil(s0 / 280) * 280; si < s1; si += 280) { seed = si; if (townAt(si / 1000) || rnd() > 0.45) continue; const off = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 380); place(si, off, 'dorf'); if (rnd() < 0.7) place(si + 25, off + 22 * Math.sign(off), 'dorf'); }
+  for (let si = Math.ceil(s0 / 280) * 280; si < s1; si += 280) { seed = si; if (townAt(si / 1000) || rnd() > 0.45) continue; const off = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 380); place(si, off, 'hof'); if (rnd() < 0.4) place(si + 30, off + 26 * Math.sign(off), 'dorf'); }
+  // Siloballen auf den Feldern (weiß in Folie oder Stroh)
+  for (let si = Math.ceil(s0 / 120) * 120; si < s1; si += 120) { seed = si * 7 + 3; if (townAt(si / 1000) || rnd() > 0.5) continue; const off = (rnd() < 0.5 ? -1 : 1) * (25 + rnd() * 180), c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off;
+    const f = hash(Math.floor((x + z * 0.35) / 170), Math.floor((z - x * 0.35) / 120)); if (f < 0.74 || inWater(x, z) || fbm(x / 700, z / 700) > 0.6) continue; const white = rnd() < 0.6, n = 3 + Math.floor(rnd() * 5);
+    for (let k = 0; k < n; k++) { const bx = x + (rnd() - 0.5) * 30, bz = z + (rnd() - 0.5) * 30; bales.push({ x: bx, y: terrainH(bx, bz, si, off, c.y) + 0.65, z: bz, r: rnd() * 6, sx: 0.65, sy: 0.65, sz: 0.65, c: white ? 0xf3f3ee : 0xd6b866 }); } }
   if (houses.length) chunk.add(instanced(G.box, MAT_HOUSE, houses)); if (city.length) chunk.add(instanced(G.box, MAT_CITY, city));
   if (roofs.length) chunk.add(instanced(G.roof, lam(0xffffff), roofs)); if (balc.length) chunk.add(instanced(G.box, lam(0xffffff), balc));
+  if (flowers.length) chunk.add(instanced(G.box, lam(0xffffff), flowers, false)); if (barns.length) chunk.add(instanced(G.box, lam(0xffffff, { map: TEX.gravel }), barns));
+  if (cows.length) { chunk.add(instanced(G.box, lam(0xffffff), cows)); chunk.add(instanced(G.box, lam(0xffffff), cowHeads)); chunk.add(instanced(G.box, lam(0xffffff), cowLegs, false)); }
+  if (bales.length) chunk.add(instanced(G.cylX, lam(0xffffff), bales));
+  if (fences.length) chunk.add(instanced(G.box, lam(0xffffff), fences, false));
+  if (cars.body.length) { chunk.add(instanced(G.box, new T.MeshPhongMaterial({ color: 0xffffff, shininess: 70 }), cars.body)); chunk.add(instanced(G.box, MAT_GLASS, cars.cab)); chunk.add(instanced(G.cylX, lam(0xffffff), cars.wheel, false)); }
   world.add(chunk);
 }
 
@@ -286,16 +437,17 @@ function buildChunk(s) {
 const S = loadSettings(), FTP = S.ftp || 250, MASS = (S.weight || 75) + 10;
 const save = loadSave(); save.cur = 0;
 const trainer = new Trainer();
-const st = { s: clamp(save.km * 1000, 0, LEN), v: 0, watts: 0, cad: 0, mode: S.drive === 'manual' ? 'manual' : 'auto', manualW: Math.round(FTP * 0.65), scale: save.scale || 4, paused: true, ff: 1, finished: false, card: null, cardT: 0, autoPh: 0 };
+const st = { s: clamp(save.km * 1000, 0, LEN), v: 0, watts: 0, cad: 0, mode: S.drive === 'manual' ? 'manual' : 'auto', manualW: Math.round(FTP * 0.65), scale: save.scale || 4, test: false, testKmh: 0, testSeen: [], paused: true, ff: 1, finished: false, card: null, cardT: 0, autoPh: 0 };
 const fresh = () => trainer.connected;
-const rig = new Rig(S.veh != null ? S.veh : 2, { color: S.color ? new T.Color(S.color).getHex() : undefined, soft: 0.35 }); scene.add(rig.root);
+const keys = { up: false, down: false };
+const rig = new Rig(S.veh != null ? S.veh : 2, { color: S.color ? new T.Color(S.color).getHex() : undefined, soft: 0.35 }); scene.add(rig.root); rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
 const camPos = new T.Vector3(), camLook = new T.Vector3(); let camInit = false, yaw = 0, yawT = 0;
 
 // ---------- Anzeige ----------
 const CAT = { Etappe: '#ffd21f', Geschichte: '#ff9a1f', Landschaft: '#46d36b', Natur: '#2fd5ff', Kultur: '#c04dff', Tipp: '#ff2e9a' };
 const STAGE_TOTAL = STAGES.filter(s => s.mode === 'ride').length;
 function hud() {
-  const km = st.s / 1000, wp = worldProgress(STAGES, save.done, save.cur, km);
+  const km = st.s / 1000, wp = worldProgress(STAGES, save.done, save.cur, st.test ? save.km : km);
   $('#wPct').textContent = fmtPct(wp.pct);
   $('#wBar').style.width = Math.max(0.4, wp.pct) + '%';
   $('#wKm').textContent = fmtKm(wp.km, 1) + ' von ' + fmtKm(wp.total) + ' · Etappe 1 von ' + STAGE_TOTAL;
@@ -308,7 +460,8 @@ function hud() {
   $('#mCad').textContent = Math.round(st.cad); $('#mV').textContent = (st.v * 3.6).toFixed(1); $('#mTravel').textContent = Math.round(st.v * 3.6 * st.scale);
   const g = gradeAt(st.s) * 100; $('#mGrade').textContent = (g >= 0 ? '+' : '') + g.toFixed(1) + ' %'; $('#mEle').textContent = Math.round(at(st.s).y) + ' m';
   $('#mTime').textContent = tfmt(save.rideSec); $('#mZ2').textContent = tfmt(save.z2Sec);
-  $('#mSrc').textContent = fresh() ? 'Trainer: ' + trainer.name : st.mode === 'manual' ? 'Tasten (↑/↓)' : 'Auto-Fahrer (Z2)';
+  $('#mSrc').textContent = st.test ? 'Testfahrt ' + Math.round(st.testKmh) + ' km/h (↑ vor bis 700, ↓ bremsen/rückwärts) · zählt nicht' : fresh() ? 'Trainer: ' + trainer.name : st.mode === 'manual' ? 'Tasten (↑/↓)' : 'Auto-Fahrer (Z2)';
+  if (st.test) { $('#mW').textContent = '–'; $('#mTravel').textContent = Math.round(Math.abs(st.testKmh)); }
   drawProfile(); drawMini();
 }
 const tfmt = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -340,7 +493,7 @@ function drawWorld(cv, big) {
     if (s.mode === 'ride') { const doneKm = save.done.includes(i) ? s.km : (i === save.cur ? Math.min(km, s.km) : 0); if (doneKm > 0) { const t = doneKm / s.km; g.setLineDash([]); g.lineWidth = big ? 4 : 2.6; g.strokeStyle = '#ffd21f'; seg(x1, y1, lerp(x1, x2, t), lerp(y1, y2, t)); } }
   });
   g.setLineDash([]);
-  if (big) { g.font = '11px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)'; ['rosenheim', 'istanbul', 'samarkand', 'xian', 'singapur', 'sydney', 'queenstown', 'lima', 'vancouver', 'newyork', 'lissabon'].forEach(k => { const p = PLACES[k]; g.beginPath(); g.arc(X(p[1]), Y(p[2]), 2.5, 0, 7); g.fill(); g.fillText(p[0], X(p[1]) + 5, Y(p[2]) - 4); }); }
+  if (big) { g.font = '11px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.8)'; ['rosenheim', 'istanbul', 'tiflis', 'nairobi', 'kapstadt', 'perth', 'sydney', 'queenstown', 'ushuaia', 'lima', 'anchorage', 'newyork', 'lissabon'].forEach(k => { const p = PLACES[k]; g.beginPath(); g.arc(X(p[1]), Y(p[2]), 2.5, 0, 7); g.fill(); g.fillText(p[0], X(p[1]) + 5, Y(p[2]) - 4); }); }
   // eigene Position
   const i = Math.min(N - 1, Math.round(st.s / STEP)), px = X(ROUTE.lon[i]), py = Y(ROUTE.lat[i]), pulse = 3 + (performance.now() / 300 % 1) * (big ? 9 : 6);
   g.strokeStyle = 'rgba(255,46,154,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, pulse, 0, 7); g.stroke(); g.fillStyle = '#ff2e9a'; g.beginPath(); g.arc(px, py, big ? 4.5 : 3, 0, 7); g.fill();
@@ -383,6 +536,15 @@ let last = performance.now(), hudT = 0, saveT = 0;
 function step(dt) {
   if (st.paused || st.finished) return;
   const g = gradeAt(st.s);
+  // Testfahrt: Pfeiltasten geben Tempo bis 200 km/h, nichts zählt für die Reise (Wunsch Kevin, 07.12.2026)
+  if (st.test) {
+    const acc = keys.up ? (st.testKmh < 0 ? 160 : st.testKmh > 200 ? 110 : 60) : keys.down ? (st.testKmh > 0 ? -160 : -60) : 0; st.testKmh = clamp(st.testKmh + acc * dt, -700, 700); if (!keys.up && !keys.down && Math.abs(st.testKmh) < 1) st.testKmh = 0;
+    st.v = Math.abs(st.testKmh) / 3.6 / st.scale; st.watts = 0; st.cad = 0; st.s = clamp(st.s + st.testKmh / 3.6 * dt, 0, LEN); if (st.s <= 0 && st.testKmh < 0) st.testKmh = 0;
+    const p = dueInfo(POIS, st.s / 1000, st.testSeen); if (p) { st.testSeen.push(p.id); showCard(p); }
+    const tw = TOWNS.find(t => st.s / 1000 >= t.a && st.s / 1000 < t.b); if (tw && tw !== st.town) toast(tw); st.town = tw || null;
+    if (st.s >= LEN) { st.testKmh = 0; keys.up = false; }
+    return;
+  }
   if (fresh()) { const r = trainer.read(); st.watts = r.watts; st.cad = r.cad; }
   else if (st.mode === 'manual') { st.watts += (st.manualW - st.watts) * Math.min(1, dt * 3); st.cad += ((st.watts > 20 ? 86 + st.watts / FTP * 6 : 0) - st.cad) * Math.min(1, dt * 2); }
   else { st.autoPh += dt; const tgt = FTP * (0.66 + g * 1.2 + Math.sin(st.autoPh * 0.21) * 0.025); st.watts += (clamp(tgt, FTP * 0.56, FTP * 0.75) - st.watts) * Math.min(1, dt * 1.5); st.cad += (88 + Math.sin(st.autoPh * 0.5) * 3 - st.cad) * Math.min(1, dt * 2); }
@@ -403,20 +565,23 @@ function loop(ts) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.1, (ts - last) / 1000); last = ts;
   for (let k = 0; k < st.ff; k++) step(dt);
+  if (st.test) $('#testSpeed').textContent = (st.testKmh < -0.5 ? 'R ' : '') + Math.abs(Math.round(st.testKmh)) + ' km/h';
   if (st.s > chunkS + 1300 || st.s < chunkS - 400) buildChunk(st.s);
   if (st.card) { st.cardT -= dt; const bar = $('#card .ctime i'); if (bar) bar.style.width = clamp(st.cardT / 26 * 100, 0, 100) + '%'; if (st.cardT <= 0) { st.card = null; $('#card').classList.remove('on'); } }
   // Fahrzeug und Kamera
   const c = at(st.s), d = dirAt(st.s, 6), dAhead = dirAt(st.s + 25, 6), g = gradeAt(st.s), vis = st.v * st.scale;
   rig.root.position.set(c.x - O.x, c.y + 0.28, c.z - O.z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.y = Math.atan2(-d.x, -d.z); rig.root.rotation.x = Math.atan(g);
-  const turn = d.x * dAhead.z - d.z * dAhead.x; rig.update({ v: vis, ax: 0, alat: -turn * vis * 0.6, steer: clamp(-turn * 4, -1, 1), boost: false, shield: false, sog: false }, dt, true);
+  const turn = d.x * dAhead.z - d.z * dAhead.x; rig.update({ v: st.test && st.testKmh < 0 ? -vis : vis, ax: 0, alat: -turn * vis * 0.6, steer: clamp(-turn * 4, -1, 1), boost: false, shield: false, sog: false }, dt, true);
   yaw += (yawT - yaw) * Math.min(1, dt * 3); const cy = Math.cos(yaw), sy = Math.sin(yaw), bx = d.x * cy - d.z * sy, bz = d.z * cy + d.x * sy;
   const tp = new T.Vector3(c.x - bx * 11 - O.x, c.y + 4.4 + Math.abs(sy) * 2, c.z - bz * 11 - O.z), ah = at(st.s + 30), tl = Math.abs(yaw) > 0.05 ? new T.Vector3(c.x + bx * 60 - O.x, c.y + 6, c.z + bz * 60 - O.z) : new T.Vector3(ah.x - O.x, ah.y + 1.2, ah.z - O.z);
   if (!camInit || ts - (loop.lt || 0) > 500) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
-  const k = 1 - Math.exp(-dt * 4); camPos.lerp(tp, k); camLook.lerp(tl, k); camPos.y = Math.max(camPos.y, c.y + 2.5);
+  const k = 1 - Math.exp(-dt * (4 + vis * 0.6)); camPos.lerp(tp, k); camLook.lerp(tl, k); // bei hohem Tempo enger folgen camPos.y = Math.max(camPos.y, c.y + 2.5);
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
+  cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
+  sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(SUN_DIR, 300);
   // Fernboden mitziehen (bleibt unter dem Geländestreifen)
   hudT -= dt; if (hudT <= 0) { hudT = 0.25; hud(); if ($('#map').classList.contains('on')) renderMap(); }
-  saveT -= dt; if (saveT <= 0) { saveT = 5; writeSave(save); }
+  saveT -= dt; if (saveT <= 0) { saveT = 5; if (!st.test) writeSave(save); }
   renderer.render(scene, camera);
 }
 function fit() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -427,10 +592,13 @@ addEventListener('pagehide', () => writeSave(save));
 function setMode(m) { st.mode = m; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('sel', b.dataset.mode === m)); }
 function setScale(k) { st.scale = k; save.scale = k; document.querySelectorAll('[data-scale]').forEach(b => b.classList.toggle('sel', +b.dataset.scale === k)); $('#scaleInfo').textContent = '1 km auf dem Trainer = ' + k + ' km Reise. Steigungen bleiben echt.'; }
 function start() { $('#intro').classList.remove('on'); st.paused = false; last = performance.now(); }
+function startTest() { st.test = true; st.testKmh = 0; st.testSeen = []; st.s = 0; st.town = null; buildChunk(0); document.body.classList.add('testing'); start(); }
+function saveAndExit() { if (st.test) { endTest(); return; } save.km = st.s / 1000; writeSave(save); st.paused = true; $('#card').classList.remove('on'); introText(); $('#introState').innerHTML = '✔ Gespeichert bei <b>km ' + (st.s / 1000).toFixed(1).replace('.', ',') + '</b>. ' + $('#introState').innerHTML.replace(/^Weiter bei [^.]*\.\s*/, ''); $('#intro').classList.add('on'); }
+function endTest() { st.test = false; keys.up = keys.down = false; st.s = clamp(save.km * 1000, 0, LEN); st.v = 0; buildChunk(st.s); document.body.classList.remove('testing'); st.paused = true; $('#card').classList.remove('on'); introText(); $('#intro').classList.add('on'); }
 function toggleMap(on) { const m = $('#map'); on = on == null ? !m.classList.contains('on') : on; m.classList.toggle('on', on); if (on) renderMap(); }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 document.querySelectorAll('[data-scale]').forEach(b => b.onclick = () => setScale(+b.dataset.scale));
-$('#goBtn').onclick = start;
+$('#goBtn').onclick = start; $('#saveBtn').onclick = saveAndExit; $('#testBtn').onclick = startTest; $('#testEnd').onclick = endTest;
 // Reisen: nur die Weltreise ist gebaut; Deutschland und Afrika sind angekündigt (Kevin, 07.12.2026: „die Strecken entwickeln wir später“)
 document.querySelectorAll('[data-trip]').forEach(b => b.onclick = () => {
   const soon = b.classList.contains('soon'); const n = $('#tripNote');
@@ -445,7 +613,10 @@ $('#pauseBtn').onclick = () => { st.paused = !st.paused; $('#pauseBtn').textCont
 $('#speakBtn').onclick = () => { save.speak = !save.speak; $('#speakBtn').classList.toggle('sel', !!save.speak); };
 $('#againBtn').onclick = () => { st.s = 0; st.finished = false; save.km = 0; save.seen = []; $('#fin').classList.remove('on'); buildChunk(0); };
 $('#finMap').onclick = () => { $('#fin').classList.remove('on'); toggleMap(true); };
+addEventListener('keyup', e => { if (e.key === 'ArrowUp' || e.key === 'w') keys.up = false; if (e.key === 'ArrowDown' || e.key === 's') keys.down = false; });
 addEventListener('keydown', e => {
+  if (st.test && ['ArrowUp', 'w', 'ArrowDown', 's'].includes(e.key)) { e.preventDefault(); if (e.key === 'ArrowUp' || e.key === 'w') keys.up = true; else keys.down = true; return; }
+  if (st.test && e.key === 'Escape' && !$('#map').classList.contains('on')) { endTest(); return; }
   if (e.key === 'ArrowUp' || e.key === 'w') { setMode('manual'); st.manualW = Math.min(FTP * 2, st.manualW + 10); }
   else if (e.key === 'ArrowDown' || e.key === 's') { setMode('manual'); st.manualW = Math.max(0, st.manualW - 10); }
   else if (e.key === 'a') setMode('auto');
@@ -468,4 +639,4 @@ buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { st, save, scene, world, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); POIS.forEach(p => { if (p.km < km && !save.seen.includes(p.id)) save.seen.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { st, save, scene, world, keys, BRIDGES, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };

@@ -5,8 +5,16 @@ import { exportAll, deleteAll } from './store.js';
 import { loadHistory, load } from './history.js';
 import { bandShares, TARGET } from './plan.js';
 import { uploadEnabled, setUploadEnabled } from '../telemetry.js';
+import { worldProgress, loadSave, fmtPct, fmtKm } from '../../weltreise/progress.js';
+import { STAGES } from '../../weltreise/world.js';
 
 const pct = x => Math.round(100 * x) + ' %';
+
+// Profil: Fortschritt der Weltreise (Reisen-Modus, Speicherstand wf_weltreise_v1)
+function weltText(storage) {
+  const sv = loadSave(storage), wp = worldProgress(STAGES, sv.done, sv.cur, sv.km);
+  return wp.km > 0 ? `🌍 Weltumrundung: <b>${fmtPct(wp.pct)}</b> <span class="muted">(${fmtKm(wp.km, 1)} von ${fmtKm(wp.total)}${sv.done.length ? ', ' + sv.done.length + ' Etappe(n) geschafft' : ''})</span>` : '<span class="muted">🌍 Weltumrundung: noch nicht gestartet (Menü „Reisen“).</span>';
+}
 
 export function installAccountUi(menu, storage = localStorage) {
   const orig = menu.r_config.bind(menu);
@@ -19,6 +27,7 @@ export function installAccountUi(menu, storage = localStorage) {
       card.innerHTML = `<div class="muted">KONTO UND DATEN</div>
 <div>Gast-Konto <span class="muted">(${acc.id})</span>. ${canSignIn() ? '' : 'Anmeldung gibt es in der geschlossenen Testphase noch nicht; alles bleibt auf diesem Gerät.'}</div>
 <div class="muted" id="cLoad">${min ? `Letzte 7 Tage: ${min} min, ruhig ${pct(s.steady)}, mittel ${pct(s.tempo)}, hart ${pct(s.hard)} (Ziel ${pct(TARGET.steady)} / ${pct(TARGET.tempo)} / ${pct(TARGET.hard)})` : 'Noch kein Verlauf gespeichert.'}</div>
+<div id="cWelt">${weltText(storage)}</div>
 <label class="f" style="flex-direction:row;gap:8px"><input type="checkbox" id="cUp"> Rennbericht automatisch an die Entwickler senden</label>
 <button class="btn small" id="cExp">Meine Daten exportieren</button>
 <button class="btn small" id="cDel">Alle meine Daten auf diesem Gerät löschen</button><div class="muted" id="cAccMsg"></div>`;

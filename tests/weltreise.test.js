@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { STAGES, PLACES } from '../public/labor/weltreise/world.js';
 import { ROUTE } from '../public/labor/weltreise/route-rosenheim-salzburg.js';
 import { POIS, TOWNS } from '../public/labor/weltreise/etappe-01.js';
-import { worldProgress, rideKm, stageStarts, fmtPct, steadySpeed, speedStep, dueInfo, nextInfo, loadSave, writeSave, freshSave, EQUATOR_KM } from '../public/labor/weltreise/progress.js';
+import { worldProgress, rideKm, stageStarts, fmtPct, steadySpeed, speedStep, dueInfo, nextInfo, loadSave, writeSave, freshSave, SAVE_KEY, EQUATOR_KM } from '../public/labor/weltreise/progress.js';
 
 describe('Weltroute', () => {
   it('beginnt und endet in Rosenheim, jede Etappe schließt an die vorige an', () => {
@@ -76,6 +76,11 @@ describe('Speicherstand', () => {
     const mem = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
     const s = freshSave(); s.km = 42.1; s.done = [0]; writeSave(s, mem);
     expect(loadSave(mem).km).toBe(42.1); expect(loadSave(mem).done).toEqual([0]);
-    mem.d['whatzzzup-weltreise-v1'] = '{kaputt'; expect(loadSave(mem).km).toBe(0);
+    mem.d[SAVE_KEY] = '{kaputt'; expect(loadSave(mem).km).toBe(0);
+  });
+  it('liegt unter dem Präfix wf_ (Export und Löschen in der Konfiguration) und übernimmt den alten Schlüssel', () => {
+    expect(SAVE_KEY.startsWith('wf_')).toBe(true);
+    const mem = { d: { 'whatzzzup-weltreise-v1': JSON.stringify({ km: 12.5 }) }, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; }, removeItem(k) { delete this.d[k]; } };
+    expect(loadSave(mem).km).toBe(12.5); expect(mem.d[SAVE_KEY]).toBeTruthy(); expect(mem.d['whatzzzup-weltreise-v1']).toBeUndefined();
   });
 });
