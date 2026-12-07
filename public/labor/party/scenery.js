@@ -6,6 +6,7 @@ const T = THREE;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+import { buildFront, buildPod, PICK4 } from './coaster-f1.js';
 
 function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 function ctex(w, h, fn, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (rx) t.repeat.set(rx, ry || rx); return t; }
@@ -220,27 +221,26 @@ export function yasScenery(env) {
       const curve = new T.CatmullRomCurve3(U.map(q => toW(q[0], q[1], q[2])), true, 'centripetal'), LEN = curve.getLength(), NS = Math.round(LEN / 2), up = V(0, 1, 0);
       const pts = curve.getSpacedPoints(NS), rl = [], rr = [], sp = [];
       for (let k = 0; k < NS; k++) { const a = pts[k], b = pts[(k + 1) % NS], t = b.clone().sub(a).normalize(), side = t.clone().cross(up).normalize(), nrm = side.clone().cross(t).normalize(); rl.push(a.clone().addScaledVector(side, 0.75)); rr.push(a.clone().addScaledVector(side, -0.75)); sp.push(a.clone().addScaledVector(nrm, -0.9)); }
-      const railM = new T.MeshLambertMaterial({ color: 0xe8e6f0, emissive: 0x3a3440 }), spineM = new T.MeshLambertMaterial({ color: 0xff2a2a, emissive: 0x5a0a10 });
-      [[rl, 0.24, railM], [rr, 0.24, railM], [sp, 0.75, spineM]].forEach(([arr, r, m]) => group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(arr, true), NS * 2, r, 6, true), m)));
-      const supM = lam(0xbcb8cc);
-      for (let k = 0; k < NS; k += 8) { const a = pts[k]; if (a.y > 4 && Math.hypot(a.x - PARK.x, a.z - PARK.z) > PR * 1.1) { const h = a.y - 1, c = new T.Mesh(new T.CylinderGeometry(0.45, 0.7, h, 6), supM); c.position.set(a.x, h / 2, a.z); group.add(c); } if (k % 4 === 0) placed.push([a.x, a.z, 4]); }
-      for (let k = 0; k < NS; k += 3) if (pts[k].y > 14) glow(0xffd27a, 3, pts[k].x, pts[k].y + 0.6, pts[k].z);
-      // Zug: fünf große, leuchtende Wagen mit Scheinwerfer, Lichtband und Fahrgästen, damit man ihn beim Sprint neben sich sieht
-      const carM = new T.MeshLambertMaterial({ color: 0xff1a2e, emissive: 0x7a0010 }), stripM = new T.MeshBasicMaterial({ color: 0xffd21f });
-      const cars = []; for (let c = 0; c < 5; c++) { const g = new T.Group(); g.scale.setScalar(1.6);
-        const body = new T.Mesh(new T.BoxGeometry(2.3, 1.1, 3.3), carM); body.position.y = 1.0; g.add(body);
-        const band = new T.Mesh(new T.BoxGeometry(2.36, 0.18, 3.36), stripM); band.position.y = 1.1; g.add(band);
-        const seat = new T.Mesh(new T.BoxGeometry(2.0, 0.5, 1.6), lam(0x1a1420)); seat.position.set(0, 1.7, 0.3); g.add(seat);
-        [-0.5, 0.5].forEach(x => { const hd = new T.Mesh(new T.SphereGeometry(0.3, 8, 6), lam(pick([0xffcf2a, 0x2fd5ff, 0xf3f0ff, 0x12c9b5]))); hd.position.set(x, 2.3, 0.2); g.add(hd); const arm = new T.Mesh(new T.BoxGeometry(0.12, 0.7, 0.12), lam(0xf3d2b4)); arm.position.set(x * 1.6, 2.6, 0.2); arm.rotation.z = x > 0 ? -0.3 : 0.3; g.add(arm); });
-        const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff3a3a, depthWrite: false, blending: T.AdditiveBlending })); gl.scale.set(7, 7, 1); gl.position.y = 1.2; g.add(gl);
-        if (c === 0) { const nose = new T.Mesh(new T.ConeGeometry(1.15, 1.8, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4), carM); nose.position.set(0, 1.0, -2.4); g.add(nose); const hl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xfff2c0, depthWrite: false, blending: T.AdditiveBlending })); hl.scale.set(8, 8, 1); hl.position.set(0, 1.2, -3.4); g.add(hl); }
-        group.add(g); cars.push(g); }
+      // Achterbahn Nr. 4 „Magnetbalken“ (Kevin, 07.12.2026): roter Balken mit weißer Leuchtlinie, der Zug schwebt darüber, keine Schienen und Rollen
+      const beamM = new T.MeshLambertMaterial({ color: PICK4.beam, emissive: 0x4a0610 }), lineM = new T.MeshBasicMaterial({ color: PICK4.glow }), bm = [], tl = [];
+      for (let k = 0; k < NS; k++) { const a = pts[k], b = pts[(k + 1) % NS], t = b.clone().sub(a).normalize(), side = t.clone().cross(up).normalize(), nrm = side.clone().cross(t).normalize(); bm.push(a.clone().addScaledVector(nrm, -1.5)); tl.push(a.clone().addScaledVector(nrm, -0.98)); }
+      group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(bm, true), NS * 2, 0.55, 10, true), beamM));
+      group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(tl, true), NS * 2, 0.11, 6, true), lineM));
+      const supM = new T.MeshLambertMaterial({ color: PICK4.beam, emissive: 0x3a0610 });
+      for (let k = 0; k < NS; k += 8) { const a = bm[k]; if (a.y > 4 && Math.hypot(a.x - PARK.x, a.z - PARK.z) > PR * 1.1) { const h = a.y - 0.5, c = new T.Mesh(new T.CylinderGeometry(0.5, 0.75, h, 8), supM); c.position.set(a.x, h / 2, a.z); group.add(c);
+          const ln = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, h, 4), lineM); ln.position.set(a.x + 0.62, h / 2, a.z); group.add(ln); } if (k % 4 === 0) placed.push([a.x, a.z, 4]); }
+      for (let k = 0; k < NS; k += 3) if (pts[k].y > 14) glow(PICK4.glow, 3, tl[k].x, tl[k].y + 0.2, tl[k].z);
+      // Zug: schwebender Formel-1-Frontwagen und vier Glaskapseln mit Fahrgästen (Teile aus coaster-f1.js, dort Fahrtrichtung +x)
+      const OFF = [0, 8.2, 14.6, 21.0, 27.4], cars = [];
+      for (let c = 0; c < 5; c++) { const g = new T.Group(), inner = c === 0 ? buildFront() : buildPod(); inner.rotation.y = Math.PI / 2; inner.scale.setScalar(c === 0 ? 1.5 : 1.7); g.add(inner); g.userData.inner = inner; group.add(g); cars.push(g); }
+      { const hl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffffff, depthWrite: false, blending: T.AdditiveBlending })); hl.scale.set(7, 7, 1); hl.position.set(0, 0.6, -6.5); cars[0].add(hl); }
       let le = 0; { const tgt = toW(0.6 * L, 0, 3); let best = 1e9; for (let k = 0; k < NS; k++) { const d = pts[k].distanceTo(tgt); if (d < best) { best = d; le = k * LEN / NS; } } }
       const st = { s: 0, v: 0, phase: 'wait', wait: 0, E: 0 }, yAt = s => curve.getPointAt(((s / LEN) % 1 + 1) % 1).y, ta = V(), tb = V();
       // Zuordnung Abstand entlang der Geraden (u) -> Bahnposition s, für das Duell auf der Abschussgeraden
       const US = []; for (let k = 0; k < NS / 2; k++) { const q = pts[k].clone().sub(BB), u = q.x * dB.x + q.z * dB.z, w = q.x * nB.x + q.z * nB.z; if (Math.abs(w) < 1.5 && pts[k].y < 8 && (!US.length || u > US[US.length - 1][0])) US.push([u, k * LEN / NS]); }
       const sOfU = u => { if (!US.length) return 0; if (u <= US[0][0]) return Math.max(0, US[0][1] - (US[0][0] - u)); for (let k = 1; k < US.length; k++) if (u <= US[k][0]) { const a = US[k - 1], b = US[k], f = (u - a[0]) / (b[0] - a[0]); return a[1] + f * (b[1] - a[1]); } const l = US[US.length - 1]; return l[1] + (u - l[0]); };
-      const place = () => cars.forEach((g, c) => { const u = (((st.s - c * 5.8) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI); });
+      let bob = 0; const place = () => { bob += 0.05; cars.forEach((g, c) => { const u = (((st.s - OFF[c]) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.position.y += 0.15 * Math.sin(bob * 3 + c); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI);
+        const sp = g.userData.inner.userData.hoverSprite; if (sp) sp.material.opacity = 0.6 + 0.25 * Math.sin(bob * 9 + c); }); };
       trainLead = () => cars[0].position;
       return { st, launch() { if (st.phase === 'wait') { st.phase = 'launch'; st.v = 0; } },
         // Duell: Der Zug steht dort, wo die Rennlogik ihn rechnet (u Meter ab dem Bezugspunkt der Geraden)
