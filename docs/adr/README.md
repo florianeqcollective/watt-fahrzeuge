@@ -14,3 +14,4 @@ Eine Datei pro Entscheidung, Format nach Michael Nygard (Kontext, Entscheidung, 
 | [0008](0008-verantwortungsvolle-belastung.md) | Verantwortungsvolle Belastung als Kernprinzip | angenommen (Prinzip), Grenzwerte offen |
 | [0009](0009-browser-3d-bleibt.md) | Bei Browser-3D (three.js) bleiben, Unity zurückgestellt | angenommen |
 | [0010](0010-raum-server-cloudflare.md) | Mehrspieler über einen Raum-Server (Cloudflare Workers und Durable Objects) | angenommen (Durchstich) |
+| [0011](0011-konten-unterbau-lokal-zuerst.md) | Konten-Unterbau lokal zuerst, Anbieter später einstecken | angenommen (Unterbau) |
