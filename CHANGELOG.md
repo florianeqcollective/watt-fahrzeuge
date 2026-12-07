@@ -95,8 +95,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ### Bekannt
 - Bluetooth-Anbindung ist nicht mit einem echten Trainer getestet.
-- Balance nur mit Bots belegt, keine Lizenz, keine Automatischen Tests der Darstellung (siehe `docs/prozess.md` und arc42 Kapitel 11).
+- Balance nur mit Bots belegt, keine Lizenz, keine automatischen Tests der Darstellung (siehe `docs/prozess.md` und arc42 Kapitel 11).
 - `npm audit` zeigt Funde in alten Entwicklungsabhängigkeiten; nicht erneut bewertet.
 
 ## [0.2.0] und früher
-Frühe Prototypen als einzelne HTML-Datei (nicht mehr gepflegt, nicht Teil dieses Repos).
+Frühe Prototypen als einzelne HTML-Datei (nicht mehr ggepflegt, nicht Teil dieses Repos).
