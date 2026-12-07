@@ -1,1 +1,1 @@
-Stand 07.12.2026, 11:30: Version 0.8.0, mehr Detailgrad an den Fahrzeugen (Motor, Auspuff, Tanks, Bügel, Profil, Funken).
+Stand 07.12.2026, 11:50: Version 0.9.0, Texturen und viele weitere Bauteile an den Fahrzeugen (Lack, Profil, Federn, Kühler, Bremsen, Batterie, Spoiler).
