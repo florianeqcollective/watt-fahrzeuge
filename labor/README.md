@@ -35,8 +35,8 @@ Pfeil hoch/runter Leistung in 5-%-Schritten der FTP, Leertaste Sprint, A Auto-Fa
 
 Bezug: Idee I-04 und I-06 der [Ideenkiste](../docs/req42/05-ideenkiste.md), Entscheidung [ADR-0009](../docs/adr/0009-browser-3d-bleibt.md). Eigener Entwurf zur Orientierung am Stil, kein Nachbau.
 
-## Achterbahn-Entwürfe (Labor)
-Ordner: [`public/labor/achterbahn-entwuerfe/`](../public/labor/achterbahn-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen für das Design der Achterbahn auf Yas Marina (Blick von der Rennstrecke). Eine Datei, ohne Ton.
+## Achterbahnzug-Entwürfe (Labor)
+Ordner: [`public/labor/achterbahn-entwuerfe/`](../public/labor/achterbahn-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen für den Zug, gegen den man auf Yas Marina sprintet: angelehnt an einen roten Formel-1-Rennwagen, futuristisch, ohne Herstellerlogos. Eine Datei, ohne Ton.
 
 ## Sturm-Entwürfe (Labor)
 Ordner: [`public/labor/sturm-entwuerfe/`](../public/labor/sturm-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen, wie der Gegenwind-Sturm für den Getroffenen aussehen könnte (Blick von hinten aufs eigene Fahrzeug, Wolke kommt entgegen). Eine Datei, ohne Ton, ohne three.js. Zur Auswahl eines Stils für das 3D-Rennen.
