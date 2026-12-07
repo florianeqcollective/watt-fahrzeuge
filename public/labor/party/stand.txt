@@ -1,1 +1,1 @@
-Stand 07.12.2026, 12:20: Version 0.10.0, Streckendetails (Asphalt, Gummispur, Leitplanken, Reifenstapel, Entfernungstafeln).
+Stand 07.12.2026, 12:55: Version 0.11.0, Welten (Fassaden mit Sockel und Dach, Gehweg, Rinde, Unterholz).
