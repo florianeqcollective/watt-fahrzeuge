@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>WHATZZZ UP? · Sturm-Video (Labor)</title>
+<style>
+  @font-face { font-family: "Faster One"; src: url(../party/fonts/faster-one-latin.woff2) format("woff2"); }
+  body { margin: 0; background: #000; display: grid; place-items: center; min-height: 100vh; color: #fff; font: 14px system-ui; }
+  canvas { width: min(100vw, 1280px); height: auto; aspect-ratio: 16 / 9; display: block; }
+</style>
+</head>
+<body>
+<canvas id="out" width="1280" height="720"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+// Video-Vorschau: Sturm im Stil von Bild 1 (lila Augen, Blitze, Palmen), aber frech statt böse, eingepasst in Yas Marina.
+// Ablauf 14 s: Wolke zieht heran (0–3), grinst (3–4,5), holt Luft (4,5–6,3), Stoß (6,3–7,3), zweiter Stoß (8,6–9,6), zieht ab (11–14).
+import { makeEnv, toon, inked, softDot, streakTex, rnd, TAU } from '../entwurf3d.js';
+import { Rig } from '../party/rig.js';
+const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), W = 1280, H = 720, FPS = 30, DUR = 14;
+const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H, false); R.setPixelRatio(1);
+const out = document.getElementById('out'), o2 = out.getContext('2d');
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(58, W / H, 0.1, 1500);
+const env = makeEnv(scene, { sky0: 0x14082a, sky1: 0x6a2a7a, sky2: 0xff9a7a, fog: 0x4a2a5a, fogNear: 60, fogFar: 420 });
+const hemi = scene.children.find(o => o.isHemisphereLight), dirL = scene.children.find(o => o.isDirectionalLight);
+const ease = x => x * x * (3 - 2 * x), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+// Palmen am Straßenrand (wie im Bild)
+const trunkM = toon(0x4a3048), frondM = toon(0x1e4a3a, { side: T.DoubleSide });
+function palm(x, z, s) { const g = new T.Group(); let p = V(0, 0, 0); for (let i = 0; i < 8; i++) { const q = V(Math.sin(i * 0.25) * 0.5 * s, (i + 1) * 1.1 * s, 0), m = new T.Mesh(new T.CylinderGeometry(0.22 * s, 0.28 * s, 1.15 * s, 7), trunkM); m.position.copy(p.clone().add(q).multiplyScalar(0.5)); m.lookAt(q); m.rotateX(Math.PI / 2); inked(g, m, 0.04); p = q; }
+  for (let k = 0; k < 8; k++) { const f = new T.Mesh(new T.PlaneGeometry(4.2 * s, 0.9 * s), frondM); f.geometry.translate(2.1 * s, 0, 0); f.position.copy(p); f.rotation.set(0.4, k / 8 * TAU, -0.55); g.add(f); g.userData.f = (g.userData.f || []).concat(f); }
+  g.position.set(x, 0, z); scene.add(g); return g; }
+const palms = []; for (let z = 40; z > -900; z -= 22) { palms.push(palm(-15 - rnd(z) * 5, z, 1 + rnd(z, 2) * 0.3), palm(15 + rnd(z, 3) * 5, z - 11, 1 + rnd(z, 4) * 0.3)); }
+
+// ---------- Die Wolke: dunkles Lila wie in Bild 1, frecher Blick, breites Grinsen ohne Reißzähne ----------
+const cloud = new T.Group(); scene.add(cloud);
+const cm = [toon(0x3e3658, { emissive: 0x100a1c }), toon(0x55497a, { emissive: 0x140e24 }), toon(0x6e6296, { emissive: 0x1a1230 })];
+for (let i = 0; i < 34; i++) { const a = rnd(i) * TAU, r = 3 + rnd(i, 2) * 6, y = (rnd(i, 3) - 0.35) * 6, s = 2.4 + rnd(i, 4) * 2.2; const m = new T.Mesh(new T.SphereGeometry(s, 18, 12), cm[i % 3]); m.position.set(Math.cos(a) * r * 1.5, y + Math.abs(Math.cos(a)) * 1.5, Math.sin(a) * r * 0.4 - 4.5); inked(cloud, m, 0.03); }
+// helle Kanten oben (Licht von der Abendsonne)
+for (let i = 0; i < 10; i++) { const m = new T.Mesh(new T.SphereGeometry(1.6 + rnd(i, 7) * 1.4, 14, 10), toon(0x9a86c8, { emissive: 0x2a1840 })); m.position.set((rnd(i, 8) - 0.5) * 16, 5 + rnd(i, 9) * 2.5, -3.5 + rnd(i, 10)); cloud.add(m); }
+const face = new T.Group(); face.position.set(0, 0.4, 4.4); face.scale.setScalar(1.35); cloud.add(face);
+// Gesichtsfläche: ein flacher, hellerer Wolkenbauch hinter dem Gesicht
+{ const fb = new T.Mesh(new T.SphereGeometry(5.2, 24, 16), cm[2]); fb.scale.set(1.25, 0.95, 0.42); fb.position.set(0, 0.2, 2.6); inked(cloud, fb, 0.03); }
+const eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 1.9, 1.3, 0); face.add(e);
+  const white = new T.Mesh(new T.SphereGeometry(1.05, 18, 12), new T.MeshBasicMaterial({ color: 0xe8dcff })); white.scale.set(1.15, 0.72, 0.4); white.rotation.z = s * 0.22; inked(e, white, 0.08);
+  const iris = new T.Mesh(new T.SphereGeometry(0.42, 14, 10), new T.MeshBasicMaterial({ color: 0x9a4aff })); iris.position.set(-s * 0.1, -0.05, 0.32); e.add(iris);
+  const pup = new T.Mesh(new T.SphereGeometry(0.2, 12, 8), new T.MeshBasicMaterial({ color: 0x14061e })); pup.position.set(-s * 0.12, -0.05, 0.5); e.add(pup);
+  const glow = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: 0xb06aff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); glow.scale.setScalar(4.2); glow.position.z = 0.2; e.add(glow);
+  const lid = new T.Mesh(new T.BoxGeometry(2.6, 0.5, 0.5), cm[1]); lid.position.set(0, 0.62, 0.3); lid.rotation.z = s * -0.3; e.add(lid); // halb geschlossenes Lid: frech, nicht wütend
+  return { e, iris, pup, lid, glow }; });
+// Grinsen: breiter Halbmond mit Zahnreihe (keine Reißzähne) und Zunge
+const grin = new T.Group(); grin.position.set(0, -1.2, 0.5); face.add(grin);
+{ const sh = new T.Shape(); sh.moveTo(-2.2, 0.2); sh.quadraticCurveTo(0, -2.1, 2.2, 0.2); sh.quadraticCurveTo(0, -0.7, -2.2, 0.2); const m = new T.Mesh(new T.ShapeGeometry(sh, 24), new T.MeshBasicMaterial({ color: 0x1a0a24 })); grin.add(m);
+  const teeth = new T.Mesh(new T.BoxGeometry(2.6, 0.32, 0.1), new T.MeshBasicMaterial({ color: 0xf4f0ff })); teeth.position.set(0, -0.32, 0.05); grin.add(teeth);
+  const tongue = new T.Mesh(new T.CircleGeometry(0.45, 16), new T.MeshBasicMaterial({ color: 0xc04a8a })); tongue.position.set(0.3, -0.95, 0.06); tongue.scale.y = 0.6; grin.add(tongue); }
+const cheeks = [-1, 1].map(s => { const c = new T.Mesh(new T.SphereGeometry(1.25, 18, 12), toon(0x9a5a9a, { emissive: 0x2a0a24 })); c.position.set(s * 2.8, -0.9, -0.2); inked(face, c, 0.05); return c; });
+const blowMouth = new T.Group(); blowMouth.position.set(0, -1.1, 0.7); face.add(blowMouth); { const ring = new T.Mesh(new T.TorusGeometry(0.55, 0.24, 10, 22), toon(0x7a4a8a)); inked(blowMouth, ring, 0.1); const hole = new T.Mesh(new T.CircleGeometry(0.52, 20), new T.MeshBasicMaterial({ color: 0x14061e })); hole.position.z = 0.06; blowMouth.add(hole); }
+const brows = [-1, 1].map(s => { const b = new T.Mesh(new T.BoxGeometry(2.0, 0.34, 0.4), new T.MeshBasicMaterial({ color: 0x14061e })); b.position.set(s * 1.9, 2.35, 0.25); face.add(b); return b; });
+// Wirbel an den Seiten (wie die Spiralen im Bild): weiche, drehende Bänder
+const swirls = [-1, 1].map(s => { const pts = []; for (let i = 0; i <= 80; i++) { const a = i / 80 * TAU * 2.2, r = 0.6 + i / 80 * 3.2; pts.push(V(Math.cos(a) * r, i / 80 * -5, Math.sin(a) * r)); } const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, 0.18, 6), new T.MeshBasicMaterial({ color: 0xd8ccff, transparent: true, opacity: 0.55, fog: false })); m.position.set(s * 10, -1, 0); cloud.add(m); return m; });
+// Blitze (lila) aus der Wolke
+const bolts = Array.from({ length: 3 }, () => { const n = 14, pos = new Float32Array(n * 3), g = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(pos, 3)); const l = new T.Line(g, new T.LineBasicMaterial({ color: 0xe0c8ff, fog: false })); l.frustumCulled = false; l.visible = false; scene.add(l); return { l, pos, n, life: 0 }; });
+const flashLight = new T.PointLight(0xb08aff, 0, 200, 1.5); scene.add(flashLight);
+// Wind: weiche Luftschlieren und Staub, die beim Stoß auf das Fahrzeug zuströmen
+const ribbons = []; for (let i = 0; i < 70; i++) { const geo = new T.PlaneGeometry(0.5 + rnd(i) * 0.8, 9 + rnd(i, 2) * 9); geo.rotateX(-Math.PI / 2); if (i % 2) geo.rotateZ(Math.PI / 2); const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: streakTex, color: 0xe8e0ff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false })); m.visible = false; scene.add(m); ribbons.push({ m, u: 1, a: V(), b: V(), dur: 1 }); }
+const dust = []; for (let i = 0; i < 120; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: 0xffd0e8, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); s.visible = false; scene.add(s); dust.push({ m: s, u: 1, a: V(), b: V(), dur: 1, r: rnd(i, 5) }); }
+function emit(pool, n, from, car, dur, spread) { for (const p of pool) { if (n <= 0) break; if (p.u < 1) continue; n--; p.u = 0; p.dur = dur * (0.7 + Math.random() * 0.6); p.a.copy(from); const a = Math.random() * TAU, r = spread * Math.sqrt(Math.random()); p.b.set(car.x + Math.cos(a) * r * 1.6, Math.max(0.3, car.y + 1 + Math.sin(a) * r * 0.7), car.z + 5); } }
+
+const car = new Rig(2, { color: 0xff2e9a, soft: 0.35 }); scene.add(car.root);
+const mouthW = V(); let carZ = 0, lastT = 0, rng = 1;
+const rand = () => { rng = (rng * 16807) % 2147483647; return rng / 2147483647; };
+
+// ---------- Ablauf je Zeitpunkt ----------
+function state(t) {
+  const approach = ease(seg(t, 0.2, 3.0)), leave = ease(seg(t, 11, 13.6)), present = approach * (1 - leave);
+  // Pusten: zwei Zyklen. inhale → Backen auf, blow → Stoß
+  const cyc = (a) => { const p = (t - a) / 2.3; if (p < 0 || p > 1) return { cheek: 1, blow: 0, open: 0 }; if (p < 0.6) { const k = ease(p / 0.6); return { cheek: 1 + 0.8 * k, blow: 0, open: 0 }; } if (p < 0.78) { const k = (p - 0.6) / 0.18; return { cheek: 1.8 - 1.1 * ease(Math.min(1, k * 1.5)), blow: 1, open: 1 }; } const k = (p - 0.78) / 0.22; return { cheek: 0.7 + 0.3 * ease(k), blow: 1 - ease(k), open: 1 - k }; };
+  const c1 = cyc(4.6), c2 = cyc(7.6); const c = c1.cheek !== 1 || c1.blow ? c1 : c2;
+  const grinT = seg(t, 3.0, 3.4) * (1 - seg(t, 4.4, 4.7)) + seg(t, 10.3, 10.6) * (1 - seg(t, 11.2, 11.5));
+  return { present, cheek: c.cheek, blow: c.blow * present, open: c.open, grin: grinT };
+}
+
+function frame(t, dt) {
+  const s = state(t);
+  carZ -= 16 * dt; const back = s.blow * (1.3 + Math.sin(t * 7) * 0.25);
+  car.root.position.set(1.8 + Math.sin(t * 3.1) * s.blow * 0.35, 0, carZ + back); car.root.rotation.x = 0.07 * s.blow;
+  car.update({ v: 16, ax: -s.blow * 9, alat: Math.sin(t * 9) * 3 * s.blow, steer: Math.sin(t * 7) * 0.22 * s.blow, boost: false }, dt, true);
+  // Wolke: kommt vom Horizont, schwebt vor dir, zieht ab
+  const cz = carZ - 30 - (1 - s.present) * 140, cy = 9.5 + (1 - s.present) * 18 + Math.sin(t * 1.3) * 0.4;
+  cloud.position.set(1.8, cy, cz); cloud.scale.setScalar(1.0 + (s.cheek - 1) * 0.05); cloud.lookAt(camera.position.x, cy - 2, camera.position.z + 30);
+  cheeks.forEach((ch, i) => { ch.scale.setScalar(s.cheek); ch.position.x = (i ? 1 : -1) * (2.4 + s.cheek * 0.45); });
+  grin.visible = s.open < 0.25; blowMouth.visible = !grin.visible; blowMouth.scale.setScalar(0.5 + s.open * 0.9); grin.scale.set(1 + s.grin * 0.15, 1 + s.grin * 0.25 + Math.sin(t * 22) * 0.06 * s.grin, 1);
+  eyes.forEach((e, i) => { const look = Math.sin(t * 0.8) * 0.06; e.iris.position.x = (i ? -1 : 1) * 0.1 + look; e.pup.position.x = e.iris.position.x * 1.2; e.lid.position.y = 0.62 - s.cheek * 0.08 + (s.blow > 0.5 ? -0.12 : 0); e.glow.material.opacity = 0.6 + 0.3 * Math.sin(t * 3); });
+  brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (-0.22 - s.cheek * 0.12); });
+  swirls.forEach((w, i) => { w.rotation.y = t * (i ? 1.6 : -1.6); w.material.opacity = 0.35 + s.blow * 0.4; });
+  // Licht, Nebel: dunkler, solange die Wolke da ist
+  hemi.intensity = 1.0 - 0.45 * s.present; dirL.intensity = 0.7 * (1 - 0.6 * s.present); scene.fog.color.setRGB(0.29 - 0.15 * s.present, 0.16 - 0.08 * s.present, 0.35 - 0.12 * s.present);
+  // Blitze
+  bolts.forEach(b => { b.life -= dt; if (b.life <= 0 && s.present > 0.6 && rand() < dt * 0.9) { b.life = 0.18; let x = cloud.position.x + (rand() - 0.5) * 18, y = cloud.position.y - 3, z = cloud.position.z + 1; for (let i = 0; i < b.n; i++) { b.pos.set([x, y, z], i * 3); y -= 0.8; x += (rand() - 0.5) * 1.6; } b.l.geometry.attributes.position.needsUpdate = true; flashLight.position.set(x, 10, z); } b.l.visible = b.life > 0; });
+  flashLight.intensity = bolts.some(b => b.life > 0) ? 0.9 : Math.max(0, flashLight.intensity - dt * 20);
+  // Wind
+  blowMouth.getWorldPosition(mouthW); if (!blowMouth.visible) face.localToWorld(mouthW.set(0, -1.1, 0.7));
+  if (s.blow > 0.05) { emit(ribbons, Math.round(dt * 80 * s.blow + 0.4), mouthW, car.root.position, 0.8, 5); emit(dust, Math.round(dt * 90 * s.blow + 0.4), mouthW, car.root.position, 1.0, 6); }
+  ribbons.forEach(p => { if (p.u >= 1) { p.m.visible = false; return; } p.u = Math.min(1, p.u + dt / p.dur); p.m.visible = true; p.m.position.lerpVectors(p.a, p.b, p.u); p.m.lookAt(p.b); p.m.material.opacity = Math.sin(Math.PI * p.u) * 0.3; p.m.scale.set(1, 1, 0.4 + p.u * 1.2); });
+  dust.forEach(p => { if (p.u >= 1) { p.m.visible = false; return; } p.u = Math.min(1, p.u + dt / p.dur); p.m.visible = true; p.m.position.lerpVectors(p.a, p.b, p.u); p.m.material.opacity = Math.sin(Math.PI * p.u) * 0.4; p.m.scale.setScalar(0.15 + p.u * 0.45); });
+  palms.forEach((g, i) => (g.userData.f || []).forEach((f, k) => { f.rotation.z = -0.55 + Math.sin(t * 2 + i + k) * 0.05 + s.blow * 0.25; }));
+  // Kamera hinter dem Fahrzeug, wackelt beim Stoß
+  const sh = s.blow * 0.14; camera.position.set(1.8 + Math.sin(t * 31) * sh, 3.4 + Math.sin(t * 27) * sh, carZ + 9); camera.lookAt(1.8, 4.2 - (1 - s.present) * 0.8, carZ - 20);
+  R.render(scene, camera);
+  // Spielanzeige darüber (wie im Rennen)
+  o2.drawImage(R.domElement, 0, 0); hud(t, s);
+}
+function hud(t, s) {
+  const g = o2, inStorm = t > 6.3 && t < 11; g.save();
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85); vg.addColorStop(0, 'rgba(40,0,80,0)'); vg.addColorStop(1, `rgba(40,0,80,${0.55 * s.present})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  // Rangliste und Leistung im Schilder-Stil
+  const sign = (x, y, w, h) => { g.fillStyle = '#fff6dc'; g.strokeStyle = '#07030f'; g.lineWidth = 4; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke(); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(x + 20, y - 4, 7, 0, TAU); g.arc(x + w - 20, y - 4, 7, 0, TAU); g.fill(); g.stroke(); };
+  sign(24, 24, 210, 150); g.fillStyle = '#07030f'; g.font = '800 14px system-ui'; g.fillText('RANGLISTE', 40, 48); ['Kai', 'Tobi', 'Du', 'Mira', 'Zora'].forEach((n, i) => { g.fillStyle = n === 'Du' ? '#ff2e9a' : '#07030f'; g.font = '700 15px system-ui'; g.fillText(`${i + 1}  ${n}${inStorm && n === 'Du' ? '  🌪' : ''}`, 40, 72 + i * 20); });
+  sign(24, H - 120, 240, 96); g.fillStyle = '#07030f'; g.font = '800 13px system-ui'; g.fillText('DEINE LEISTUNG', 40, H - 96); g.font = '900 38px system-ui'; g.fillText(String(Math.round(238 + s.blow * 40 + Math.sin(t * 3) * 4)), 40, H - 56); g.font = '700 16px system-ui'; g.fillText('W', 120, H - 58);
+  // Sturm-Banner und Widerstand
+  const ban = seg(t, 6.3, 6.6) * (1 - seg(t, 8.0, 8.4)); if (ban > 0) { g.globalAlpha = ban; g.textAlign = 'center'; g.font = '400 92px "Faster One", Impact, sans-serif'; g.lineWidth = 10; g.strokeStyle = '#07030f'; g.strokeText('STURM!', W / 2, H * 0.62); g.fillStyle = '#ffffff'; g.shadowColor = '#b04aff'; g.shadowBlur = 24; g.fillText('STURM!', W / 2, H * 0.62); g.shadowBlur = 0; g.font = '800 24px system-ui'; g.fillStyle = '#ffe14a'; g.strokeStyle = '#07030f'; g.lineWidth = 5; g.strokeText('von Kai! Dein Widerstand steigt', W / 2, H * 0.62 + 40); g.fillText('von Kai! Dein Widerstand steigt', W / 2, H * 0.62 + 40); g.globalAlpha = 1; g.textAlign = 'left'; }
+  if (inStorm) { const k = Math.min(1, (t - 6.3) / 1.5) * (1 - seg(t, 10, 11)), bw = 300, x = W / 2 - bw / 2, y = H - 70; g.fillStyle = 'rgba(5,3,18,.85)'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.roundRect(x - 12, y - 30, bw + 24, 48, 10); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '800 15px system-ui'; g.fillText(`Gegenwind +${(k * 6).toFixed(1).replace('.', ',')} % · noch ${Math.ceil(11 - t + 9)} s`, x, y - 10); g.fillStyle = '#1d1740'; g.fillRect(x, y, bw, 9); const gr = g.createLinearGradient(x, 0, x + bw, 0); gr.addColorStop(0, '#8a4aff'); gr.addColorStop(1, '#ff2e9a'); g.fillStyle = gr; g.fillRect(x, y, bw * k, 9); }
+  // Sprechblase beim Grinsen
+  if (s.grin > 0.1) { g.globalAlpha = Math.min(1, s.grin * 2); const bx = W * 0.62, by = H * 0.14; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 4; g.beginPath(); g.roundRect(bx, by, 250, 62, 22); g.fill(); g.stroke(); g.beginPath(); g.moveTo(bx + 30, by + 60); g.lineTo(bx + 6, by + 92); g.lineTo(bx + 70, by + 60); g.fill(); g.stroke(); g.fillStyle = '#12061f'; g.font = '400 34px "Faster One", Impact, sans-serif'; g.fillText(t < 6 ? 'HEHEHE!' : 'HUI HUI!', bx + 20, by + 44); g.globalAlpha = 1; }
+  g.restore();
+}
+
+// Vorschau in Echtzeit, oder Aufnahme Bild für Bild (window.__rec())
+let live = true; function loop(now) { if (!live) return; const t = (now / 1000) % DUR, dt = Math.min(0.05, Math.max(0.001, t - lastT)); if (t < lastT) { carZ = 0; } lastT = t; frame(t, dt || 1 / 60); requestAnimationFrame(loop); }
+document.fonts.load('400 40px "Faster One"').then(() => requestAnimationFrame(loop));
+window.__rec = async (from = 0, to = DUR * FPS) => { live = false; carZ = 0; rng = 1; for (let i = 0; i < from; i++) frame(i / FPS, 1 / FPS);
+  for (let i = from; i < to; i++) { frame(i / FPS, 1 / FPS); const blob = await new Promise(r => out.toBlob(r, 'image/png')); await fetch('/frame?n=' + i, { method: 'POST', body: blob }); } return 'fertig ' + (to - from); };
+</script>
+</body>
+</html>
