@@ -5,7 +5,7 @@ import { worldProgress, fmtPct, fmtKm, speedStep, dueInfo, nextInfo, loadSave, w
 import { Rig } from '../party/rig.js';
 import { loadSettings, zoneOf, ZCOL } from '../party/config.js';
 import { Trainer } from '../party/trainer.js';
-import { Music } from '../party/music.js';
+import { ChillMusic } from './music-chill.js';
 
 const T = THREE, $ = s => document.querySelector(s);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -537,19 +537,9 @@ function updateWeather(dt) {
   if (snowM.visible) { const a = snowGeo.attributes.position.array, tt = performance.now() / 1000; for (let i = 0; i < RN; i++) { const o = i * 3; let y = a[o + 1] - dt * 1.6; if (y < -2) y += 26; a[o + 1] = y; a[o] += Math.sin(tt + i) * dt * 0.3; } snowGeo.attributes.position.needsUpdate = true; snowM.position.set(cx, cy - 6, cz); }
 }
 
-// ---------- Musik je Region (eigene Kompositionen, live erzeugt mit der Musik-Technik des Party-Spiels; ruhiges Tempo für Zone 2) ----------
-const SONGS = {
-  // Norden und Küste: D-Dorisch, wie ein ruhiger Shanty
-  nord: { bpm: 96, bass: [38, 36, 34, 36], arp: [0, 7, 12, 15], wave: 'triangle', drum: 'soft', lead: [[0, 69, 2], [2, 74, 2], [4, 74, 2], [6, 76, 2], [8, 77, 4], [12, 76, 2], [14, 74, 2], [16, 72, 4], [20, 69, 4], [24, 72, 2], [26, 74, 2], [28, 76, 4], [32, 77, 2], [34, 79, 2], [36, 81, 4], [40, 79, 2], [42, 77, 2], [44, 76, 4], [48, 74, 2], [50, 72, 2], [52, 69, 4], [56, 74, 8]] },
-  // Heide und Mittelgebirge: G-Dur, Volksliedcharakter
-  mitte: { bpm: 100, bass: [43, 48, 50, 43], arp: [0, 4, 7, 12], wave: 'triangle', drum: 'soft', lead: [[0, 74, 2], [2, 79, 2], [4, 81, 2], [6, 83, 2], [8, 86, 4], [12, 83, 4], [16, 81, 2], [18, 79, 2], [20, 76, 4], [24, 79, 8], [32, 83, 2], [34, 86, 2], [36, 88, 4], [40, 86, 2], [42, 83, 2], [44, 81, 4], [48, 79, 2], [50, 81, 2], [52, 83, 2], [54, 81, 2], [56, 79, 8]] },
-  // Franken und Romantische Straße: F-Dur, beschwingt
-  franken: { bpm: 104, bass: [41, 46, 48, 41], arp: [0, 4, 7, 12], wave: 'triangle', drum: 'soft', lead: [[0, 72, 4], [4, 77, 2], [6, 76, 2], [8, 74, 2], [10, 72, 2], [12, 69, 4], [16, 70, 2], [18, 72, 2], [20, 74, 4], [24, 72, 8], [32, 77, 4], [36, 81, 2], [38, 79, 2], [40, 77, 2], [42, 76, 2], [44, 74, 4], [48, 72, 2], [50, 74, 2], [52, 76, 2], [54, 79, 2], [56, 77, 8]] },
-  // Alpen und Allgäu: C-Dur, ländlerartig mit Jodelsprüngen (Akkordeon-Klang)
-  alpen: { bpm: 108, bass: [36, 43, 36, 43], arp: [0, 4, 7, 12], wave: 'square', drum: 'soft', lead: [[0, 72, 2], [2, 76, 2], [4, 79, 2], [6, 84, 2], [8, 83, 2], [10, 81, 2], [12, 79, 4], [16, 77, 2], [18, 79, 2], [20, 81, 2], [22, 83, 2], [24, 84, 8], [32, 79, 2], [34, 84, 2], [36, 86, 2], [38, 84, 2], [40, 83, 2], [42, 81, 2], [44, 79, 4], [48, 76, 2], [50, 77, 2], [52, 79, 2], [54, 74, 2], [56, 72, 8]] }
-};
-const SONG = TRIP === 'de' ? (CUR < 6 ? 'nord' : CUR < 17 ? 'mitte' : CUR < 24 ? 'franken' : 'alpen') : 'alpen';
-const music = new Music(); music.style = SONGS[SONG];
+// ---------- Musik je Region: ruhige Lo-Fi/Chill-Musik (music-chill.js), Stimmung nach Landesteil ----------
+const SONG = TRIP === 'de' ? (CUR < 6 ? 'nord' : CUR < 18 ? 'mitte' : CUR < 25 ? 'franken' : 'alpen') : 'alpen';
+const music = new ChillMusic(SONG);
 function musicLabel() { const b = $('#musicBtn'); if (b) { b.classList.toggle('sel', music.on); b.textContent = music.on ? '🎵 Musik an' : '🎵 Musik aus'; } }
 
 // Gegenverkehr: einige Autos kommen auf der linken Spur entgegen (50 km/h im Ort, sonst 70 bis 100)
@@ -878,7 +868,7 @@ function hud() {
   $('#wKm').textContent = fmtKm(wp.km, 1) + ' von ' + fmtKm(wp.total) + ' · Etappe ' + (CUR + 1) + ' von ' + STAGE_TOTAL;
   $('#sKm').textContent = fmtKm(km, 1) + ' / ' + fmtKm(LEN / 1000, 1);
   $('#sBar').style.width = (km / (LEN / 1000) * 100) + '%';
-  const nx = nextInfo(POIS, km); $('#sNext').innerHTML = nx ? 'Nächste Tafel in <b>' + fmtKm(nx.km - km, 1) + '</b>: ' + nx.title : 'Gleich am Ziel: ' + STAGE.to;
+  const nx = nextInfo(POIS, km); $('#sNext').innerHTML = nx ? 'Nächste Tafel in <b>' + fmtKm(nx.km - km, 1) + '</b>: ' + nx.title : 'Noch <b>' + fmtKm(LEN / 1000 - km, 1) + '</b> bis zum Ziel: ' + STAGE.to;
   const r = st.watts / FTP, z = zoneOf(r);
   $('#mW').textContent = Math.round(st.watts); $('#mZone').textContent = 'Z' + z; $('#mZone').style.background = ZCOL[z];
   $('#mNeedle').style.left = clamp(r / 1.2 * 100, 0, 100) + '%';
@@ -1030,7 +1020,7 @@ function loop(ts) {
   if (!camInit || ts - (loop.lt || 0) > 500) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
   const k = 1 - Math.exp(-dt * (4 + vis * 0.6)); camPos.lerp(tp, k); camLook.lerp(tl, k); camPos.y = Math.max(camPos.y, c.y + 2.5); // bei hohem Tempo enger folgen
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
-  updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s); updateWeather(dt); music.setSpeed(st.paused ? 0 : st.v * 2.4);
+  updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s); updateWeather(dt); music.setSpeed(st.paused ? 0 : st.v * 1.6);
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
   sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(SUN_DIR, 300);
   // Fernboden mitziehen (bleibt unter dem Geländestreifen)
@@ -1111,7 +1101,7 @@ function introText() {
   drawWorld($('#introWorld'), true);
 }
 setMode(st.mode); setScale(st.scale); $('#speakBtn').classList.toggle('sel', !!save.speak);
-if (TRIP === 'de') $('#intro .sub').textContent = 'Quer durch Deutschland von Flensburg bis zur österreichischen Grenze bei Füssen, in 28 Etappen à 40 km. Unterwegs erzählen Tafeln von Orten und Landschaften. Dein Fortschritt bleibt auf diesem Gerät gespeichert.';
+if (TRIP === 'de') $('#intro .sub').textContent = 'Quer durch Deutschland von Flensburg bis zur österreichischen Grenze bei Füssen, in ' + STAGES.length + ' Etappen à rund 40 km, jede endet in einem Ort. Unterwegs erzählen Tafeln von Orten und Landschaften. Dein Fortschritt bleibt auf diesem Gerät gespeichert.';
 $('#ftpInfo').textContent = 'FTP ' + FTP + ' W (aus der Konfiguration), Zone 2 = ' + Math.round(FTP * 0.56) + ' bis ' + Math.round(FTP * 0.75) + ' W';
 buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);

@@ -11,9 +11,25 @@ const nearest = (s, lon, lat) => { let b = 0, bd = 1e18; for (let i = 0; i < s.l
 const area = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); return Math.abs(a / 2) * 111320 * 70000; };
 const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const thin = (pts, m) => { const o = [pts[0]]; let acc = 0; for (let i = 1; i < pts.length; i++) { acc += dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); if (acc > m || i === pts.length - 1) { o.push(pts[i]); acc = 0; } } return o; };
+// --- Etappengrenzen an echte Orte legen: Gesamtroute zusammensetzen, alle Orte sammeln, je 40-km-Marke den besten Ort im Umkreis von 9 km wählen
+const FULL = { lon: [], lat: [], ele: [] }; stages.forEach((st, k) => { const o = k ? 1 : 0; FULL.lon.push(...st.lon.slice(o)); FULL.lat.push(...st.lat.slice(o)); FULL.ele.push(...st.ele.slice(o)); });
+const POOL = new Map(); stages.forEach(st => { const f = `osm-${String(st.i).padStart(2, '0')}.json`; if (fs.existsSync(f)) JSON.parse(fs.readFileSync(f, 'utf8')).main.forEach(e => POOL.set(e.type + e.id, e)); });
+const near = (lon, lat) => { let b = 0, bd = 1e18; for (let i = 0; i < FULL.lon.length; i += 2) { const d = dist(lon, lat, FULL.lon[i], FULL.lat[i]); if (d < bd) { bd = d; b = i; } } return { i: b, d: bd }; };
+const PLACES = []; for (const e of POOL.values()) { if (e.type !== 'node' || !e.tags || !e.tags.place || !e.tags.name) continue; const pop = parseInt(String(e.tags.population || '').replace(/[^0-9]/g, ''), 10) || 0, pl = e.tags.place, n = near(e.lon, e.lat), lim = pl === 'city' ? 6000 : pl === 'town' ? 1500 : 600; if (n.d > lim) continue; PLACES.push({ name: e.tags.name, km: n.i / 10, pl, pop }); }
+const score = (p, target) => (PLACE[p.name] ? 7 : 0) + (p.pl === 'city' ? 8 : p.pl === 'town' ? 4 : p.pop >= 1500 ? 1.5 : 0) + Math.log10((p.pop || 300) + 1) - Math.abs(p.km - target) * 0.3; // bekannte Orte (mit Info-Tafel) zuerst
+const totalKm = (FULL.lon.length - 1) / 10, cuts = [0], cutNames = [];
+for (let target = 40; target < totalKm - 20; target = cuts[cuts.length - 1] + 40) { const cand = PLACES.filter(p => Math.abs(p.km - target) <= 12 && p.km - cuts[cuts.length - 1] >= 27 && totalKm - p.km >= 15).sort((a, b) => score(b, target) - score(a, target)); const pick = cand[0];
+  cuts.push(pick ? Math.round(pick.km * 10) / 10 : target); cutNames.push(pick ? pick.name : null); }
+cuts.push(totalKm);
+const nearestName = km => { const c = PLACES.filter(p => Math.abs(p.km - km) < 15).sort((a, b) => score(b, km) - score(a, km))[0]; return c ? (Math.abs(c.km - km) > 3 ? 'bei ' + c.name : c.name) : 'Etappenort'; };
+const NAMES = ['Flensburg', ...cutNames.map((n, k) => n || nearestName(cuts[k + 1])), 'Grenze bei Füssen'];
+const stagesNew = []; for (let k = 0; k < cuts.length - 1; k++) { const a = Math.round(cuts[k] * 10), b = Math.round(cuts[k + 1] * 10), ele = FULL.ele.slice(a, b + 1); let up = 0; for (let q = 1; q < ele.length; q++) up += Math.max(0, ele[q] - ele[q - 1]);
+  stagesNew.push({ i: k + 1, km0: a / 10, step: 100, length: (b - a) * 100, lon: FULL.lon.slice(a, b + 1), lat: FULL.lat.slice(a, b + 1), ele, up: Math.round(up), from: NAMES[k], to: NAMES[k + 1] }); }
+const ALLMAIN = [...POOL.values()];
 const index = [], line = []; let prevTo = null;
-for (const s of stages) {
-  const of = `osm-${String(s.i).padStart(2, '0')}.json`, osm = fs.existsSync(of) ? JSON.parse(fs.readFileSync(of, 'utf8')) : { main: [], peaks: [] }, lenKm = s.length / 1000;
+for (const s of stagesNew) {
+  const la0 = Math.min(...s.lat) - 0.05, la1 = Math.max(...s.lat) + 0.05, lo0 = Math.min(...s.lon) - 0.07, lo1 = Math.max(...s.lon) + 0.07, inB = (lon, lat) => lon > lo0 && lon < lo1 && lat > la0 && lat < la1;
+  const osm = { main: ALLMAIN.filter(e => e.type === 'node' ? inB(e.lon, e.lat) : (e.geometry || []).some(g => inB(g.lon, g.lat))), peaks: [] }, lenKm = s.length / 1000;
   // Orte an der Route
   let towns = [];
   for (const e of osm.main) { if (e.type !== 'node' || !e.tags || !e.tags.place || !e.tags.name) continue; const pl = e.tags.place, n = nearest(s, e.lon, e.lat), lim = pl === 'city' ? (parseInt(e.tags.population, 10) > 300000 ? 9000 : 4500) : pl === 'town' ? 1500 : 600; if (n.d > lim) continue;
@@ -37,12 +53,12 @@ for (const s of stages) {
   const ZONES = []; const lat = s.lat[0]; for (let a = 0; a < lenKm; a += 4) { const seg = s.ele.slice(a * 10, Math.min(s.ele.length, (a + 4) * 10)), mu = seg.reduce((x, y) => x + y, 0) / seg.length, sd = Math.sqrt(seg.reduce((x, y) => x + (y - mu) ** 2, 0) / seg.length);
     ZONES.push({ a, b: Math.min(lenKm, a + 4), kind: sd > 12 ? 'huegel' : 'flach', amp: Math.round(Math.min(26, Math.max(4, sd * 1.4 + (lat < 51 ? 6 : 2)))), forest: +(lat > 53 ? 0.22 : lat > 50.5 ? 0.45 : 0.38).toFixed(2) }); }
   // Info-Tafeln
-  const POIS = [{ id: 'start', km: 0.1, cat: 'Etappe', title: `Etappe ${s.i}: ${prevTo || nameAt(0)} → ${s.i === stages.length ? 'Grenze bei Füssen' : nameAt(lenKm)}`, text: `${lenKm.toFixed(0)} km und rund ${Math.round(s.up / 10) * 10} Höhenmeter. ` + (towns.length ? 'Unterwegs: ' + towns.filter(t => t.type !== 'dorf').map(t => t.name).slice(0, 5).join(', ') + '.' : 'Unterwegs viel Landschaft.') }];
+  const POIS = [{ id: 'start', km: 0.1, cat: 'Etappe', title: `Etappe ${s.i}: ${s.from} → ${s.to}`, text: `${lenKm.toFixed(0)} km und rund ${Math.round(s.up / 10) * 10} Höhenmeter. ` + (towns.length ? 'Unterwegs: ' + towns.filter(t => t.type !== 'dorf').map(t => t.name).slice(0, 5).join(', ') + '.' : 'Unterwegs viel Landschaft.') }];
   for (const t of towns) { const tx = PLACE[t.name]; if (tx) POIS.push({ id: 'p' + t.osmid, km: +Math.max(0.3, t.km - 0.2).toFixed(2), cat: tx[0], title: tx[1], text: tx[2] }); }
   SPOTS.forEach((sp, k) => { const n = nearest(s, sp[0], sp[1]); if (n.d < 5000) POIS.push({ id: 'spot' + k, km: +Math.max(0.3, n.i / 10).toFixed(2), cat: sp[2], title: sp[3], text: sp[4] }); });
   POIS.push({ id: 'tip', km: +(lenKm / 2).toFixed(1), cat: 'Tipp', title: 'Halbzeit der Etappe', text: TIPS[(s.i - 1) % TIPS.length] });
   POIS.sort((a, b) => a.km - b.km); for (let k = 1; k < POIS.length; k++) if (POIS[k].km <= POIS[k - 1].km + 0.4) POIS[k].km = +(POIS[k - 1].km + 0.4).toFixed(2); const PO = POIS.filter(p => p.km < lenKm - 0.2);
-  const from = prevTo || nameAt(0), to = s.i === stages.length ? 'Grenze bei Füssen' : nameAt(lenKm); prevTo = to;
+  const from = s.from, to = s.to; prevTo = to;
   const STAGE = { id: 'de' + s.i, nr: s.i, name: `${from} → ${to}`, from, to, km0: s.km0, next: '' };
   const ROUTE = { step: 100, length: s.length, lon: s.lon, lat: s.lat, ele: s.ele };
   const nn = String(s.i).padStart(2, '0');
