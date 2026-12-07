@@ -2,7 +2,7 @@
 // Echte Route und echtes Höhenprofil (OpenStreetMap/BRouter), Landschaft prozedural aus Zonen, Seen, Flüssen und echten Gipfeln.
 import { STAGES as WORLD_STAGES, PLACES, LAND, WATER, REGIONS } from './world.js';
 import { worldProgress, fmtPct, fmtKm, speedStep, dueInfo, nextInfo, loadSave, writeSave, freshSave, rideKm, EQUATOR_KM, useSaveKey } from './progress.js';
-import { Rig } from '../party/rig.js';
+import { setupKino } from './kino.js';
 import { loadSettings, zoneOf, ZCOL } from '../party/config.js';
 import { Trainer } from '../party/trainer.js';
 import { ChillMusic } from './music-chill.js';
@@ -514,7 +514,7 @@ snowGeo.setAttribute('position', new T.BufferAttribute(sp2, 3)); const snowM = n
 function applyWeather() {
   const c = WX.code; WX.ov = clamp((WX.cloud - 30) / 70, 0, 1) * (c >= 3 ? 1 : 0.6); WX.rain = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? 1 : 0; WX.snow = (c >= 71 && c <= 77) || c === 85 || c === 86 ? 1 : 0; WX.fog = c === 45 || c === 48 ? 1 : 0;
   if (WX.rain || WX.snow || c >= 95) WX.ov = Math.max(WX.ov, 0.85);
-  sky.material.uniforms.ov.value = WX.ov; sky.material.uniforms.dusk.value = WX.day ? 0 : 0.85;
+  if (sky.material.uniforms.ov) { sky.material.uniforms.ov.value = WX.ov; sky.material.uniforms.dusk.value = WX.day ? 0 : 0.85; }
   sun.intensity = (HIGH ? 2.7 : 1.6) * (1 - 0.8 * WX.ov) * (WX.day ? 1 : 0.15); hemi.intensity = (HIGH ? 0.22 : 0.6) * (1 + 0.8 * WX.ov) * (WX.day ? 1 : 0.35);
   const fc = new T.Color(WX.day ? 0xb3c9dc : 0x1d2433).lerp(new T.Color(0x9aa3ab), WX.day ? WX.ov * 0.8 : 0).convertSRGBToLinear(); scene.fog.color.copy(fc);
   scene.fog.near = WX.fog ? 30 : WX.rain || WX.snow ? 200 : 900; scene.fog.far = WX.fog ? 900 : WX.rain || WX.snow ? 9000 : 42000 * (1 - WX.ov * 0.5);
@@ -852,7 +852,9 @@ const trainer = new Trainer();
 const st = { s: clamp(save.km * 1000, 0, LEN), v: 0, watts: 0, cad: 0, mode: S.drive === 'manual' ? 'manual' : 'auto', manualW: Math.round(FTP * 0.65), scale: save.scale || 4, test: false, testKmh: 0, testSeen: [], paused: true, ff: 1, finished: false, card: null, cardT: 0, autoPh: 0 };
 const fresh = () => trainer.connected;
 const keys = { up: false, down: false };
-const rig = new Rig(S.veh != null ? S.veh : 2, { color: S.color ? new T.Color(S.color).getHex() : undefined, soft: 0.35 }); scene.add(rig.root); const fixed = new Set(); rig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; const m = o.material; if (m && !fixed.has(m)) { fixed.add(m); if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear(); } } });
+// Kino-Atmosphäre (kino.js): Tageszeit und Wetter, Lichter der Nacht, Filmlook, Kamerafahrten und die neue Fahrerin
+const KINO = setupKino({ scene, camera, sun, hemi, sky, cloudG, HIGH, MAT, MAT_HOUSE, MAT_CITY, rainM, settings: S });
+const rig = { root: KINO.rider }; scene.add(rig.root);
 const camPos = new T.Vector3(), camLook = new T.Vector3(); let camInit = false, yaw = 0, yawT = 0, lookT = 0;
 const LOOK_SEC = 4; // nach so vielen Sekunden schwenkt die Kamera von selbst nach vorn (Wunsch Kevin, 07.12.2026)
 function lookTo(y) { yawT = y; lookT = y ? LOOK_SEC : 0; }
@@ -1012,17 +1014,28 @@ function loop(ts) {
   if (st.card) { st.cardT -= dt; const bar = $('#card .ctime i'); if (bar) bar.style.width = clamp(st.cardT / 26 * 100, 0, 100) + '%'; if (st.cardT <= 0) { st.card = null; $('#card').classList.remove('on'); } }
   // Fahrzeug und Kamera
   const c = vehPos(st.s), d = vehDir(st.s), dAhead = vehDir(st.s + 12), g = gradeAt(st.s), vis = st.v * st.scale;
-  rig.root.position.set(c.x - O.x, c.y + 0.28, c.z - O.z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.y = Math.atan2(-d.x, -d.z); rig.root.rotation.x = Math.atan(g);
-  const turn = d.x * dAhead.z - d.z * dAhead.x; rig.update({ v: st.test && st.testKmh < 0 ? -vis : vis, ax: 0, alat: -turn * vis * 0.6, steer: clamp(-turn * 4, -1, 1), boost: false, shield: false, sog: false }, dt, true);
+  rig.root.position.set(c.x - O.x, c.y + 0.03, c.z - O.z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.y = Math.atan2(-d.x, -d.z); rig.root.rotation.x = Math.atan(g);
+  const turn = d.x * dAhead.z - d.z * dAhead.x, town = townAt(st.s / 1000);
+  KINO.updateRider(st.paused ? 0 : dt, { grade: g, vis: Math.abs(vis), cad: fresh() ? st.cad : null, watts: st.watts, ftp: FTP, inTown: !!town, lean: clamp(-Math.atan(vis * vis * turn / 12 / 9.81), -0.4, 0.4) });
   if (lookT > 0) { lookT -= dt; if (lookT <= 0) yawT = 0; }
   yaw += (yawT - yaw) * Math.min(1, dt * (yawT === 0 ? 1.6 : 3)); const cy = Math.cos(yaw), sy = Math.sin(yaw), bx = d.x * cy - d.z * sy, bz = d.z * cy + d.x * sy;
   const tp = new T.Vector3(c.x - bx * 11 - O.x, c.y + 4.4 + Math.abs(sy) * 2, c.z - bz * 11 - O.z), ah = vehPos(st.s + 30), tl = Math.abs(yaw) > 0.05 ? new T.Vector3(c.x + bx * 60 - O.x, c.y + 6, c.z + bz * 60 - O.z) : new T.Vector3(ah.x - O.x, ah.y + 1.2, ah.z - O.z);
-  if (!camInit || ts - (loop.lt || 0) > 500) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
-  const k = 1 - Math.exp(-dt * (4 + vis * 0.6)); camPos.lerp(tp, k); camLook.lerp(tl, k); camPos.y = Math.max(camPos.y, c.y + 2.5); // bei hohem Tempo enger folgen
+  // Kino-Kamerafahrten: zwischendurch Seiten-, Front-, Drohnen- und Standkamera (nicht beim Umschauen)
+  const kpos = (s, lat) => { const cc = at(s), dd = dirAt(s, 3), lo = -lat, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); return new T.Vector3(x - O.x, Math.max(gy == null ? cc.y : gy, cc.y - 3), z - O.z); };
+  const shot = KINO.camera(dt, { s: st.s, pos: kpos, yawActive: Math.abs(yaw) > 0.05 || lookT > 0 });
+  KINO.lastShot = shot ? shot.kind : 'follow';
+  const ktp = shot && shot.p ? shot.p : tp, ktl = shot && shot.p ? shot.l : tl;
+  if (!camInit || ts - (loop.lt || 0) > 500 || (shot && shot.cut)) { camPos.copy(ktp); camLook.copy(ktl); camInit = true; }
+  const k = 1 - Math.exp(-dt * (shot && shot.p ? 5 : 4 + vis * 0.6)); camPos.lerp(ktp, k); camLook.lerp(ktl, k); if (!(shot && shot.p)) camPos.y = Math.max(camPos.y, c.y + 2.5); // bei hohem Tempo enger folgen
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
   updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s); updateWeather(dt); music.setSpeed(st.paused ? 0 : st.v * 1.6);
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
-  sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(SUN_DIR, 300);
+  sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(KINO.sunDir || SUN_DIR, 300);
+  { // Kino: Laternen in Orten, Tageszeit, Wetter, Lichter
+    const lamps = []; if (town || townAt((st.s + 250) / 1000) || townAt((st.s - 120) / 1000)) for (let q = Math.floor((st.s - 120) / 36) * 36; q < st.s + 320 && lamps.length < 18; q += 36) { if (!townAt(q / 1000)) continue; const side = (Math.round(q / 36) % 2) ? 1 : -1, cc = at(q), dd = dirAt(q, 3), lo = side * 6, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); lamps.push({ x: x - O.x, y: gy == null ? cc.y : gy, z: z - O.z, ry: side > 0 ? Math.atan2(-dd.z, dd.x) : Math.atan2(dd.z, -dd.x) }); }
+    const nt = TOWNS.find(t => t.a * 1000 > st.s);
+    KINO.update(st.paused ? dt * 0.25 : dt, { WX, riderPos: rig.root.position, ground: (x, z) => { const gy = groundAt(x + O.x, z + O.z); return gy == null ? c.y : gy; }, lamps, inTown: !!town, townName: town ? town.name : null, nextTown: nt ? nt.name : null, baseSun: HIGH ? 2.7 : 1.6, baseHemi: HIGH ? 0.22 : 0.6, bloom: bloomPass });
+  }
   // Fernboden mitziehen (bleibt unter dem Geländestreifen)
   hudT -= dt; if (hudT <= 0) { hudT = 0.25; hud(); if ($('#map').classList.contains('on')) renderMap(); }
   saveT -= dt; if (saveT <= 0) { saveT = 5; if (!st.test) writeSave(save); }
@@ -1030,15 +1043,15 @@ function loop(ts) {
   if (skyA) skyA.position.copy(camera.position);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
-let composer = null, fxaa = null;
+let composer = null, fxaa = null, bloomPass = null;
 if (HIGH) {
   const GRADE = { uniforms: { tDiffuse: { value: null }, exposure: { value: 0.5 }, vig: { value: 0.3 }, sat: { value: 1.22 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D tDiffuse; uniform float exposure, vig, sat; varying vec2 vUv; vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); } void main(){ vec3 c = aces(texture2D(tDiffuse, vUv).rgb * exposure); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, sat); c = pow(c, vec3(1.0 / 2.2)); c = clamp((c - 0.5) * 1.1 + 0.5, 0.0, 1.0); float d = distance(vUv, vec2(0.5)); c *= 1.0 - vig * smoothstep(0.38, 0.9, d); gl_FragColor = vec4(c, 1.0); }' };
   const rt = new T.WebGLRenderTarget(innerWidth, innerHeight, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat });
   composer = new T.EffectComposer(renderer, rt); composer.addPass(new T.RenderPass(scene, camera));
-  composer.addPass(new T.UnrealBloomPass(new T.Vector2(innerWidth, innerHeight), 0.22, 0.45, 0.95));
-  composer.addPass(new T.ShaderPass(GRADE)); fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa);
+  bloomPass = new T.UnrealBloomPass(new T.Vector2(innerWidth, innerHeight), 0.22, 0.45, 0.95); composer.addPass(bloomPass);
+  const gradePass = new T.ShaderPass(KINO.grade || GRADE); if (KINO.grade) KINO.grade.uniforms = gradePass.uniforms; composer.addPass(gradePass); fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa);
 }
 function fit() { const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   if (composer) { composer.setPixelRatio(pr); composer.setSize(w, h); fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } }
@@ -1104,7 +1117,8 @@ setMode(st.mode); setScale(st.scale); $('#speakBtn').classList.toggle('sel', !!s
 if (TRIP === 'de') $('#intro .sub').textContent = 'Quer durch Deutschland von Flensburg bis zur österreichischen Grenze bei Füssen, in ' + STAGES.length + ' Etappen à rund 40 km, jede endet in einem Ort. Unterwegs erzählen Tafeln von Orten und Landschaften. Dein Fortschritt bleibt auf diesem Gerät gespeichert.';
 $('#ftpInfo').textContent = 'FTP ' + FTP + ' W (aus der Konfiguration), Zone 2 = ' + Math.round(FTP * 0.56) + ' bis ' + Math.round(FTP * 0.75) + ' W';
 buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
+if (QS.get('autostart')) { music.want = false; setTimeout(start, 300); } // Labor: direkt losfahren, ohne Musik (Testbilder)
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { CS, traffic, WX, applyWeather, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { KINO, CS, traffic, WX, applyWeather, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
