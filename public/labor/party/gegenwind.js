@@ -9,15 +9,17 @@ export const GW = {
   // lo/hi: Bereich als Anteil der eigenen FTP (relativ, für jede FTP gleich schwer); chargeS: so lange muss man insgesamt im Bereich sein.
   // Aufladen statt Durchhalten (Kevin, 07.12.2026: „aufladen aber man kann auch rausfallen. man sollte es so in 70-80% schaffen können“):
   // Im Bereich füllt sich die Anzeige, außerhalb läuft sie mit drain mal der Ladegeschwindigkeit leer. Zeitfenster windowK × chargeS.
-  // Damit gelingt es, wenn man etwa 75 % der Zeit im Bereich ist: p − drain·(1 − p) ≥ 1 / windowK, also p ≥ 0,75 bei drain 0,5 und windowK 1,6.
+  // Damit gelingt es, wenn man etwa 68 % der Zeit im Bereich ist: p − drain·(1 − p) ≥ 1 / windowK, also p ≥ 0,68 bei drain 0,5 und windowK 1,92.
   // 150 % und die Räume 50 bis 65 % und 70 bis 85 % sind Kevins Werte, Ladezeiten, drain und windowK schlägt Claude vor.
   types: [
-    { id: 'sprint', name: 'Sprint', lo: 1.5, hi: Infinity, chargeS: 20 },
-    { id: 'steady', name: 'Gleichmäßig', lo: 0.7, hi: 0.85, chargeS: 30 },
-    { id: 'easy', name: 'Locker', lo: 0.5, hi: 0.65, chargeS: 30 },
+    // Bereiche verbreitert (Kevin, 07.12.2026: „mach den grünen bereich doppelt so groß“): Gleichmäßig und Locker doppelt so breit,
+    // Sprint ab 125 % statt 150 % (doppelt so breit wäre ab 100 %, also normales Fahren und kein Sprint mehr)
+    { id: 'sprint', name: 'Sprint', lo: 1.25, hi: Infinity, chargeS: 20 },
+    { id: 'steady', name: 'Gleichmäßig', lo: 0.6, hi: 0.9, chargeS: 30 },
+    { id: 'easy', name: 'Locker', lo: 0.4, hi: 0.7, chargeS: 30 },
   ],
   drain: 0.5,        // außerhalb des Bereichs läuft die Anzeige halb so schnell leer, wie sie sich füllt
-  windowK: 1.6,      // Zeitfenster ab dem Einstieg: 1,6 × Ladezeit
+  windowK: 1.92,     // Zeitfenster ab dem Einstieg: 1,92 × Ladezeit (20 % mehr als vorher 1,6; Kevin, 07.12.2026: „gib 20% mehr zeit es zu schaffen“)
   smoothS: 1,        // Leistung wird geglättet, damit einzelne Messspitzen nicht zählen
   acceptS: 12,       // so lange steht das Angebot, bis man losgetreten haben muss
   checkMinS: 15,     // zufälliger Abstand zwischen zwei Würfen, ob eine Challenge kommt
