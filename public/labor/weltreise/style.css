@@ -1,0 +1,107 @@
+/* All around the World (Entwurf): Anzeige über der 3D-Fahrt */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1622; color: #f3f0ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.panel { position: fixed; background: rgba(12, 18, 32, 0.78); border: 2px solid rgba(0, 0, 0, 0.6); border-radius: 14px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); padding: 10px 14px; backdrop-filter: blur(4px); }
+.tl { font-size: 11px; letter-spacing: 2px; color: #9fb3c8; font-weight: 700; }
+.bar { height: 10px; background: rgba(255, 255, 255, 0.12); border-radius: 6px; overflow: hidden; margin: 6px 0; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd21f, #ff9a1f); border-radius: 6px; }
+.bar.thin { height: 6px; }
+.muted { color: #9fb3c8; font-size: 13px; }
+
+#top { top: 12px; left: 50%; transform: translateX(-50%); min-width: 360px; text-align: center; padding: 8px 18px 10px; }
+#top .tp { font-size: 34px; font-weight: 900; color: #ffd21f; line-height: 1.05; text-shadow: 2px 2px 0 #000; font-variant-numeric: tabular-nums; }
+#top .tk { font-size: 12px; color: #cfe0ef; }
+
+#stage { top: 12px; left: 12px; width: 330px; }
+#stage .row { font-size: 15px; font-weight: 700; margin-top: 2px; }
+#prof { width: 300px; height: 64px; display: block; margin-top: 4px; }
+#stage .next { font-size: 12px; color: #cfe0ef; margin-top: 4px; }
+
+#metrics { top: 12px; right: 12px; width: 236px; }
+#metrics .w { display: flex; align-items: baseline; gap: 6px; }
+#metrics .w b { font-size: 44px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+#metrics .w em { font-style: normal; font-weight: 800; color: #000; padding: 2px 8px; border-radius: 8px; margin-left: auto; }
+.zbar { position: relative; height: 12px; margin: 8px 0 14px; background: rgba(255, 255, 255, 0.12); border-radius: 6px; }
+.zbar .z2 { position: absolute; left: 46.7%; width: 15.8%; top: 0; bottom: 0; background: #38c8ff; border-radius: 3px; }
+.zbar .needle { position: absolute; top: -4px; width: 4px; height: 20px; margin-left: -2px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 2px #000; transition: left 0.25s; }
+.zbar small { position: absolute; left: 46.7%; top: 13px; font-size: 10px; color: #38c8ff; }
+#metrics .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+#metrics .grid b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+#metrics .grid span { font-size: 11px; color: #9fb3c8; }
+#metrics .grid .wide { grid-column: span 2; }
+#metrics .src { font-size: 11px; color: #ffd21f; margin-top: 6px; }
+
+#miniBox { position: fixed; left: 12px; bottom: 12px; }
+#miniBox .btn { position: absolute; right: 6px; top: 6px; padding: 3px 8px; font-size: 11px; }
+#mini { display: block; width: 300px; height: 150px; border: 2px solid rgba(0, 0, 0, 0.6); border-radius: 12px; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
+
+#card { right: 12px; top: 50%; width: 360px; transform: translate(420px, -40%); transition: transform 0.5s cubic-bezier(.2, .9, .3, 1.2); padding: 14px 16px 10px; }
+#card.on { transform: translate(0, -40%); }
+#card .cat { display: inline-block; color: #000; font-weight: 800; font-size: 11px; letter-spacing: 1px; padding: 2px 8px; border-radius: 8px; text-transform: uppercase; }
+#card .ckm { float: right; font-size: 12px; color: #9fb3c8; }
+#card h3 { margin: 8px 0 4px; font-size: 20px; }
+#card p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: #e6eef7; }
+#card .ctime { height: 3px; background: rgba(255, 255, 255, 0.12); border-radius: 2px; overflow: hidden; }
+#card .ctime i { display: block; height: 100%; width: 100%; background: #ffd21f; }
+
+#ctrl { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 8px; }
+.btn { font: inherit; font-weight: 800; color: #f3f0ff; background: #2a2f45; border: 2px solid #000; border-radius: 12px; padding: 9px 14px; cursor: pointer; box-shadow: 0 3px 0 #000; text-decoration: none; display: inline-block; }
+.btn:hover { filter: brightness(1.15); }
+.btn.sel { background: #ffd21f; color: #000; }
+.btn.main { background: #ff2e9a; font-size: 18px; padding: 12px 22px; }
+.btn.cy { background: #1b8fb8; }
+.btn.small { font-size: 13px; padding: 6px 10px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
+.chip { font: inherit; font-weight: 700; font-size: 13px; color: #f3f0ff; background: #2a2f45; border: 2px solid #000; border-radius: 20px; padding: 6px 12px; cursor: pointer; }
+.chip.sel { background: #ffd21f; color: #000; }
+
+.overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6, 10, 20, 0.72); z-index: 10; overflow: auto; padding: 20px; }
+.overlay.on { display: flex; }
+.overlay .box { background: #141b2c; border: 3px solid #000; border-radius: 18px; box-shadow: 0 6px 0 #000; padding: 22px 26px; max-width: 960px; width: 100%; max-height: 100%; overflow: auto; position: relative; }
+.overlay .box.wide { max-width: 1160px; }
+.overlay h1 { margin: 0 0 6px; font-size: 34px; color: #ffd21f; text-shadow: 2px 2px 0 #000; }
+.overlay h1 small { font-size: 14px; color: #000; background: #2fd5ff; padding: 2px 8px; border-radius: 8px; vertical-align: middle; text-shadow: none; }
+.overlay h2 { margin: 0 0 4px; } .overlay h3 { margin: 16px 0 8px; font-size: 15px; color: #9fb3c8; letter-spacing: 1px; }
+.sub { color: #cfe0ef; margin: 0 0 12px; }
+#introWorld, #bigWorld { width: 100%; height: auto; border-radius: 12px; border: 2px solid #000; display: block; }
+.opts { display: grid; grid-template-columns: 1fr 1fr;  gap: 18px; margin: 10px 0 14px; }
+.lbl { font-size: 11px; letter-spacing: 2px; color: #9fb3c8; font-weight: 700; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.foot { margin-top: 16px; font-size: 11px; }
+.back { position: absolute; right: 18px; top: 18px; }
+.cols { display: grid; grid-template-columns: 540px 1fr; gap: 22px; }
+#bigStage { border-radius: 12px; border: 2px solid #000; width: 520px; height: 300px; }
+#diary { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+#stageList { max-height: 520px; overflow: auto; padding-right: 6px; }
+.reg { margin-bottom: 12px; }
+.rh { display: flex; justify-content: space-between; border-left: 5px solid; padding: 2px 8px; margin-bottom: 4px; font-size: 14px; }
+.st { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; font-size: 13px; padding: 4px 6px; border-radius: 8px; }
+.st small { display: block; color: #9fb3c8; font-size: 11px; }
+.st .kk { text-align: right; white-space: nowrap; }
+.st.cur { background: rgba(255, 46, 154, 0.18); } .st.done { color: #ffd21f; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+.stats div { background: #1f2740; border: 2px solid #000; border-radius: 12px; padding: 10px; text-align: center; }
+.stats b { display: block; font-size: 22px; color: #ffd21f; } .stats span { font-size: 12px; color: #9fb3c8; }
+@media (max-width: 900px) { #stage { width: 240px; } #prof { width: 210px; } #top { min-width: 0; top: auto; bottom: 140px; } .cols, .opts { grid-template-columns: 1fr; } #bigStage { width: 100%; height: auto; } }
+
+/* Ortseingang: Hinweis oben mittig unter der Weltumrundung */
+#town { position: fixed; top: 112px; left: 50%; transform: translate(-50%, -20px); opacity: 0; transition: opacity 0.4s, transform 0.4s; pointer-events: none; }
+#town.on { opacity: 1; transform: translate(-50%, 0); }
+#town .ot { background: #f8c300; color: #111; border: 4px solid #111; outline: 3px solid #f8c300; border-radius: 10px; padding: 6px 22px; text-align: center; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4); min-width: 260px; }
+#town .ot.at { background: #f7f7f2; outline-color: #f7f7f2; }
+#town b { display: block; font: 800 28px "Arial Narrow", Arial, sans-serif; } #town span { display: block; font-size: 13px; font-weight: 600; } #town em { font-style: normal; font-size: 13px; font-weight: 700; }
+
+/* Auswahl der Reise im Startmenü */
+.trips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 12px; }
+.trip { font: inherit; text-align: left; color: #f3f0ff; background: #1f2740; border: 3px solid #000; border-radius: 14px; padding: 10px 14px; cursor: pointer; box-shadow: 0 3px 0 #000; }
+.trip b { display: block; font-size: 16px; } .trip span { font-size: 12px; color: #9fb3c8; }
+.trip.sel { background: #ffd21f; color: #000; } .trip.sel span { color: #4a3d00; }
+.trip.soon { opacity: 0.6; }
+
+/* Testfahrt mit Pfeiltasten */
+#testBar { display: none; left: 50%; bottom: 74px; transform: translateX(-50%); align-items: center; gap: 12px; border-color: #2fd5ff; }
+body.testing #testBar { display: flex; }
+#testBar b { color: #2fd5ff; letter-spacing: 2px; } #testBar span { font-size: 26px; font-weight: 900; min-width: 110px; font-variant-numeric: tabular-nums; } #testBar small { color: #9fb3c8; max-width: 260px; }
+
+#stageSel { font: inherit; font-size: 14px; background: #1f2740; color: #f3f0ff; border: 2px solid #000; border-radius: 10px; padding: 6px 10px; width: 100%; margin-top: 4px; }

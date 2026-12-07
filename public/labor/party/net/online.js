@@ -5,6 +5,7 @@ import { MAX_PLAYERS } from './protocol.js';
 import { VEH } from '../vehicles.js';
 import { TRACKS } from '../tracks.js';
 import { VERSION } from '../version.js';
+import { installAccountUi } from '../account/ui.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -12,6 +13,7 @@ export function installOnline(menu, S, api) {
   const root = document.getElementById('menus'); const d = document.createElement('div'); d.className = 'screen'; d.id = 'scr-online'; root.appendChild(d); menu.screens.online = d;
   const $ = (q, r) => (r || d).querySelector(q);
   const o = { net: null, active: null };
+  installAccountUi(menu);   // Konto und Daten in der Konfiguration (gleiches Wrapper-Muster)
 
   menu.r_online = function (el) {
     const base = serverUrl(); let net = o.net;

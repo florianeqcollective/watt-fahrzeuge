@@ -13,3 +13,5 @@ Jede Entscheidung steht als eigene Datei im Verzeichnis [adr](../adr/README.md).
 | [0007](../adr/0007-prototypphase-ohne-review-zwang.md) | Prototypphase ohne Review-Zwang |
 | [0008](../adr/0008-verantwortungsvolle-belastung.md) | Verantwortungsvolle Belastung als Kernprinzip (Grenzwerte offen) |
 | [0009](../adr/0009-browser-3d-bleibt.md) | Bei Browser-3D (three.js) bleiben, Unity zurückgestellt |
+| [0010](../adr/0010-raum-server-cloudflare.md) | Mehrspieler über einen Raum-Server (Cloudflare Workers und Durable Objects) (Durchstich) |
+| [0011](../adr/0011-konten-unterbau-lokal-zuerst.md) | Konten-Unterbau lokal zuerst, Anbieter später einstecken (Unterbau) |

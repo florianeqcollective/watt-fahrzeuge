@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WHATZZZ UP? · All around the World (Entwurf)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="entwurfBadge" style="position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:9999;pointer-events:none;background:#f2c230;color:#1d1b22;font:700 11px/1 system-ui,sans-serif;letter-spacing:.12em;padding:4px 12px 5px;border-radius:0 0 8px 8px;box-shadow:0 2px 8px rgba(0,0,0,.25)">ENTWURF · Kino-Look mit neuem Fahrer</div>
+<canvas id="gl"></canvas>
+
+<!-- Weltumrundung: immer sichtbar -->
+<div id="top" class="panel">
+  <div class="tl">🌍 WELTUMRUNDUNG</div>
+  <div class="tp" id="wPct">0 %</div>
+  <div class="bar"><i id="wBar"></i></div>
+  <div class="tk" id="wKm"></div>
+</div>
+
+<!-- Etappe -->
+<div id="stage" class="panel">
+  <div class="tl">ETAPPE 1 · ROSENHEIM → SALZBURG</div>
+  <div class="row"><span id="sKm"></span></div>
+  <div class="bar thin"><i id="sBar"></i></div>
+  <canvas id="prof" width="300" height="64"></canvas>
+  <div class="next" id="sNext"></div>
+  <div class="next" id="wx" title="Aktuelles Wetter an dieser Stelle der Strecke (Daten: MET Norway, CC BY 4.0)"></div>
+</div>
+
+<!-- Werte -->
+<div id="metrics" class="panel">
+  <div class="w"><b id="mW">0</b><span>W</span><em id="mZone">Z1</em></div>
+  <div class="zbar"><i class="z2"></i><i class="needle" id="mNeedle"></i><small>Zone 2</small></div>
+  <div class="grid">
+    <div><b id="mCad">0</b><span>rpm</span></div><div><b id="mV">0</b><span>km/h</span></div>
+    <div><b id="mTravel">0</b><span>km/h Reise</span></div><div><b id="mGrade">0 %</b><span>Steigung</span></div>
+    <div><b id="mEle">0 m</b><span>Höhe</span></div><div><b id="mTime">0:00</b><span>Fahrzeit</span></div>
+    <div class="wide"><b id="mZ2">0:00</b><span>Zeit in Zone 2</span></div>
+  </div>
+  <div class="src" id="mSrc"></div>
+</div>
+
+<div id="miniBox"><canvas id="mini" width="300" height="150" title="Große Karte öffnen (M)"></canvas><button class="btn small" id="miniMode" title="Kartenansicht umschalten">⇄ Gesamt</button></div>
+<div id="card" class="panel"></div>
+<div id="town"></div>
+
+<div id="testBar" class="panel"><b>TESTFAHRT</b> <span id="testSpeed">0 km/h</span><small>↑ Gas bis 700 km/h · ↓ Bremse und rückwärts · ←/→ umschauen · zählt nicht für die Reise</small><button class="btn small" id="testEnd">Testfahrt beenden (Esc)</button></div>
+<div id="ctrl">
+  <button class="btn" id="lookBtn" title="Zur Seite schauen (Pfeil links/rechts)">👀 Umschauen</button>
+  <button class="btn" id="mapBtn">🗺 Karte (M)</button>
+  <button class="btn" id="speakBtn" title="Tafeln vorlesen lassen (Sprachausgabe des Browsers)">🔊 Vorlesen</button>
+  <button class="btn" id="wxBtn" title="Wetter umschalten: Kino-Tag oder echtes, aktuelles Wetter an der Strecke">🎬 Kino-Tag</button>
+  <button class="btn" id="musicBtn" title="Musik an/aus (Taste N)">🎵 Musik</button>
+  <button class="btn" id="pauseBtn">Pause</button>
+  <button class="btn" id="saveBtn" title="Stand speichern und zum Reisemenü">💾 Speichern &amp; beenden</button>
+</div>
+
+<!-- Start -->
+<div id="intro" class="overlay on">
+  <div class="box">
+    <h1>Reisen <small>Entwurf</small></h1>
+    <p class="sub">Einmal um die Welt, Etappe für Etappe, in Zone 2. Unterwegs erzählen Tafeln von Landschaft und Geschichte. Dein Fortschritt bleibt auf diesem Gerät gespeichert.</p>
+    <div class="trips">
+      <button class="trip sel" data-trip="welt"><b>🌍 Einmal um die Welt</b><span>rund 38.800 km · Etappe 1 spielbar</span></button>
+      <button class="trip" data-trip="deutschland"><b>🇩🇪 Quer durch Deutschland</b><span>Flensburg → Füssen · 30 Etappen à rund 40 km</span></button>
+      <button class="trip soon" data-trip="afrika"><b>🌍 Durch Afrika</b><span>Strecke folgt</span></button>
+    </div>
+    <p class="muted" id="tripNote" style="display:none"></p>
+    <div id="stagePick" style="display:none;margin:0 0 10px"><div class="lbl">ETAPPE</div><select id="stageSel"></select></div>
+    <canvas id="introWorld" width="900" height="333"></canvas>
+    <p id="introState"></p>
+    <div class="opts">
+      <div><div class="lbl">STEUERUNG</div>
+        <div class="chips"><button class="chip" data-mode="auto">Auto-Fahrer (Z2)</button><button class="chip" data-mode="manual">Tasten +/−</button></div>
+        <button class="btn small cy" id="trainerBtn">Trainer koppeln (Steigung und Wind spürbar)</button> <span class="muted" id="trainerState"></span>
+        <div class="muted" id="ftpInfo"></div></div>
+      <div><div class="lbl">REISETEMPO</div>
+        <div class="chips"><button class="chip" data-scale="1">×1</button><button class="chip" data-scale="2">×2</button><button class="chip" data-scale="4">×4</button><button class="chip" data-scale="8">×8</button></div>
+        <div class="muted" id="scaleInfo"></div></div>
+      <div><div class="lbl">WETTER</div>
+        <div class="chips"><button class="chip" data-wx="schoen">Kino-Tag (Tageszeit und Wetter wechseln)</button><button class="chip" data-wx="echt">Echtes, aktuelles Wetter (mit Wind)</button></div>
+        <div class="muted">Echt: aktuelles Wetter an der Strecke (MET Norway). Gegenwind bremst, mit Trainer wird es spürbar schwerer.</div></div>
+      <div><div class="lbl">GRAFIK</div>
+        <div class="chips"><button class="chip" data-gfx="hoch">Hoch</button><button class="chip" data-gfx="schnell">Schnell</button></div>
+        <div class="muted">Hoch: echtes Licht, Himmel, spiegelnde Seen, Filmlook. Schnell: für schwächere Rechner. Wechsel lädt die Seite neu.</div></div>
+    </div>
+    <div class="row"><button class="btn main" id="goBtn">Losfahren</button><button class="btn cy" id="testBtn" title="Strecke ansehen: Pfeil hoch beschleunigt bis 700 km/h, Pfeil runter bremst und fährt rückwärts. Zählt nicht für die Reise.">Strecke testen mit Pfeiltasten</button><button class="btn small" id="resetBtn">Reise zurücksetzen</button><a class="btn small" href="../../">← Zum Menü</a></div>
+    <p class="muted foot">Route: OpenStreetMap-Mitwirkende (ODbL), berechnet mit BRouter, Höhen aus SRTM. Landschaft vereinfacht und teils erfunden, Einwohnerzahlen gerundet. Wetterdaten: MET Norway (CC BY 4.0). Tasten: ↑/↓ Testfahrt bis 700 km/h (zählt nicht), +/− Leistung, ←/→ umschauen (schwenkt von selbst zurück), A Auto-Fahrer, 1–4 Reisetempo, M Karte, N Musik, P Pause.</p>
+  </div>
+</div>
+
+<!-- Karte -->
+<div id="map" class="overlay">
+  <div class="box wide">
+    <button class="btn small back" id="mapClose">✕ Schließen</button>
+    <h2>Weltreise: <span id="mapPct"></span></h2>
+    <p class="muted" id="mapKm"></p>
+    <canvas id="bigWorld" width="1100" height="406"></canvas>
+    <div class="cols">
+      <div><h3>Etappe 1: Rosenheim → Salzburg</h3><canvas id="bigStage" width="520" height="300"></canvas>
+        <h3>Reisetagebuch</h3><ul id="diary"></ul></div>
+      <div><h3>Route um die Welt (Vorschlag)</h3><div id="stageList"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Ziel -->
+<div id="fin" class="overlay">
+  <div class="box">
+    <h1>Salzburg erreicht!</h1>
+    <p class="sub">Etappe 1 geschafft. Weltumrundung jetzt: <b id="finPct"></b></p>
+    <div class="stats" id="finStats"></div>
+    <p class="muted" id="finNext"></p>
+    <div class="row"><button class="btn main" id="nextBtn">Nächste Etappe →</button><button class="btn" id="finMap">Karte ansehen</button><button class="btn" id="againBtn">Etappe nochmal fahren</button><a class="btn small" href="../../">← Zum Menü</a></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Zusatzmodule von three.js r128 (Himmel, Wasser, Nachbearbeitung); fehlen sie, läuft die Seite in „Grafik: Schnell“ -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Water.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

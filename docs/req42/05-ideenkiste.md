@@ -96,6 +96,19 @@ Quelle: Flo, 06.12.2026, 14:18 und 14:19. Aus der Anforderung wurden FR-22 und F
 ## I-07 Around-the-World-Modus (Einzelspieler)
 Quelle: Kevin, 07.12.2026, 10:31 („around the world-modus sozusagen. pack das mal in die ideenkiste“). Gehört zu FR-13 (Einzelspielermodus für Z2, geplant).
 
+**Stand 07.12.2026, 11:10 (Kevin: „erstelle mal auf main einen All-around-the-World-Modus, wir beginnen mit Rosenheim–Salzburg“):** Ein spielbarer Entwurf liegt in [`public/labor/weltreise/`](../../public/labor/weltreise/), erreichbar über den Menüknopf „Reisen“ (Stage 0.7.0). Er enthält:
+- Etappe 1 Rosenheim → Salzburg mit echter Route und echtem Höhenprofil (BRouter auf OpenStreetMap-Daten, Höhen aus SRTM; 96,9 km, rund 610 Höhenmeter, bis 9 %). Landschaft prozedural aus Zonen, echten Seen (Chiemsee mit Inseln, Simssee), Flüssen mit Brücken, echten Gipfeln an ihrer Lage und der Festung Hohensalzburg.
+- Fortschritt der Weltumrundung immer sichtbar (Prozent, Kilometer, Weltkarte), dazu Etappenfortschritt mit Höhenprofil. Speicherstand im Browser.
+- 22 Info-Tafeln zu Landschaft, Geschichte, Natur und Kultur (Texte von Claude, Fakten aus allgemein bekannten Angaben), auf Wunsch vorgelesen.
+- Ortstafeln mit Landkreis und Einwohnerzahl (Wunsch Kevin, 11:00). Ortsnamen mit OpenStreetMap abgeglichen; die Einwohnerzahlen sind gerundet und **nicht amtlich geprüft**.
+- Reisetempo ×1 bis ×8 (1 km auf dem Trainer = k km Reise, Steigungen bleiben echt), Zone-2-Anzeige, Fahrzeit in Zone 2.
+- Untermenü mit drei Reisen: Welt (spielbar), Quer durch Deutschland und Durch Afrika (angekündigt; Kevin, 11:08: „die Strecken dazu entwickeln wir später“).
+- Routenvorschlag um die Welt (58 gefahrene Abschnitte, rund 41.200 km, Kilometer geschätzt) in `world.js`; ein zweiter Vorschlag mit Afrika- und Japan-Variante kam aus einer eigenen Sitzung im Chat.
+
+**Nachträge 11:15 bis 11:40 (Kevin):** Testfahrt mit Pfeiltasten (bis 700 km/h, rückwärts), „Speichern & beenden“, Weltumrundung im Profil (Konfiguration → Konto und Daten), Ortsleben (Läden, Tankstellen, Supermärkte, Maibäume, Autos), echte Flussverläufe mit Brücken. **Weltroute (Stand Kevin, 07.12.2026, 13:40):** über Land bis China, weiter durch Südostasien, Java und Bali, Australien bis Sydney, Neustart in Alaska, Kanada, USA, Heimweg über Iberien und die Alpen; 74 Abschnitte, 38.762 km (rund 97 % des Äquators, Kilometer geschätzt). **Afrika wird eine eigene Reise** (im Menü angekündigt; die Afrika-Abschnitte der früheren Variante A, Nairobi bis Kap der Guten Hoffnung, können dafür die Grundlage sein). Über Land nach China führt jeder Weg durch Xinjiang; dort gibt es nach Einschätzung von Claude strenge Polizeikontrollen für Radreisende (keine geprüfte Reisewarnung). Früherer Stand: Variante A über Afrika, 87 Abschnitte, 40.232 km. Gemieden werden Russland/Ukraine (Krieg), Iran (Gefahr von Festnahmen), Afghanistan/Pakistan/Myanmar (Bürgerkrieg, Terror), Xinjiang (Polizeikontrollen), Darién-Lücke und Mexiko (keine Straße, Kartelle), Sahel und Nord-Kenia (Terror), Cabo Delgado (Aufstand). Begründungen sind Einschätzungen von Claude, keine geprüften Reisewarnungen.
+
+Offen: Widerstand am Trainer nach Steigung (FTMS-Simulation), weitere Etappen (bei rund 400 Etappen nur automatisiert machbar), Gesamtdauer der Reise für Spieler, Rennrad „Weltenbummler“ als Fahrzeug der Reise.
+
 **Idee:** Ein Einzelspielermodus, in dem man einmal um die Welt fährt oder durch Länder, Landschaften, Gebirge und Kontinente. Der Fortschritt sammelt sich über viele Fahrten.
 
 **Einordnung (Vorschlag Claude, nicht entschieden):**

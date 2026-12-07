@@ -47,12 +47,14 @@ export class Menu {
 <div class="menu">
 <button class="btn main" id="mFriends">Mit Freunden fahren</button>
 <button class="btn pink" id="mSolo">Schnellstart: Solo gegen Bots</button>
+<button class="btn" id="mWelt">🌍 Reisen: Welt, Deutschland, Afrika (Entwurf)</button>
 <button class="btn cy" id="mCfg">Konfiguration</button>
 <button class="btn" id="mAbout">Stand und Hinweise</button></div>
 <p class="muted" style="margin-top:26px;max-width:60ch">Demo ohne Server: Freunde und Bots sind simuliert, gefahren wird mit Auto-Fahrer oder Tasten. Echter Smarttrainer (Bluetooth) ist noch nicht angebunden.</p>
 <div id="about" class="card" style="display:none;margin-top:16px;max-width:640px"><b>Stand:</b> Browser-3D bleibt (ADR-0009). Zwei Strecken, sechs Fahrzeuge, simulierte Lobby, Bots mit Kadenz-Kraft-Modell, Windschatten, Aufgaben abhängig vom Rang. <br><br><b>Nicht getestet:</b> echter Trainer, Bildrate auf echter GPU, Mehrspieler über Netzwerk.</div></div>`;
     $('#mFriends', el).onclick = () => { this.newLobby(); this.go('connect'); };
     $('#mSolo', el).onclick = () => { this.newLobby(); this.fillBots(this.S.bots); this.go('track'); };
+    $('#mWelt', el).onclick = () => { location.href = new URL('../weltreise/', import.meta.url).href; }; // Einzelspieler-Weltreise, Entwurf (Kevin, 07.12.2026)
     $('#mCfg', el).onclick = () => this.go('config');
     $('#mAbout', el).onclick = () => { const a = $('#about', el); a.style.display = a.style.display === 'none' ? 'block' : 'none'; };
   }

@@ -18,8 +18,8 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-10 | Rennen gegen die Testfahrer mit Rangliste und Ergebnisansicht | umgesetzt | tests/race.test.js | src/core/race.js, src/main.js |
 | FR-11 | FTP, Gewicht, Fahrzeug, Modus werden im Browser gespeichert | umgesetzt | manuell: Code-Review | src/main.js |
 | FR-12 | Mehrspieler-Rennen online: Eine Sitzung hat höchstens 6 Personen, die Gastgeberin oder der Gastgeber zählt mit (Quelle: Flo, 06.12.2026, 13:54 und 14:00; ersetzt die Grenze von 5 Personen vom 05.12.). **Durchstich ab 06.12.2026, 19:06: Testphase höchstens 4 Fahrer** (Flo), nur echte Fahrer, Raum-Server nach ADR-0010; die Grenze 6 gilt als Ziel | in Arbeit | | |
-| FR-13 | Einzelspielermodus für Z2: Ziele, Etappen, Fortschritt, Freischaltungen | geplant | | |
-| FR-14 | Konten, Bezahlmodell, Gruppen-Abo | geplant | | |
+| FR-13 | Einzelspielermodus für Z2: Ziele, Etappen, Fortschritt, Freischaltungen. Entwurf „Reisen“ mit Weltreise, Etappe 1 Rosenheim → Salzburg, siehe [I-07](05-ideenkiste.md) | in Arbeit | | |
+| FR-14 | Konten, Bezahlmodell, Gruppen-Abo (Unterbau: lokales Gast-Konto, Export und Löschen seit 07.12.2026, ADR-0011; Anbieterwahl Issue #22) | geplant | | |
 | FR-15 | Geister aufgezeichneter Fahrten | später | | |
 | FR-16 | Intervall-Missionen | später | | |
 | FR-17 | Trainer-Widerstand passend zur Steigung steuern | später | | |
@@ -29,6 +29,7 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-21 | Tutorial: erklärt die Steuerung und was Kadenz ist und lässt alles ausprobieren, damit man ein Gefühl für die Spielmechanik bekommt (Quelle: Flo, 13:47) | geplant | | |
 | FR-22 | Sechs Fahrzeugmodelle zum Start, die sich deutlich in Aussehen und Werten unterscheiden (Mario-Kart-Prinzip: z. B. schwer mit hoher Endgeschwindigkeit, leicht mit schneller Beschleunigung, ausgeglichen). Quelle: Flo, 06.12.2026, 14:18. Zielkonflikt mit FR-04, ADR-0003 und Fair-Modus offen, siehe [I-06](05-ideenkiste.md). Eine Vorschau liegt in [`labor/`](../../labor/README.md) | geplant | | |
 | FR-23 | Belohnungs-Logik: Leistungsziele schalten Boni frei, z. B. Sprint in eine Zone, 30 s in Zone 4 halten, Kadenz im Band halten (Quelle: Flo, 14:18). Welche Ziele, Schwellen und Boni gelten, ist offen, siehe [I-06](05-ideenkiste.md). Verwandt mit FR-06 (Bonus-Tore) und FR-16 (Intervall-Missionen) | geplant | | |
+| FR-24 | Wochenlast: Die Belastung eines Durchschnittsspielers wird über mehrere Wochen so kalibriert, dass sie einem Zielmodell (z. B. pyramidal) folgt; dafür mehr „langsam und stetig“-Challenges und eine Auswahl nach Verlauf (Quelle: Flo, 07.12.2026, 10:22; Issue #21). Unterbau steht (Verlauf, Gewichte, Konto-Schnittstelle), Anschluss an die Challenges fehlt | in Arbeit | tests/account.test.js | public/labor/party/account/ |
 
 ## Qualitätsanforderungen
 
