@@ -1,1 +1,1 @@
-Stand 07.12.2026, 14:40: Version 0.13.2, Menü in Module aufgeteilt, toter Verbindungscode entfernt.
+Stand 07.12.2026, 14:50: Version 0.14.1, Menü in Module aufgeteilt, toter Verbindungscode entfernt.

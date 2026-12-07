@@ -66,14 +66,12 @@ ${host ? `<label class="muted">Strecke <select id="tk">${TRACKS.map((t, i) => `<
   const orig = menu.r_start.bind(menu);
   menu.r_start = function (el) {
     orig(el);
-    // Spielname (Flo, 06.12.2026, 20:06: WHATZZZ UP?); menu.js trägt noch den alten Arbeitstitel im Logo.
+    // Spielname (Flo, 06.12.2026, 20:06: WHATZZZ UP?); menu/start.js trägt noch den alten Arbeitstitel im Logo.
     const logo = el.querySelector('h1.logo'); if (logo && logo.firstChild && logo.firstChild.nodeType === 3) logo.firstChild.textContent = 'WHATZZZ UP?'; // nur Text-Logo umschreiben, das SVG-Logo (Entwurf 43) bleibt heil
     // Versionsnummer (Flo, 06.12.2026, 20:18): Major.Minor.Fix aus version.js, immer sichtbar.
     const ver = document.createElement('div'); ver.id = 'mVersion'; ver.className = 'muted'; ver.style.cssText = 'margin-top:14px;font-size:12px;opacity:.7'; ver.textContent = 'Version ' + VERSION;
     (el.querySelector('.wrap') || el).appendChild(ver);
     if (!serverUrl()) return;
-    // Der alte, simulierte Freunde-Dialog entfällt, sobald es den echten Online-Raum gibt (Flo, 06.12.2026, 19:58).
-    const alt = el.querySelector('#mFriends'); if (alt) alt.remove();
     const note = el.querySelector('p.muted'); if (note) note.textContent = 'Solo gegen simulierte Bots oder online mit echten Mitfahrern (bis ' + MAX_PLAYERS + '). Gefahren wird mit Auto-Fahrer, Tasten oder mit deinem Smarttrainer (Bluetooth, nur Chrome oder Edge).';
     const b = document.createElement('button'); b.className = 'btn main'; b.id = 'mOnline'; b.textContent = 'Online-Raum (echt, bis ' + MAX_PLAYERS + ')'; b.onclick = () => menu.go('online');
     const m = el.querySelector('.menu'); m.insertBefore(b, m.firstChild);
