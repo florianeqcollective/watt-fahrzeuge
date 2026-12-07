@@ -55,6 +55,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Aufgaben abhängig vom Rang und Fahrzeugwerte stehen im Spannungsverhältnis zum Fair-Modus (ADR-0003, FR-04); Entscheidung offen.
 
 ### Dokumentation
+- Ideenkiste: I-07 Around-the-World-Modus (Einzelspieler, um die Welt oder durch Landschaften fahren; gehört zu FR-13; Kevin, 07.12.2026, 10:31). Nichts entschieden.
 - Vier „Behoben“-Einträge von Kevin (Zittern am Start, Yas unter Wasser, Start/Ziel-Brücke im Yas-Entwurf, Ereignis-Empfänger in `ui.js`), die beim Zusammenführen in `main` verloren gegangen waren (PR #18), wieder eingetragen (07.12.2026, beim Hereinziehen von `main` in `version2`).
 - Produktvision erweitert um die Party-Sitzung (Endlosfolge von Challenges, gemeinsame Sitzung, Sprachchat, Punkte, Tutorial) und den eigenständigen Spielcharakter.
 - Backlog: FR-18 bis FR-21 (Sprachchat, Sitzung, Punkte, Tutorial), FR-22 (sechs Fahrzeuge mit verschiedenen Werten), FR-23 (Belohnungs-Logik), QR-07 (verantwortungsvolle Belastung), QR-08 (eigenständiger Spielcharakter). Sprachchat ist Sprechen, kein reiner Textchat (FR-18).
