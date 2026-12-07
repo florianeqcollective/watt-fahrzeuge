@@ -33,3 +33,10 @@ Pfeil hoch/runter oder W/S Leistung, Leertaste Sprint, A Auto-Fahrer, 1/2/3 Aufg
 - Geprüft nur im Headless-Browser: Menüablauf, Rennen auf beiden Strecken, keine Konsolenfehler.
 
 Bezug: Idee I-04 und I-06 der [Ideenkiste](../docs/req42/05-ideenkiste.md), Entscheidung [ADR-0009](../docs/adr/0009-browser-3d-bleibt.md). Eigener Entwurf zur Orientierung am Stil, kein Nachbau.
+
+## Reisen: All around the World (Einzelspieler, Entwurf)
+Ordner: [`public/labor/weltreise/`](../public/labor/weltreise/), auf der Stage über den Menüknopf „Reisen“ (Wunsch Kevin, 07.12.2026). Etappe 1 Rosenheim → Salzburg mit echter Route und Höhenprofil, Weltumrundung in Prozent, Info-Tafeln, Ortstafeln mit Einwohnerzahl, Weltkarte mit Routenvorschlag. Deutschland und Afrika sind im Untermenü angekündigt, ohne Strecke. Nutzt `Rig` (Fahrzeug), `Trainer` und die Einstellungen aus `party/`.
+- Dateien: `main.js` (3D-Fahrt, Anzeige), `etappe-01.js` (Zonen, Orte, Seen, Flüsse, Gipfel, Tafeln), `route-rosenheim-salzburg.js` (Route, OpenStreetMap/BRouter, ODbL), `world.js` (Weltroute, Kartenumrisse), `progress.js` (reine Logik, Tests in `tests/weltreise.test.js`).
+- Steuerung: ↑/↓ Leistung, ←/→ umschauen, A Auto-Fahrer, 1–4 Reisetempo, M Karte, P Pause. Testzugriff: `window.__welt` (`jump(km)`, `look(winkel)`, `start()`).
+- Geprüft im Browser-Fenster der App (Chrome-Basis) mit Auto-Fahrer: Start, Fahrt an mehreren Stellen, Ortstafeln, Tafeln, Karte, keine Konsolenfehler. Nicht geprüft: echter Trainer, Bildrate auf schwacher Hardware, ganze Etappe am Stück.
+

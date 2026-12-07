@@ -18,7 +18,7 @@ Status: `geplant`, `später`, `in Arbeit`, `umgesetzt`. Bei `umgesetzt` nennt �
 | FR-10 | Rennen gegen die Testfahrer mit Rangliste und Ergebnisansicht | umgesetzt | tests/race.test.js | src/core/race.js, src/main.js |
 | FR-11 | FTP, Gewicht, Fahrzeug, Modus werden im Browser gespeichert | umgesetzt | manuell: Code-Review | src/main.js |
 | FR-12 | Mehrspieler-Rennen online: Eine Sitzung hat höchstens 6 Personen, die Gastgeberin oder der Gastgeber zählt mit (Quelle: Flo, 06.12.2026, 13:54 und 14:00; ersetzt die Grenze von 5 Personen vom 05.12.). **Durchstich ab 06.12.2026, 19:06: Testphase höchstens 4 Fahrer** (Flo), nur echte Fahrer, Raum-Server nach ADR-0010; die Grenze 6 gilt als Ziel | in Arbeit | | |
-| FR-13 | Einzelspielermodus für Z2: Ziele, Etappen, Fortschritt, Freischaltungen | geplant | | |
+| FR-13 | Einzelspielermodus für Z2: Ziele, Etappen, Fortschritt, Freischaltungen. Entwurf „Reisen“ mit Weltreise, Etappe 1 Rosenheim → Salzburg, siehe [I-07](05-ideenkiste.md) | in Arbeit | | |
 | FR-14 | Konten, Bezahlmodell, Gruppen-Abo (Unterbau: lokales Gast-Konto, Export und Löschen seit 07.12.2026, ADR-0011; Anbieterwahl Issue #22) | geplant | | |
 | FR-15 | Geister aufgezeichneter Fahrten | später | | |
 | FR-16 | Intervall-Missionen | später | | |

@@ -96,6 +96,17 @@ Quelle: Flo, 06.12.2026, 14:18 und 14:19. Aus der Anforderung wurden FR-22 und F
 ## I-07 Around-the-World-Modus (Einzelspieler)
 Quelle: Kevin, 07.12.2026, 10:31 („around the world-modus sozusagen. pack das mal in die ideenkiste“). Gehört zu FR-13 (Einzelspielermodus für Z2, geplant).
 
+**Stand 07.12.2026, 11:10 (Kevin: „erstelle mal auf main einen All-around-the-World-Modus, wir beginnen mit Rosenheim–Salzburg“):** Ein spielbarer Entwurf liegt in [`public/labor/weltreise/`](../../public/labor/weltreise/), erreichbar über den Menüknopf „Reisen“ (Stage 0.7.0). Er enthält:
+- Etappe 1 Rosenheim → Salzburg mit echter Route und echtem Höhenprofil (BRouter auf OpenStreetMap-Daten, Höhen aus SRTM; 96,9 km, rund 610 Höhenmeter, bis 9 %). Landschaft prozedural aus Zonen, echten Seen (Chiemsee mit Inseln, Simssee), Flüssen mit Brücken, echten Gipfeln an ihrer Lage und der Festung Hohensalzburg.
+- Fortschritt der Weltumrundung immer sichtbar (Prozent, Kilometer, Weltkarte), dazu Etappenfortschritt mit Höhenprofil. Speicherstand im Browser.
+- 22 Info-Tafeln zu Landschaft, Geschichte, Natur und Kultur (Texte von Claude, Fakten aus allgemein bekannten Angaben), auf Wunsch vorgelesen.
+- Ortstafeln mit Landkreis und Einwohnerzahl (Wunsch Kevin, 11:00). Ortsnamen mit OpenStreetMap abgeglichen; die Einwohnerzahlen sind gerundet und **nicht amtlich geprüft**.
+- Reisetempo ×1 bis ×8 (1 km auf dem Trainer = k km Reise, Steigungen bleiben echt), Zone-2-Anzeige, Fahrzeit in Zone 2.
+- Untermenü mit drei Reisen: Welt (spielbar), Quer durch Deutschland und Durch Afrika (angekündigt; Kevin, 11:08: „die Strecken dazu entwickeln wir später“).
+- Routenvorschlag um die Welt (58 gefahrene Abschnitte, rund 41.200 km, Kilometer geschätzt) in `world.js`; ein zweiter Vorschlag mit Afrika- und Japan-Variante kam aus einer eigenen Sitzung im Chat.
+
+Offen: Widerstand am Trainer nach Steigung (FTMS-Simulation), weitere Etappen (bei rund 400 Etappen nur automatisiert machbar), Gesamtdauer der Reise für Spieler, Rennrad „Weltenbummler“ als Fahrzeug der Reise.
+
 **Idee:** Ein Einzelspielermodus, in dem man einmal um die Welt fährt oder durch Länder, Landschaften, Gebirge und Kontinente. Der Fortschritt sammelt sich über viele Fahrten.
 
 **Einordnung (Vorschlag Claude, nicht entschieden):**
