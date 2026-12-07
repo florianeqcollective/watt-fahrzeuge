@@ -45,6 +45,11 @@ function frameQ(y0, n0, y1, n1, out) {
   mA.transpose(); mB.multiply(mA);
   return out.setFromRotationMatrix(mB);
 }
+// Drehung, die (d0, p0) auf (d1, p1) bringt (d = Richtung zu den Fingern, p = Handflächennormale)
+function mapQ(d0, p0, d1, p1, out) {
+  const b = (d, p) => { const y = d.clone().normalize(), z = p.clone().addScaledVector(y, -p.dot(y)).normalize(), x = V(0, 0, 0).crossVectors(y, z); return new THREE.Matrix4().makeBasis(x, y, z); };
+  const m0 = b(d0, p0), m1 = b(d1, p1); m0.transpose(); m1.multiply(m0); return out.setFromRotationMatrix(m1);
+}
 function ik2(A, Bp, a, b, pole) {
   const dv = Bp.clone().sub(A); let d = dv.length(); const dir = dv.divideScalar(d); d = Math.min(d, a + b - 0.001);
   const al = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - al * al));
@@ -302,11 +307,19 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
     cq[n] = q.clone(); cp[n] = pq.p.clone().add(B[n].position.clone().multiplyScalar(s).applyQuaternion(pq.q));
   };
   const follow = (n, q) => setRel(n, q.clone().multiply(restQ[n]));
-  const curl = (x, k) => { // Finger um den Griff
-    for (const f of FINGERS) for (let j = 1; j <= 3; j++) { const b = B[`${f}_0${j}_${x}`]; if (b) b.quaternion.copy(restLocalQ[b.name]).multiply(qA.setFromAxisAngle(V(1, 0, 0), k * (j === 1 ? 0.9 : 0.75))); }
-    for (let j = 1; j <= 3; j++) { const b = B[`thumb_0${j}_${x}`]; if (b) b.quaternion.copy(restLocalQ[b.name]).multiply(qA.setFromAxisAngle(V(1, 0, 0), k * 0.35)); }
-  };
-  curl('l', o.curl ?? 1); curl('r', o.curl ?? 1);
+  // Hand-Ruherahmen (g-Raum): Richtung zu den Fingern, Knöchellinie (kleiner Finger -> Zeigefinger), Handflächennormale
+  const HF = {};
+  for (const x of side) {
+    const rp = n => relOf(B[n]).p, h = rp('hand_' + x), mid = rp('middle_01_' + x), ix = rp('index_01_' + x), pk = rp('pinky_01_' + x), th = rp('thumb_02_' + x);
+    const d0 = mid.clone().sub(h).normalize(), t0 = ix.clone().sub(pk).normalize(); t0.addScaledVector(d0, -t0.dot(d0)).normalize();
+    let p0 = V(0, 0, 0).crossVectors(d0, t0); if (th.clone().sub(h).dot(p0) < 0) p0.negate(); // Daumen liegt auf der Handflächenseite
+    HF[x] = { d0, p0, t0, len: h.distanceTo(mid) };
+    // Finger beugen: Achse = Knöchellinie im eigenen Ruherahmen des Knochens, Vorzeichen so, dass sich die Finger zur Handfläche schließen
+    const sign = Math.sign(V(0, 0, 0).crossVectors(t0, d0).dot(p0)) || 1;
+    const ang = [1.05, 1.15, 0.75];
+    for (const f of FINGERS) for (let j = 1; j <= 3; j++) { const b = B[`${f}_0${j}_${x}`]; if (!b) continue; const ax = t0.clone().applyQuaternion(relOf(b).q.invert()).normalize(); b.quaternion.copy(restLocalQ[b.name]).multiply(new THREE.Quaternion().setFromAxisAngle(ax, sign * ang[j - 1] * (o.curl ?? 1))); }
+    for (let j = 2; j <= 3; j++) { const b = B[`thumb_0${j}_${x}`]; if (!b) continue; const ax = t0.clone().applyQuaternion(relOf(b).q.invert()).normalize(); b.quaternion.copy(restLocalQ[b.name]).multiply(new THREE.Quaternion().setFromAxisAngle(ax, sign * 0.45)); }
+  }
   const H = {
     holder, bones: B, scale: s,
     // Ich-Sicht: Rumpf, Kopf, Helm, Haare und Rückennummer ausblenden, Arme, Hände und Beine bleiben sichtbar
@@ -341,7 +354,11 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
         // rider2: s=0 ist rechte Hand (x > 0) – Modell: _l liegt bei x > 0 im g-Raum? (vorn -z, Modell gedreht) -> Seite über x-Vorzeichen zuordnen
         const hi = sh.x > 0 ? 0 : 1;
         const hn = P.hands[hi];
-        const wrist = hn.clone().add(V(0, 0.035, 0.075));
+        // Griff auf der Bremsgriffhaube: Handfläche liegt oben auf der Haube, Finger nach vorn unten, Handfläche zeigt nach innen unten
+        const sgn = sh.x > 0 ? 1 : -1, hf = HF[x];
+        const d1 = V(sgn * 0.1, -0.42, -1).normalize(), p1 = V(-sgn * 0.6, -0.8, 0.1).normalize();
+        const hood = V(sgn * 0.2 + (hn.x - sgn * 0.19), hn.y + 0.024, -0.56 + (hn.z + 0.565));
+        const wrist = hood.clone().addScaledVector(d1, -hf.len * 0.62).addScaledVector(p1, -0.024);
         const pole = V((sh.x > 0 ? 1 : -1) * (0.85 - (P.tuck || 0) * 0.6), -0.45 - (P.tuck || 0) * 0.4, 0.35 + (P.tuck || 0) * 0.5);
         const elb = ik2(sh, wrist, L.ua, L.fa, pole);
         const yU = elb.clone().sub(sh), yF = wrist.clone().sub(elb);
@@ -349,10 +366,7 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
         setRel('upperarm_' + x, frameQ(r0.yu, r0.nArm, yU, n, new THREE.Quaternion()).multiply(restQ['upperarm_' + x]));
         setRel('lowerarm_' + x, frameQ(r0.yf, r0.nArm, yF, n, new THREE.Quaternion()).multiply(restQ['lowerarm_' + x]));
         // Hand: Finger nach vorn unten, Handfläche nach innen unten
-        const hy = V(-(sh.x > 0 ? 1 : -1) * 0.12, -0.5, -1).normalize();
-        const palm = V(-(sh.x > 0 ? 1 : -1) * 0.75, -0.65, 0).normalize();
-        const hq0 = frameQ(r0.yf, V(0, -1, 0).cross(r0.yf).normalize(), hy, palm.cross(hy).normalize(), new THREE.Quaternion());
-        setRel('hand_' + x, hq0.multiply(restQ['hand_' + x]));
+        setRel('hand_' + x, mapQ(hf.d0, hf.p0, d1, p1, new THREE.Quaternion()).multiply(restQ['hand_' + x]));
         // Beine
         const pi = sh.x > 0 ? 0 : 1; // gleiche Seite wie die Hand
         const pd = P.pd[pi], pitch = P.pitch[pi];

@@ -528,7 +528,7 @@ function applyWeather() {
 // Gegenwind entlang der Fahrtrichtung (m/s, positiv = Gegenwind) aus Windrichtung und Kurs der Route
 function headwind(s) { if (!WX.on || !WX.ok) return 0; const i = Math.min(N - 2, Math.round(s / STEP)), dl = (ROUTE.lon[i + 1] - ROUTE.lon[i]) * Math.cos(ROUTE.lat[i] * RAD), dn = ROUTE.lat[i + 1] - ROUTE.lat[i]; const brg = Math.atan2(dl, dn) / RAD; return WX.wind / 3.6 * Math.cos((WX.windDir - brg) * RAD); }
 function wxLabel() { const c = WX.code, h = WX.head * 3.6;
-  $('#wx').innerHTML = !WX.on ? '🎬 Kino-Tag <small>(Tageszeit und Wetter wechseln)</small>' : WX.ok ? `${WX_ICON(c)} ${WX.temp != null ? Math.round(WX.temp) + ' °C · ' : ''}${WX_TXT(c)}${WX.day ? '' : ' · Nacht'} · ${Math.abs(h) < 2 ? 'Seitenwind' : h > 0 ? 'Gegenwind' : 'Rückenwind'} ${Math.round(Math.abs(h))} km/h <small>live</small>` : 'Wetter wird geladen …'; }
+  $('#wx').innerHTML = !WX.on ? '🌫 Nebelwald <small>(gleichbleibende Stimmung)</small>' : WX.ok ? `${WX_ICON(c)} ${WX.temp != null ? Math.round(WX.temp) + ' °C · ' : ''}${WX_TXT(c)}${WX.day ? '' : ' · Nacht'} · ${Math.abs(h) < 2 ? 'Seitenwind' : h > 0 ? 'Gegenwind' : 'Rückenwind'} ${Math.round(Math.abs(h))} km/h <small>live</small>` : 'Wetter wird geladen …'; }
 function updateWeather(dt) {
   WX.t -= dt; if (WX.t <= 0) { WX.t = 600; if (WX.on) fetchWeather(); else { Object.assign(WX, { code: 1, cloud: 20, day: 1, wind: 0, ok: false }); applyWeather(); } }
   WX.head = headwind(st.s); WX.lt = (WX.lt || 0) - dt; if (WX.lt <= 0) { WX.lt = 1; wxLabel(); }
@@ -1114,7 +1114,7 @@ $('#mini').onclick = () => toggleMap(true); const miniLbl = () => { $('#miniMode
 $('#miniMode').onclick = e => { e.stopPropagation(); save.miniAll = !save.miniAll; miniLbl(); drawMini(); }; $('#mapBtn').onclick = () => toggleMap(); $('#mapClose').onclick = () => toggleMap(false);
 $('#musicBtn').onclick = () => { music.toggle(); musicLabel(); };
 // Wetter während der Fahrt umschalten: Kino-Tag (Tageszeit und Wetter laufen durch) oder echtes, aktuelles Wetter an der Strecke (mit Wind)
-function wxBtnLabel() { const b = $('#wxBtn'); if (b) { b.textContent = WX.on ? '🌦 Echtes Wetter' : '🎬 Kino-Tag'; b.classList.toggle('sel', WX.on); } }
+function wxBtnLabel() { const b = $('#wxBtn'); if (b) { b.textContent = WX.on ? '🌦 Echtes Wetter' : '🌫 Nebelwald'; b.classList.toggle('sel', WX.on); } }
 $('#wxBtn').onclick = () => { WX.on = !WX.on; WX.ok = false; WX.t = 0; try { localStorage.setItem('wf_wetter', WX.on ? 'echt' : 'schoen'); } catch (e) { /* privat */ } wxBtnLabel(); wxLabel(); };
 wxBtnLabel();
 // Vollbild (Knopf und Taste F)
