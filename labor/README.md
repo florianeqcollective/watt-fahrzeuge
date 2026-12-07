@@ -35,6 +35,9 @@ Pfeil hoch/runter Leistung in 5-%-Schritten der FTP, Leertaste Sprint, A Auto-Fa
 
 Bezug: Idee I-04 und I-06 der [Ideenkiste](../docs/req42/05-ideenkiste.md), Entscheidung [ADR-0009](../docs/adr/0009-browser-3d-bleibt.md). Eigener Entwurf zur Orientierung am Stil, kein Nachbau.
 
+## Sturm-Entwürfe (Labor)
+Ordner: [`public/labor/sturm-entwuerfe/`](../public/labor/sturm-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen, wie der Gegenwind-Sturm für den Getroffenen aussehen könnte (Blick von hinten aufs eigene Fahrzeug, Wolke kommt entgegen). Eine Datei, ohne Ton, ohne three.js. Zur Auswahl eines Stils für das 3D-Rennen.
+
 ## Gegenwind (Party-Modus, Entwurf)
 Ordner: [`public/labor/gegenwind/`](../public/labor/gegenwind/), lokal unter `/labor/gegenwind/`, **nicht auf der Stage verlinkt** (Wunsch Kevin, 07.12.2026, Idee I-08 der [Ideenkiste](../docs/req42/05-ideenkiste.md)). Wer hinten liegt, bekommt zufällig eine von drei Challenges (Sprint ab 150 % für 30 s, Gleichmäßig 70 bis 85 % für 60 s, Locker 50 bis 65 % für 45 s); schafft er sie, fliegt ein Sturm zu allen vor ihm: Gewitterwolke mit Gesicht, fieses Lachen, Wind, der das Fahrzeug zurückdrückt, und 15 s lang +6 % Steigung am Trainer. Der Auslöser bekommt keinen Vorteil. Links die eigene Sicht als Letzter, rechts die Sicht eines Mitspielers vor dir. 3D mit three.js r128, Fahrzeuge und Fahrer aus `party/rig.js`, Neon-Allee eigens für den Entwurf.
 - Dateien: `gegenwind.js` (reine Regeln: Zufall, Challenge, Ziele, Sturmverlauf; Tests in `tests/gegenwind.test.js`), `main.js` (vereinfachtes Rennen auf einer Geraden, 3D-Darstellung, Windebene in 2D, Ton live erzeugt), nutzt `Rig` und Materialien aus `party/`, `Trainer` und `speedAt` aus `party/duel.js`.
