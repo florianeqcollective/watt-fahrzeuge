@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 
+- Party, Gegenwind (Stage 0.17.2): Fehler behoben, durch den die zufällige Gegenwind-Challenge kaum noch kam, auch als Letzter. Der Wurf wurde während jeder Aufgabe verschoben, und Aufgaben laufen fast durchgehend. Jetzt wird im normalen Takt gewürfelt; ein Treffer während einer Aufgabe wartet und erscheint, sobald man frei ist.
+
 - Party, Yas Marina (Stage 0.17.1): Zieltor am Ende des Achterbahn-Sprints entfernt, als Ziel bleibt nur die leuchtende Schachbrettlinie auf der Fahrbahn.
 ### Hinzugefügt
 - **Ziellinie für den Sprint gegen die Achterbahn, Stage 0.17.0** (Kevin, 07.12.2026: „wir brauchen noch eine ziellinie beim achterbahn sprint“): Auf Yas Marina steht am Ende der Sprintstrecke (Start der langen Geraden plus 400 m, genau dort, wo das Duell gewertet wird) ein Zielbogen: rote Pfosten mit Leuchtkugeln, Schachbrett-Banner mit „ZIEL“ auf beiden Seiten und eine Schachbrettlinie auf der Fahrbahn (`party/sprint-finish.js`, eingebunden in `tracks.js` für Strecken mit Sprint). Im Browser angesehen, keine Konsolenfehler.

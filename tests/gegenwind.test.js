@@ -105,6 +105,12 @@ describe('Gegenwind: nur wer frei ist, bekommt eine Challenge', () => {
     const ev2 = []; for (let t = 0; t < 300; t += DT) ev2.push(...stepGW(s, DT, { rank: 4, n: 4, rel: 0.9, busy: false }, rng));
     expect(ev2).toContain('offer');
   });
+  it('als Letzter mit fast durchgehenden Aufgaben kommt die Challenge trotzdem regelmäßig (sobald man kurz frei ist)', () => {
+    const rng = makeRng(7), s = createGW(rng, GW, 1); let offers = 0;
+    // 13 s Aufgabe, 4 s frei, immer im Wechsel; wer das Angebot bekommt, lässt es verfallen
+    for (let t = 0; t < 600; t += DT) offers += stepGW(s, DT, { rank: 6, n: 6, rel: 0.2, busy: t % 17 < 13 }, rng).filter(e => e === 'offer').length;
+    expect(offers).toBeGreaterThanOrEqual(5);
+  });
 });
 
 describe('Gegenwind: Sturm', () => {
