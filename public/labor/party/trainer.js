@@ -116,6 +116,12 @@ export class Trainer {
   }
   // Simulation wie draußen (FTMS Op 0x11): Steigung in %, Gegenwind in m/s (positiv = Gegenwind), Rollwiderstand, Luftwiderstandsbeiwert·Fläche.
   // Nur mit Steuerung (Verbindung mit prefer 'ctl'). Werte werden auf vernünftige Grenzen begrenzt.
+  // Feste Zielleistung (ERG, FTMS Op 0x05): der Trainer regelt den Widerstand so, dass die Leistung gleich bleibt.
+  async setTargetPower(watts) {
+    if (!this.cp || !this.connected || this.simBusy) return false; this.simBusy = true;
+    const b = new DataView(new ArrayBuffer(3)); b.setUint8(0, 0x05); b.setInt16(1, Math.round(Math.max(0, Math.min(2000, watts))), true);
+    try { await this.cp.writeValueWithResponse(new Uint8Array(b.buffer)); return true; } catch (e) { this.log('Zielleistung senden fehlgeschlagen: ' + String((e && e.message) || e)); return false; } finally { this.simBusy = false; }
+  }
   async setSim(gradePct, windMs, crr = 0.004, cw = 0.51) {
     if (!this.cp || !this.connected || this.simBusy) return false; this.simBusy = true;
     const g = Math.round(Math.max(-15, Math.min(20, gradePct)) * 100), w = Math.round(Math.max(-30, Math.min(30, windMs)) * 1000), b = new DataView(new ArrayBuffer(7));

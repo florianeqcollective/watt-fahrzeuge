@@ -999,7 +999,7 @@ function step(dt) {
   st.v = followSpeed(st.v, st.watts, g, dt, { mass: MASS, wind: WX.head }); // Watt und km/h passen zusammen (Kevin, 07.12.2026)
   st.s = Math.min(LEN, st.s + st.v * dt * st.scale);
   save.rideSec += dt; if (zoneOf(st.watts / FTP) === 2) save.z2Sec += dt; save.km = st.s / 1000;
-  st.simT = (st.simT || 0) - dt; if (st.simT <= 0 && trainer.connected && trainer.cp) { st.simT = 2; trainer.setSim(g * 100 * RES, WX.head * RES * 0.6, 0.004, 0.4); } // Widerstand nach Wahl (Kevin: „zu viel Widerstand“)
+  st.simT = (st.simT || 0) - dt; if (st.simT <= 0 && trainer.connected && trainer.cp) { st.simT = 2; if (RES === 'erg') trainer.setTargetPower(FTP * 0.65); else trainer.setSim(g * 100 * RES, WX.head * RES * 0.6, 0.004, 0.4); } // Widerstand nach Wahl (Kevin: „zu viel Widerstand“)
   const p = dueInfo(POIS, st.s / 1000, save.seen); if (p) { save.seen.push(p.id); showCard(p); }
   const tw = TOWNS.find(t => st.s / 1000 >= t.a && st.s / 1000 < t.b); if (tw && tw !== st.town) toast(tw); st.town = tw || null;
   if (st.s >= LEN) finish();
@@ -1071,11 +1071,12 @@ addEventListener('pagehide', () => writeSave(save));
 // ---------- Bedienung ----------
 function setMode(m) { st.mode = m; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('sel', b.dataset.mode === m)); }
 // Trainer-Widerstand: Anteil der echten Steigung und des Windes, den der Trainer spürbar macht (Standard: leicht)
-let RES = (() => { const v = parseFloat(localStorage.getItem('wf_reise_widerstand')); return v > 0 ? v : 0.3; })();
-function setRes(k) { RES = k; try { localStorage.setItem('wf_reise_widerstand', String(k)); } catch (e) { /* privat */ } st.simT = 0;
-  document.querySelectorAll('[data-res]').forEach(b => b.classList.toggle('sel', +b.dataset.res === k));
-  $('#resInfo').textContent = k >= 1 ? 'Echt: Steigung und Wind wie draußen.' : 'Der Trainer gibt ' + Math.round(k * 100) + ' % der Steigung weiter (10 % Steigung fühlen sich wie ' + Math.round(10 * k) + ' % an).'; }
-document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => setRes(+b.dataset.res)); setRes(RES);
+// Standard (Kevin): Trainer hält konstant 65 % der FTP, egal wie steil es ist
+let RES = (() => { const r = localStorage.getItem('wf_reise_widerstand2'); if (!r || r === 'erg') return 'erg'; const v = parseFloat(r); return v > 0 ? v : 'erg'; })();
+function setRes(k) { RES = k; try { localStorage.setItem('wf_reise_widerstand2', String(k)); } catch (e) { /* privat */ } st.simT = 0;
+  document.querySelectorAll('[data-res]').forEach(b => b.classList.toggle('sel', b.dataset.res === String(k)));
+  $('#resInfo').textContent = k === 'erg' ? 'Der Trainer hält ' + Math.round(FTP * 0.65) + ' W (65 % deiner FTP von ' + FTP + ' W), egal wie steil es ist. Das Tempo im Spiel folgt trotzdem der Steigung.' : k >= 1 ? 'Echt: Steigung und Wind wie draußen.' : 'Der Trainer gibt ' + Math.round(k * 100) + ' % der Steigung weiter (10 % Steigung fühlen sich wie ' + Math.round(10 * k) + ' % an).'; }
+document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => setRes(b.dataset.res === 'erg' ? 'erg' : +b.dataset.res)); setRes(RES);
 function setScale(k) { st.scale = k; save.scale = k; document.querySelectorAll('[data-scale]').forEach(b => b.classList.toggle('sel', +b.dataset.scale === k)); $('#scaleInfo').textContent = '1 km auf dem Trainer = ' + k + ' km Reise. Steigungen bleiben echt.'; }
 function start() { $('#intro').classList.remove('on'); st.paused = false; last = performance.now(); if (music.want && !music.on) { music.step = 0; music.start(); } musicLabel(); }
 function startTest(here) { const from = here ? st.s : 0; st.test = true; st.testKmh = 0; st.testSeen = here ? save.seen.slice() : []; st.s = from; st.town = null; if (!here) buildChunk(0); document.body.classList.add('testing'); start(); }
