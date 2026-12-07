@@ -2,8 +2,9 @@
 // Kein Kopieren durch Tester nötig. Abschaltbar mit localStorage.wf_upload = '0'. Lokal liegt der letzte Bericht in window.__party.tel.report.
 import { zoneOf } from './config.js';
 import { recordRace, zonesFromRatios } from './account/history.js';
+import { VERSION } from './version.js';
 
-export const BUILD = 'Stand 06.12.2026 18:20';
+export const BUILD = 'Version ' + VERSION;  // Issue #17: Versionsnummer der Stage steht in jedem Rennbericht
 // Adresse der Annahmestelle (Google Apps Script als Web-App); leer = kein Hochladen
 export const UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbwrimSYa81vDCnIZWUcbMy8P5GAfq9B85ss4_BNsLXdybxeshu2xSLdlddp0aarXOLmXQ/exec';
 const KEY_ON = 'wf_upload', KEY_ID = 'wf_tester';
