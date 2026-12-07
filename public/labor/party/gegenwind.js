@@ -35,7 +35,7 @@ export const GW = {
   rampS: 2,          // Widerstand steigt und fällt weich, kein Schlag ins Knie
   baseGrade: 1,      // Grundlast am Trainer auf Gegenwind-Strecken: +1 % Steigung (FTMS-Simulation), ab Rennstart und nach dem Sturm.
                      // Ein „Mittelmaß“, damit der Sturm spürbar mehr ist (Kevin, 07.12.2026); der Wert ist ein Vorschlag von Claude.
-  peakGrade: 6,      // zusätzliche Steigung in % am Trainer (FTMS-Simulation) auf dem Höhepunkt
+  peakGrade: 7.8,    // zusätzliche Steigung in % am Trainer (FTMS-Simulation) auf dem Höhepunkt; 30 % stärker als vorher 6 % (Kevin, 07.12.2026: „mach den widerstand im trainer bei den betroffenen um 30% stärker“)
   gameSlow: 0.8,     // im Spiel: Tempo bei gleicher Leistung auf dem Höhepunkt (sonst würde mehr Widerstand im Spiel schneller machen)
   immuneS: 10,       // wer getroffen wurde, ist so lange danach geschützt (nach Ende des Sturms); vorher 45 s, dann waren oft alle geschützt (Kevin, 07.12.2026)
 };

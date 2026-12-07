@@ -71,7 +71,7 @@ export function puffyCloud() {
   for (let i = 0; i < 10; i++) { const m = new T.Mesh(new T.SphereGeometry(1.6 + rnd(i, 7) * 1.4, 14, 10), toon(0xffffff, { emissive: 0x2a2440 })); m.position.set((rnd(i, 8) - 0.5) * 16, 5 + rnd(i, 9) * 2.5, -3.5 + rnd(i, 10)); cloud.add(m); }
   const face = new T.Group(); face.position.set(0, 0.4, 4.4); face.scale.setScalar(1.35); cloud.add(face);
   // Gesichtsfläche: ein flacher, hellerer Wolkenbauch hinter dem Gesicht
-  { const fb = new T.Mesh(new T.SphereGeometry(5.2, 24, 16), cm[2]); fb.scale.set(1.25, 0.95, 0.42); fb.position.set(0, 0.2, 2.6); inked(cloud, fb, 0.03); }
+  { const fb = new T.Mesh(new T.SphereGeometry(5.2, 24, 16), cm[2]); fb.scale.set(1.25, 0.95, 0.42); fb.position.set(0, 0.2, 2.6); cloud.add(fb); } // ohne schwarze Kontur: der Kreis ums Gesicht störte (Kevin, 07.12.2026)
   const eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 1.9, 1.3, 0); face.add(e);
     const white = new T.Mesh(new T.SphereGeometry(1.05, 18, 12), new T.MeshBasicMaterial({ color: 0xe8dcff })); white.scale.set(1.15, 0.72, 0.4); white.rotation.z = s * 0.22; inked(e, white, 0.08);
     const iris = new T.Mesh(new T.SphereGeometry(0.42, 14, 10), new T.MeshBasicMaterial({ color: 0x9a4aff })); iris.position.set(-s * 0.1, -0.05, 0.32); e.add(iris);
