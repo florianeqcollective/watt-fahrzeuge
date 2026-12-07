@@ -4,7 +4,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 class Sp { constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; } step(t, dt) { this.v += ((t - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
 const $ = (id) => document.getElementById(id);
 const fmt = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
-const fxIco = (r) => (r.fx.boost > 0 ? '⚡' : '') + (r.fx.shield > 0 ? '🛡' : '') + (r.fx.sog > 0 ? '🌀' : '') + (r.goal ? '◔' : '');
+const fxIco = (r) => (r.fx.boost > 0 ? '⚡' : '') + (r.fx.shield > 0 ? '🛡' : '') + (r.fx.sog > 0 ? '🌀' : '') + (r.fx.calm > 0 ? '🍃' : '') + (r.goal ? '◔' : '');
 
 export class Hud {
   constructor(root) {
@@ -78,7 +78,7 @@ export class Hud {
       const a = T.at(r.s); const q = T.mini(a.x + a.lx * r.lat, a.z + a.lz * r.lat, 360, 270, 22);
       mc.beginPath(); mc.arc(q[0], q[1], r.isPlayer ? 11 : 8, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 4; mc.strokeStyle = '#07030f'; mc.stroke();
       if (r.isPlayer) { mc.beginPath(); mc.arc(q[0], q[1], 16, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#fff'; mc.stroke(); }
-      if (r.fx.boost > 0 || r.fx.shield > 0 || r.fx.sog > 0) { mc.beginPath(); mc.arc(q[0], q[1], 14, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#ffd21f'; mc.stroke(); }
+      if (r.fx.boost > 0 || r.fx.shield > 0 || r.fx.sog > 0 || r.fx.calm > 0) { mc.beginPath(); mc.arc(q[0], q[1], 14, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#ffd21f'; mc.stroke(); }
     });
     // Punkte im Höhenprofil
     if (this.prof) { const P = this.prof; race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => { const f = ((r.s / T.LEN) % 1 + 1) % 1, i = Math.floor(f * P.n); mc.beginPath(); mc.arc(P.X(f * P.n), P.Y(P.H[i]), r.isPlayer ? 8 : 5, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#07030f'; mc.stroke(); }); }
@@ -99,21 +99,21 @@ export class Hud {
     const g = p.goal, of = p.offer;
     if (g) {
       const def = GOALS[g.kind]; const pct = clamp(g.prog / g.need, 0, 1);
-      key = 'g' + g.kind + (g.kind === 'cadence' ? g.cadT : '');
+      key = 'g' + g.kind + (g.kind === 'cadence' ? g.cadT : '') + (g.tgt || '');
       if (this.cache.gk !== key) { this.cache.gk = key; body.innerHTML = `<div style="font-weight:900;font-size:1.15em" id="gN"></div><div class="muted" id="gX" style="color:#cfc8ee"></div><div class="meter" style="background:#2c2063"><i id="gP"></i></div><div class="mini"><span id="gL"></span><span id="gR"></span></div>`; }
       this.setT($('gN'), def.ico + ' ' + def.name + ' → ' + def.reward);
-      const tx = g.kind === 'cadence' ? `Halte ${g.cadT - g.band}–${g.cadT + g.band} rpm (jetzt ${Math.round(p.last.cad)})` : g.kind === 'sprint' ? `Über 120 % FTP für ${g.need.toFixed(0)} s` : '30 s in Zone 4 bleiben';
+      const tx = def.hint ? def.hint(g, p) : g.kind === 'cadence' ? `Halte ${g.cadT - g.band}–${g.cadT + g.band} rpm (jetzt ${Math.round(p.last.cad)})` : g.kind === 'sprint' ? `Über 120 % FTP für ${g.need.toFixed(0)} s` : '30 s in Zone 4 bleiben';
       this.setT($('gX'), tx); const pb = $('gP'); pb.style.width = pct * 100 + '%'; pb.style.background = g.ok ? '#b6ff3b' : '#ff9a1f';
-      this.setT($('gL'), g.prog.toFixed(1) + ' / ' + g.need.toFixed(0) + ' s'); this.setT($('gR'), 'noch ' + Math.ceil(g.left) + ' s');
+      this.setT($('gL'), g.prog.toFixed(1) + ' / ' + g.need.toFixed(0) + (def.unit ? ' ' + def.unit : ' s')); this.setT($('gR'), 'noch ' + Math.ceil(g.left) + ' s');
     } else if (of) {
       key = 'o' + of.kinds.join();
       if (this.cache.gk !== key) {
-        this.cache.gk = key; body.innerHTML = `<div style="font-weight:900" class="pulse">Aufgabe frei! <span class="muted">Stärke ${Math.round(of.st * 100)} %</span></div>` + of.kinds.map((k, i) => `<button class="gbtn" data-k="${k}"><kbd>${GOALS[k].id === 'sprint' ? 1 : GOALS[k].id === 'interval' ? 2 : 3}</kbd>${GOALS[k].ico} ${GOALS[k].name}</button>`).join('');
+        this.cache.gk = key; body.innerHTML = `<div style="font-weight:900" class="pulse">Aufgabe frei! <span class="muted">Stärke ${Math.round(of.st * 100)} %</span></div>` + of.kinds.map((k, i) => `<button class="gbtn" data-k="${k}"><kbd>${i + 1}</kbd>${GOALS[k].ico} ${GOALS[k].name}</button>`).join('');
         body.querySelectorAll('button').forEach(b => b.onclick = () => this.onPick && this.onPick(b.dataset.k));
       }
     } else {
       key = 'n' + (p.p01 < 0.25 ? 'f' : p.p01 < 0.5 ? 'm' : 'b');
-      if (this.cache.gk !== key) { this.cache.gk = key; const gl = p.p01 < 0.25 ? 'Du führst: nur schwache Hilfen (Kadenz).' : p.p01 < 0.5 ? 'Mittelfeld: Kadenz und Intervall möglich.' : 'Du liegst zurück: alle Aufgaben, volle Stärke.'; body.innerHTML = `<div class="muted" style="color:#cfc8ee">${gl}</div><div class="muted" style="color:#cfc8ee">Nächste Aufgabe in Kürze …</div>`; }
+      if (this.cache.gk !== key) { this.cache.gk = key; const gl = p.p01 < 0.25 ? 'Du führst: nur schwache Hilfen (Kadenz).' : p.p01 < 0.5 ? 'Mittelfeld: Kadenz und Intervall möglich.' : 'Du liegst zurück: alle Aufgaben, volle Stärke.'; body.innerHTML = `<div class="muted" style="color:#cfc8ee">${gl}</div><div class="muted" style="color:#cfc8ee">Nächste Aufgabe inKürze …</div>`; }
     }
   }
 }
