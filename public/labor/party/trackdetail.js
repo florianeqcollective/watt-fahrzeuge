@@ -8,6 +8,7 @@
 // Maße sind Schätzungen von Claude, rein optisch, keine Änderung an Fahrbahn und Physik.
 import { toon } from './vehicles.js';
 import { addWorldDetail } from './worlddetail.js';
+import { addSceneryDetail } from './scenerydetail.js';
 const T = THREE;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -113,4 +114,6 @@ export function addTrackDetail(env) {
   }
   // Welt-Details (Hochhäuser, Gehweg, Unterholz): eigene Datei
   addWorldDetail({ group, PTS, TAN, LEFT, HS, N, DS, ROAD, def, basic, ribbon });
+  // Yas Marina und Shanghai (Landschaft aus scenery.js): Dächer, Wüstenbewuchs, Uferpromenade
+  addSceneryDetail({ group, PTS, LEFT, HS, N, DS, ROAD, def });
 }
