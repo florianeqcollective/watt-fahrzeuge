@@ -1,1 +1,1 @@
-Stand 07.12.2026, 10:10: Version 0.5.0, version2 (Kevin) in main.
+Stand 07.12.2026, 10:45: Version 0.6.0, Konten-Unterbau (Gast-Konto, Verlauf, Wochenlast, Export/Löschen).

@@ -1,6 +1,7 @@
 // Rennbericht: sammelt während des Rennens Messwerte des Spielers und schickt sie am Ende automatisch an die Annahmestelle (Google-Tabelle).
 // Kein Kopieren durch Tester nötig. Abschaltbar mit localStorage.wf_upload = '0'. Lokal liegt der letzte Bericht in window.__party.tel.report.
 import { zoneOf } from './config.js';
+import { recordRace, zonesFromRatios } from './account/history.js';
 
 export const BUILD = 'Stand 06.12.2026 18:20';
 // Adresse der Annahmestelle (Google Apps Script als Web-App); leer = kein Hochladen
@@ -72,6 +73,7 @@ export class Telemetry {
   async finish(kind) {
     if (!this.active) return null; this.active = false; let text = ''; try { text = this.build(kind); } catch (e) { text = 'Bericht konnte nicht gebaut werden: ' + String((e && e.message) || e); }
     this.report = text; let sent = false;
+    try { recordRace(localStorage, { kind, zones: zonesFromRatios(this.samples.map(x => x.r)) }); } catch (e) { /* Verlauf ist Zusatz, nie das Rennen stören */ }
     if (UPLOAD_URL && uploadEnabled()) { sent = await this.post(kind, text); }
     this.sent = sent; return { text, sent };
   }
