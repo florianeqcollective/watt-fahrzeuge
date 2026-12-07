@@ -64,7 +64,7 @@ ${host ? `<label class="muted">Strecke <select id="tk">${TRACKS.map((t, i) => `<
   menu.r_start = function (el) {
     orig(el);
     // Spielname (Flo, 06.12.2026, 20:06: WHATZZZ UP?); menu.js trägt noch den alten Arbeitstitel im Logo.
-    const logo = el.querySelector('h1.logo'); if (logo && logo.firstChild && logo.firstChild.nodeType === 3) logo.firstChild.textContent = 'WHATZZZ UP?'; // nur Text-Logo umschreiben, das SVG-Logo (Entwurf 43) bleibt heil
+    const logo = el.querySelector('h1.logo'); if (logo && logo.firstChild) logo.firstChild.textContent = 'WHATZZZ UP?';
     if (!serverUrl()) return;
     // Der alte, simulierte Freunde-Dialog entfällt, sobald es den echten Online-Raum gibt (Flo, 06.12.2026, 19:58).
     const alt = el.querySelector('#mFriends'); if (alt) alt.remove();
