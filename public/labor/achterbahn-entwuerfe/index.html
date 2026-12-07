@@ -3,131 +3,135 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WHATZZZ UP? · 10 Entwürfe Achterbahnzug (Labor)</title>
+<title>WHATZZZ UP? · 10 Achterbahn-Entwürfe mit F1-Frontwagen (Labor)</title>
 <style>
-  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --cy: #48e8ff; --pk: #ff2e9a; --yel: #ffe14a; --red: #e3192b; }
+  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --yel: #ffe14a; --red: #e3192b; }
   * { box-sizing: border-box; }
   body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #3a0a1a 0%, transparent 60%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
   header { max-width: 1500px; margin: 0 auto; padding: 24px 22px 6px; }
   h1 { margin: 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; text-shadow: 0 0 18px rgba(227, 25, 43, .6), 3px 3px 0 #000; }
   h1 span { color: var(--red); }
-  .note { color: var(--dim); max-width: 1040px; margin: 6px 0 0; }
-  main { max-width: 1500px; margin: 0 auto; padding: 14px 20px 50px; display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 18px; }
+  .note { color: var(--dim); max-width: 1060px; margin: 6px 0 0; }
+  main { max-width: 1500px; margin: 0 auto; padding: 14px 20px 50px; display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 18px; }
   .card { background: var(--card); border: 2.5px solid #000; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line) inset, 5px 5px 0 #000; overflow: hidden; }
   .card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-bottom: 2.5px solid #000; }
-  .info { padding: 10px 14px 13px; }
-  .info h2 { margin: 0 0 3px; font-size: 17px; }
-  .info h2 b { color: var(--yel); margin-right: 6px; }
-  .info p { margin: 0; color: var(--dim); font-size: 13px; }
+  .info { padding: 10px 14px 13px; } .info h2 { margin: 0 0 3px; font-size: 17px; } .info h2 b { color: var(--yel); margin-right: 6px; } .info p { margin: 0; color: var(--dim); font-size: 13px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>10 Entwürfe: <span>Achterbahnzug</span> im Rennwagen-Look</h1>
-  <p class="note">Der Zug, gegen den man auf Yas Marina sprintet, angelehnt an einen roten Formel-1-Rennwagen, aber futuristisch. Bewusst ohne Logo, Schriftzug oder Wappen eines Herstellers: nur Form, Farbe und Rennwagen-Charakter. Szene: Sprint auf der langen Geraden, der Zug rast auf der erhöhten Abschussgerade neben dir her. Gezeichnet in 2D als Vorschau, ohne Ton.</p>
+  <h1>10 <span>Achterbahnen</span> mit Formel-1-Frontwagen</h1>
+  <p class="note">Eine echte Achterbahn neben der langen Geraden auf Yas Marina: Abschussgerade parallel zur Strecke, Lifthügel, Looping, Kurve zurück. Die hinteren Wagen sind normale Achterbahnwagen mit Fahrgästen, nur der vorderste Wagen sieht aus wie ein Formel-1-Bolide, in zehn futuristischen Ausführungen. Bewusst ohne Logo, Schriftzug oder Wappen eines Herstellers. 3D im Look des Spiels, dein Fahrzeug fährt auf der Strecke mit.</p>
 </header>
 <main id="grid"></main>
-<script>
-const TAU = Math.PI * 2, rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
-const RED = '#e3192b', RED2 = '#a80d1c', INK = '#07030f';
-// ---------- Sprint-Szene: Abendhimmel, Skyline zieht vorbei, erhöhte Abschussgerade, Rennstrecke vorn, eigenes Fahrzeug ----------
-function scene(g, w, h, t, o = {}) {
-  const hor = h * 0.5, sk = g.createLinearGradient(0, 0, 0, hor); sk.addColorStop(0, o.sky0 || '#1a0830'); sk.addColorStop(0.65, o.sky1 || '#a0306a'); sk.addColorStop(1, o.sky2 || '#ff9a6a'); g.fillStyle = sk; g.fillRect(0, 0, w, hor);
-  g.fillStyle = 'rgba(255,220,160,.85)'; g.beginPath(); g.arc(w * 0.82, hor - h * 0.05, h * 0.06, 0, TAU); g.fill();
-  const sp = t * w * 0.05; g.fillStyle = o.city || '#2a1040'; for (let i = 0; i < 40; i++) { const x = ((rnd(i) * w * 2 - sp) % (w * 2) + w * 2) % (w * 2) - w * 0.2, bw = w * (0.02 + rnd(i, 2) * 0.04), bh = h * (0.05 + rnd(i, 3) * 0.16); g.fillRect(x, hor - bh, bw, bh); }
-  g.fillStyle = o.ground || '#1a1028'; g.fillRect(0, hor, w, h - hor);
-  // Fangzaun und Stützen der Abschussgerade, ziehen schnell vorbei (Geschwindigkeit)
-  const ty = h * 0.55, fast = t * w * 1.4; g.fillStyle = '#3a2a50'; for (let i = 0; i < 14; i++) { const x = ((i * w / 6 - fast) % (w * 14 / 6) + w * 14 / 6) % (w * 14 / 6) - w * 0.1; g.fillRect(x, ty + 12 * w / 900, 14 * w / 900, h * 0.6 - ty); }
-  g.fillStyle = '#2a2040'; g.fillRect(0, ty + 4 * w / 900, w, 12 * w / 900); g.fillStyle = o.rail || '#e3192b'; g.fillRect(0, ty, w, 5 * w / 900); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, ty + 1, w, 1.5 * w / 900);
-  // Rennstrecke vorn mit Randsteinen
-  g.fillStyle = '#24203a'; g.fillRect(0, h * 0.7, w, h * 0.3); for (let i = 0; i < 20; i++) { const x = ((i * w / 10 - fast * 1.5) % (w * 2) + w * 2) % (w * 2) - w * 0.1; g.fillStyle = i % 2 ? '#ffffff' : RED; g.fillRect(x, h * 0.68, w / 10, h * 0.025); g.fillStyle = 'rgba(255,225,74,.85)'; if (i % 2) g.fillRect(x, h * 0.86, w * 0.06, h * 0.012); }
-  // Tempolinien
-  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; for (let i = 0; i < 18; i++) { const y = h * (0.05 + rnd(i, 7) * 0.9), x = ((rnd(i, 8) * w * 3 - t * w * 2.4) % (w * 3) + w * 3) % (w * 3) - w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * 0.15, y); g.stroke(); }
-  return ty;
-}
-function racer(g, w, h, t) { const s = w / 900; g.save(); g.translate(w * 0.14, h * 0.92 + Math.sin(t * 9) * 2 * s); g.scale(s * 0.7, s * 0.7); g.lineWidth = 4; g.strokeStyle = INK;
-  for (const x of [-50, 46]) { g.fillStyle = '#15121f'; g.beginPath(); g.arc(x, 0, 22, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#c6ff3d'; g.beginPath(); g.arc(x, 0, 7, 0, TAU); g.fill(); }
-  g.fillStyle = '#ff2e9a'; g.beginPath(); g.roundRect(-72, -38, 144, 30, 10); g.fill(); g.stroke(); g.fillStyle = '#2b2a6e'; g.beginPath(); g.roundRect(-18, -76, 34, 40, 9); g.fill(); g.stroke(); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(-2, -86, 15, 0, TAU); g.fill(); g.stroke();
-  g.fillStyle = 'rgba(255,150,40,.9)'; g.beginPath(); g.moveTo(-72, -30); g.lineTo(-72, -16); g.lineTo(-110 - Math.random() * 20, -23); g.fill(); g.restore(); }
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import { mountCards, makeEnv, toon, inked, softDot, TAU } from '../entwurf3d.js';
+import { Rig } from '../party/rig.js';
+const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), RED = 0xe3192b;
+const basic = (c, o) => new T.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
+const glowM = c => basic(c, { fog: false });
+function mesh(geo, mat, x, y, z, ink) { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); return m; }
+function add(g, geo, mat, x, y, z, ink = 0.05) { const m = mesh(geo, mat, x, y, z); if (ink) inked(g, m, ink); else g.add(m); return m; }
 
-// ---------- Bauteile eines Rennwagens im Profil (Fahrtrichtung nach rechts, Ursprung unten Mitte, Länge ca. 200) ----------
-function wheel(g, x, y, r, rim, t, o = {}) { g.save(); g.translate(x, y); g.fillStyle = o.tyre || '#121018'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
-  g.strokeStyle = rim; g.lineWidth = r * 0.18; if (o.glow) { g.shadowColor = rim; g.shadowBlur = 12; } g.beginPath(); g.arc(0, 0, r * 0.62, 0, TAU); g.stroke(); g.shadowBlur = 0; g.rotate(t * 30); g.lineWidth = 2; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(k * TAU / 5) * r * 0.55, Math.sin(k * TAU / 5) * r * 0.55); g.stroke(); } g.restore(); }
-function driver(g, x, y, helm = '#ffe14a', visor = '#1a1a2a') { g.fillStyle = helm; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 11, 0, TAU); g.fill(); g.stroke(); g.fillStyle = visor; g.beginPath(); g.roundRect(x + 1, y - 5, 10, 6, 3); g.fill(); }
-function halo(g, x, y, col = '#2a2a33') { g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 16, y + 12); g.quadraticCurveTo(x - 6, y - 10, x + 22, y + 4); g.stroke(); }
-function body(g, pts, fill, ink = INK, lw = 3.5) { g.fillStyle = fill; g.strokeStyle = ink; g.lineWidth = lw; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); }
-function wingF(g, x, y, col, o = {}) { body(g, [[x - 6, y], [x + 34, y - 2], [x + 36, y + 5], [x - 6, y + 6]], col); if (o.light) { g.fillStyle = o.light; g.shadowColor = o.light; g.shadowBlur = 10; g.fillRect(x - 4, y + 1, 36, 2); g.shadowBlur = 0; } }
-function wingR(g, x, y, col, o = {}) { body(g, [[x, y - 30], [x + 26, y - 32], [x + 24, y - 22], [x, y - 20]], col); g.fillStyle = '#20202a'; g.fillRect(x + 8, y - 22, 5, 22); if (o.light) { g.fillStyle = o.light; g.shadowColor = o.light; g.shadowBlur = 12; g.fillRect(x + 2, y - 31, 22, 2.5); g.shadowBlur = 0; } }
-function exhaust(g, x, y, t, col1 = 'rgba(255,150,40,.9)', col2 = 'rgba(255,240,160,.95)', len = 1) { g.fillStyle = col1; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.lineTo(x - (40 + Math.random() * 25) * len, y); g.fill(); g.fillStyle = col2; g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x, y + 3); g.lineTo(x - 20 * len, y); g.fill(); }
-// ein Rennwagen-Wagen im Profil (für den Zug mehrfach)
-function f1(g, t, c) {
-  const col = c.col || RED, acc = c.acc || '#ffffff';
-  if (c.flame) exhaust(g, -100, -22, t, c.flame[0], c.flame[1], c.flameLen || 1);
-  if (c.hover) { const gr = g.createLinearGradient(0, -4, 0, 14); gr.addColorStop(0, c.hover); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-95, -4, 190, 18 + Math.sin(t * 20) * 2); }
-  if (c.rear !== false) wingR(g, -104, -6, c.wingCol || '#15151d', { light: c.wingLight });
-  // Bodenplatte, Seitenkasten, Nase
-  body(g, [[-100, -8], [-60, -26], [-20, -30], [20, -28], [60, -20], [96, -14], [100, -8], [96, -4], [-100, -4]], col);
-  if (c.stripe) { g.fillStyle = acc; g.beginPath(); g.moveTo(-70, -18); g.lineTo(80, -12); g.lineTo(80, -9); g.lineTo(-70, -14); g.fill(); }
-  if (c.neon) { g.strokeStyle = c.neon; g.shadowColor = c.neon; g.shadowBlur = 12; g.lineWidth = 2; g.beginPath(); g.moveTo(-96, -7); g.lineTo(96, -7); g.moveTo(-58, -24); g.lineTo(55, -20); g.stroke(); g.shadowBlur = 0; }
-  body(g, [[-45, -26], [-10, -40], [25, -32], [30, -28]], c.cover || col); // Motorhaube mit Lufteinlass
-  g.fillStyle = INK; g.beginPath(); g.ellipse(-14, -36, 6, 4, 0, 0, TAU); g.fill();
-  if (c.canopy) { g.fillStyle = c.canopy; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.ellipse(18, -32, 22, 10, -0.05, Math.PI, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(14, -36, 9, 3, -0.1, 0, TAU); g.fill(); }
-  else { driver(g, 14, -38, c.helm, c.visor); if (c.halo !== false) halo(g, 18, -44, c.haloCol); }
-  if (c.front !== false) wingF(g, 88, -6, c.frontCol || col, { light: c.wingLight });
-  if (c.num) { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(-38, -16, 8, 0, TAU); g.fill(); g.stroke(); g.fillStyle = INK; g.font = '900 10px system-ui'; g.textAlign = 'center'; g.fillText(c.num, -38, -12.5); }
-  if (c.wheels !== false) { wheel(g, -66, -4, c.wheelR || 17, c.rim || acc, t, { glow: c.rimGlow, tyre: c.tyre }); wheel(g, 66, -4, (c.wheelR || 17) * 0.92, c.rim || acc, t, { glow: c.rimGlow, tyre: c.tyre }); }
+// ---------- Bahnverlauf: Abschussgerade neben der Strecke, Lifthügel, Looping, Kehre, zurück ----------
+function makeCurve() {
+  const P = [[22, 5, 80], [22, 5, 20], [22, 5, -40], [22, 5.5, -95], [22, 12, -135], [22.5, 27, -165], [23, 33, -180], [23.5, 27, -196], [24.5, 9, -218]];
+  const R = 11, zc = -248; for (let k = 0; k <= 16; k++) { const a = k / 16 * TAU; P.push([25 + k / 16 * 7, 18 - R * Math.cos(a) - 1, zc - R * Math.sin(a) * 1.0]); }
+  P.push([33, 6, -285], [42, 8, -318], [58, 10, -325], [70, 12, -300], [74, 13, -230], [74, 15, -140], [72, 11, -40], [66, 8, 45], [50, 6, 92], [33, 5, 102]);
+  return new T.CatmullRomCurve3(P.map(p => V(...p)), true, 'catmullrom', 0.5);
 }
-// Zug: Wagen hintereinander auf der Abschussgerade, mit Kupplungen; pos: Abstand zum Spieler (wogt leicht, damit das Duell lebt)
-function train(g, w, h, ty, t, n, draw, o = {}) { const s = w / 900 * (o.scale || 1.75), lead = w * (0.72 + Math.sin(t * 0.7) * 0.05), gap = (o.gap || 205) * s;
-  for (let i = n - 1; i >= 0; i--) { const x = lead - i * gap; if (x < -gap) continue; g.save(); g.translate(x, ty - 1 + Math.sin(t * 25 + i) * 0.6); g.scale(s, s);
-    if (i < n - 1 && o.coupler) { g.strokeStyle = o.coupler; g.lineWidth = 5; if (o.couplerGlow) { g.shadowColor = o.coupler; g.shadowBlur = 12; } g.beginPath(); g.moveTo(-104, -10); g.lineTo(-104 - (gap / s - 208), -10); g.stroke(); g.shadowBlur = 0; }
-    draw(g, i, t); g.restore(); } }
+// Rahmen ohne Verdrehung (parallel transport), Start mit „oben“ = +y, damit Wagen im Looping kopfüber fahren
+function frames(curve, n) { const T0 = [], N0 = [], B0 = []; let up = V(0, 1, 0);
+  for (let i = 0; i <= n; i++) { const t = curve.getTangentAt(i / n).normalize(); if (i === 0) up = up.sub(t.clone().multiplyScalar(t.dot(up))).normalize(); else { up = up.sub(t.clone().multiplyScalar(t.dot(up))).normalize(); } T0.push(t); N0.push(up.clone()); B0.push(t.clone().cross(up).normalize()); }
+  return { T: T0, N: N0, B: B0, n }; }
+function buildTrack(scene, curve, F, o) {
+  const n = F.n, P = i => curve.getPointAt(i / n);
+  const rail = off => new T.CatmullRomCurve3(Array.from({ length: n }, (_, i) => P(i).add(F.B[i].clone().multiplyScalar(off))), true);
+  const railM = toon(o.rail || RED), spineM = toon(o.spine || 0x2a2a38), supM = toon(o.support || 0xf0f0f8);
+  for (const off of [-0.75, 0.75]) { const m = new T.Mesh(new T.TubeGeometry(rail(off), n, 0.13, 6, true), railM); scene.add(m); }
+  const spine = new T.CatmullRomCurve3(Array.from({ length: n }, (_, i) => P(i).add(F.N[i].clone().multiplyScalar(-0.5))), true); scene.add(new T.Mesh(new T.TubeGeometry(spine, n, 0.32, 8, true), spineM));
+  if (o.railGlow) for (const off of [-0.75, 0.75]) scene.add(new T.Mesh(new T.TubeGeometry(rail(off), n, 0.05, 4, true), glowM(o.railGlow)));
+  const tieG = new T.BoxGeometry(0.22, 0.14, 1.9), tieM = toon(o.tie || 0x1a1a24), mtx = new T.Matrix4();
+  const ties = new T.InstancedMesh(tieG, tieM, n); for (let i = 0; i < n; i++) { mtx.makeBasis(F.T[i], F.N[i], F.B[i]); mtx.setPosition(P(i).add(F.N[i].clone().multiplyScalar(-0.2))); ties.setMatrixAt(i, mtx); } scene.add(ties);
+  for (let i = 0; i < n; i += 6) { const p = P(i), nn = F.N[i]; if (nn.y < 0.6 || p.y < 1.5) continue; const top = p.clone().add(nn.clone().multiplyScalar(-0.7)), h = top.y; const c = mesh(new T.CylinderGeometry(o.supR || 0.28, (o.supR || 0.28) * 1.3, h, 8), supM, top.x, h / 2, top.z); scene.add(c);
+    if (o.supGlow) scene.add(mesh(new T.CylinderGeometry(0.06, 0.06, h, 4), glowM(o.supGlow), top.x + 0.3, h / 2, top.z)); }
+}
 
-const D = [
-  { n: 'Rosso Futuro', d: 'Klassische Rennwagenform in tiefem Rot mit weißem Streifen, offene Räder mit leuchtenden Felgen und Halo-Bügel. Am nächsten am echten Formel-1-Auto, nur moderner.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t); train(g, w, h, ty, t, 3, (g, i, t) => f1(g, t, { stripe: true, num: String(i + 1), rim: '#ffe14a', rimGlow: true, wingLight: '#ffffff' }), { coupler: '#2a2a33' }); racer(g, w, h, t); } },
-  { n: 'Schwebe-Pfeil', d: 'Keine Räder mehr: der Zug schwebt auf rotem Licht über der Schiene, die Verkleidung ist geschlossen und glatt wie ein Pfeil. Futuristisch, aber klar als Rennwagen lesbar.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t); train(g, w, h, ty - 8 * w / 900, t, 3, (g, i, t) => f1(g, t, { wheels: false, hover: 'rgba(255,40,60,.75)', stripe: true, canopy: 'rgba(40,20,30,.9)', wingLight: '#ff4a5a' }), { coupler: '#ff2a3a', couplerGlow: true }); racer(g, w, h, t); } },
-  { n: 'Carbon-Glut', d: 'Mattschwarzes Carbon mit glühend roten Neonlinien entlang der Kanten, rote Lichtflügel vorn und hinten. Wirkt nachts auf der Geraden besonders stark.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t, { sky0: '#05030f', sky1: '#3a0a2a', sky2: '#a0304a' }); train(g, w, h, ty, t, 3, (g, i, t) => f1(g, t, { col: '#16141c', cover: '#1e1b26', frontCol: '#16141c', neon: '#ff2a3a', rim: '#ff2a3a', rimGlow: true, wingLight: '#ff2a3a', helm: '#e3192b' }), { coupler: '#ff2a3a', couplerGlow: true }); racer(g, w, h, t); } },
-  { n: 'Raketenstart', d: 'Rot mit gelbem Hinterteil und zwei Düsen, aus denen beim Start lange Flammen schießen. Macht das Sprint-Duell zum Raketenrennen.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t); train(g, w, h, ty, t, 3, (g, i, t) => f1(g, t, { stripe: true, acc: '#ffe14a', flame: ['rgba(255,120,30,.95)', 'rgba(255,245,170,1)'], flameLen: 1.4, rim: '#ffe14a', num: String(i + 1) }), { coupler: '#2a2a33', gap: 235 }); racer(g, w, h, t); } },
-  { n: 'Gläserne Kanzel', d: 'Statt offenem Cockpit eine dunkle Glaskuppel wie bei einem Jet, Räder halb verkleidet, rot-chromglänzend. Futuristisch und edel.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t); train(g, w, h, ty, t, 3, (g, i, t) => { f1(g, t, { canopy: 'rgba(30,40,70,.85)', col: '#d0182a', stripe: true, acc: '#ffd0d0', rim: '#e0e0f0', wheelR: 15, tyre: '#d0182a' }); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-20, -22, 50, 3, -0.08, 0, TAU); g.fill(); }, { coupler: '#c0c0d0' }); racer(g, w, h, t); } },
-  { n: 'Sechziger-Zigarre', d: 'Retro-Futur: die schlanke Zigarrenform der frühen Rennwagen, ohne Flügel, mit großen Speichenrädern, dazu Leuchtstreifen und Düse. Charmant und einzigartig.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t, { sky1: '#c0504a', sky2: '#ffd08a' }); train(g, w, h, ty, t, 3, (g, i, t) => { if (true) exhaust(g, -98, -18, t, 'rgba(72,232,255,.8)', 'rgba(220,250,255,1)', 0.8);
-        body(g, [[-98, -10], [-80, -26], [40, -28], [96, -14], [98, -8], [-98, -6]], RED); g.fillStyle = '#fff'; g.beginPath(); g.arc(-30, -17, 8, 0, TAU); g.fill(); g.fillStyle = INK; g.font = '900 10px system-ui'; g.textAlign = 'center'; g.fillText(String(i + 1), -30, -13.5);
-        g.strokeStyle = '#48e8ff'; g.shadowColor = '#48e8ff'; g.shadowBlur = 10; g.lineWidth = 2; g.beginPath(); g.moveTo(-90, -9); g.lineTo(92, -9); g.stroke(); g.shadowBlur = 0; driver(g, 6, -36, '#ffffff', '#48e8ff');
-        wheel(g, -66, -4, 19, '#d8d8e0', t); wheel(g, 66, -4, 18, '#d8d8e0', t); }, { coupler: '#2a2a33' }); racer(g, w, h, t); } },
-  { n: 'Lichtklingen', d: 'Front- und Heckflügel bestehen aus leuchtenden Lichtklingen, die Seiten sind durchbrochen wie bei einem Konzeptauto. Sehr modern, viel Leuchteffekt.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t, { sky0: '#0a0420', sky1: '#5a1a4a' }); train(g, w, h, ty, t, 3, (g, i, t) => { f1(g, t, { front: false, rear: false, stripe: false, rim: '#ff6a7a', rimGlow: true, neon: '#ffb0b8' });
-        g.save(); g.shadowColor = '#ff3a4a'; g.shadowBlur = 16; g.fillStyle = '#ff3a4a'; g.fillRect(84, -6, 40, 3); g.fillRect(-112, -34, 34, 3); g.fillStyle = '#ffd0d4'; g.fillRect(84, -5, 40, 1); g.fillRect(-112, -33, 34, 1); g.restore(); g.fillStyle = '#20202a'; g.fillRect(-98, -32, 4, 26); }, { coupler: '#ff3a4a', couplerGlow: true }); racer(g, w, h, t); } },
-  { n: 'Drei gekoppelte Boliden', d: 'Drei vollständige Rennwagen, Nase an Heck, mit leuchtenden Magnetkupplungen dazwischen. Sieht aus wie ein Rennfeld im Windschatten, das zum Zug wurde.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t); train(g, w, h, ty, t, 3, (g, i, t) => f1(g, t, { stripe: true, num: String(i + 1), col: [RED, '#d0182a', '#b8142a'][i], rim: '#ffffff', wingLight: i === 0 ? '#ffe14a' : null }), { coupler: '#48e8ff', couplerGlow: true, gap: 225 }); racer(g, w, h, t); } },
-  { n: 'Hologramm-Bolide', d: 'Ein durchscheinender, rot leuchtender Drahtgitter-Rennwagen mit flackernden Scanlinien, wie aus dem Computer. Passt zur digitalen Spielwelt.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t, { sky0: '#05030f', sky1: '#2a0a20', sky2: '#6a1a3a' }); train(g, w, h, ty, t, 3, (g, i, t) => { g.save(); g.globalAlpha = 0.85 + Math.sin(t * 30 + i) * 0.1;
-        const glow = c => { g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 14; };
-        f1(g, t, { col: 'rgba(255,40,60,.12)', cover: 'rgba(255,40,60,.15)', frontCol: 'rgba(255,40,60,.15)', wingCol: 'rgba(255,40,60,.2)', tyre: 'rgba(255,40,60,.1)', rim: '#ff4a5a', rimGlow: true, helm: 'rgba(255,200,200,.4)', haloCol: '#ff4a5a' });
-        glow('#ff4a5a'); g.lineWidth = 1.5; for (let y = -40; y < 0; y += 5) { g.beginPath(); g.moveTo(-100, y); g.lineTo(100, y + 3); g.stroke(); } g.restore(); }, { coupler: '#ff4a5a', couplerGlow: true }); racer(g, w, h, t); } },
-  { n: 'Le-Mans-Rakete', d: 'Geschlossene, lange Karosserie mit Haifischflosse, abgedeckten Rädern und LED-Leuchtleiste vorn, im roten Rennwagen-Farbton. Am stärksten futuristisch, Rennwagen-DNA bleibt.',
-    f(g, w, h, t) { const ty = scene(g, w, h, t); train(g, w, h, ty, t, 3, (g, i, t) => { wingR(g, -104, -6, '#15151d', { light: '#ffffff' });
-        body(g, [[-100, -6], [-90, -26], [-40, -32], [0, -44], [40, -36], [96, -18], [104, -8], [96, -2], [-100, -2]], RED); body(g, [[-80, -26], [-40, -52], [-30, -32]], RED2);
-        g.fillStyle = 'rgba(30,40,70,.9)'; g.beginPath(); g.ellipse(14, -38, 22, 7, -0.12, Math.PI, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
-        g.fillStyle = '#ffffff'; g.shadowColor = '#ffffff'; g.shadowBlur = 12; g.fillRect(80, -16, 22, 2.5); g.shadowBlur = 0; g.fillStyle = '#ffe14a'; g.fillRect(-60, -16, 90, 3);
-        for (const x of [-66, 66]) { g.fillStyle = RED2; g.beginPath(); g.arc(x, -4, 17, Math.PI, TAU); g.fill(); g.stroke(); g.fillStyle = '#121018'; g.beginPath(); g.arc(x, -2, 13, 0, Math.PI); g.fill(); } }, { coupler: '#2a2a33' }); racer(g, w, h, t); } },
+// ---------- Wagen (Fahrtrichtung +x, oben +y) ----------
+function rider(g, x, z, col, t0) { const head = add(g, new T.SphereGeometry(0.26, 12, 10), toon(col), x, 1.15, z, 0.08); const arms = [];
+  for (const s of [-1, 1]) { const a = mesh(new T.BoxGeometry(0.1, 0.6, 0.1), toon(0x2b2a6e), x, 1.4, z + s * 0.3); g.add(a); arms.push(a); } return { head, arms, t0 }; }
+function wagon(col, seatCol) { const g = new T.Group(); add(g, new T.BoxGeometry(2.6, 0.65, 1.8), toon(col), 0, 0.35, 0); add(g, new T.BoxGeometry(0.3, 0.9, 1.7), toon(seatCol), -0.9, 0.85, 0); add(g, new T.BoxGeometry(0.3, 0.9, 1.7), toon(seatCol), 0.4, 0.85, 0);
+  const rs = [rider(g, -0.4, -0.4, 0xffd21f, 0), rider(g, -0.4, 0.4, 0x48e8ff, 1), rider(g, 0.9, -0.4, 0xff2e9a, 2), rider(g, 0.9, 0.4, 0xc6ff3d, 3)]; g.userData.riders = rs; return g; }
+
+// Formel-1-Frontwagen, Varianten über o
+function f1Car(o) {
+  const g = new T.Group(), col = o.col ?? RED, body = o.mat || toon(col, o.emis ? { emissive: o.emis } : undefined), dark = toon(o.dark ?? 0x16141c), acc = toon(o.acc ?? 0xffffff), k = 0.04;
+  // Monocoque, Seitenkästen, Motorabdeckung
+  add(g, new T.BoxGeometry(3.0, 0.55, 1.0), body, 0, 0.5, 0, k);
+  if (!o.cigar) { for (const s of [-1, 1]) add(g, new T.BoxGeometry(1.7, 0.45, 0.55), body, -0.25, 0.45, s * 0.72, k); add(g, new T.BoxGeometry(1.7, 0.5, 0.65), body, -0.85, 0.95, 0, k); }
+  // Nase
+  const noseLen = o.nose === 'needle' ? 2.6 : o.nose === 'short' ? 1.5 : 2.1, nose = mesh(new T.CylinderGeometry(o.nose === 'needle' ? 0.06 : 0.14, o.cigar ? 0.5 : 0.42, noseLen, 10), body, 1.5 + noseLen / 2, o.cigar ? 0.5 : 0.42, 0); nose.rotation.z = -Math.PI / 2; nose.scale.set(1, 1, o.cigar ? 1 : 0.75); inked(g, nose, k);
+  if (o.cigar) { const tail = mesh(new T.CylinderGeometry(0.5, 0.2, 1.6, 10), body, -2.2, 0.5, 0); tail.rotation.z = -Math.PI / 2; inked(g, tail, k); }
+  const tip = 1.5 + noseLen;
+  // Frontflügel
+  if (o.wings !== false) { const fw = o.wideWing ? 2.7 : 2.2; add(g, new T.BoxGeometry(0.55, 0.07, fw), o.blade ? glowM(o.blade) : dark, tip - 0.2, 0.18, 0, o.blade ? 0 : k); for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.55, 0.32, 0.06), dark, tip - 0.2, 0.3, s * fw / 2, k);
+    add(g, new T.BoxGeometry(0.4, 0.05, fw * 0.9), acc, tip - 0.3, 0.27, 0, 0); }
+  // Heckflügel
+  if (o.wings !== false) { add(g, new T.BoxGeometry(0.15, 0.85, 0.12), dark, -1.95, 0.95, 0, k); add(g, new T.BoxGeometry(0.5, 0.07, 1.7), o.blade ? glowM(o.blade) : dark, -2.0, 1.42, 0, o.blade ? 0 : k); for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.6, 0.55, 0.06), dark, -2.0, 1.25, s * 0.85, k); }
+  if (o.fin) add(g, new T.BoxGeometry(1.6, 0.55, 0.05), body, -1.2, 1.45, 0, k);
+  // Cockpit: Fahrerhelm mit Halo oder Glaskanzel
+  if (o.canopy) { const c = mesh(new T.SphereGeometry(0.55, 16, 10, 0, TAU, 0, Math.PI / 2), new T.MeshToonMaterial({ color: 0x1a2a4a, transparent: true, opacity: 0.85 }), 0.4, 0.78, 0); c.scale.set(1.6, 0.8, 0.9); inked(g, c, 0.05); }
+  else { add(g, new T.SphereGeometry(0.28, 14, 10), toon(o.helm ?? 0xffe14a), 0.35, 1.02, 0, 0.08); add(g, new T.BoxGeometry(0.1, 0.1, 0.36), basic(0x101828), 0.6, 1.06, 0, 0);
+    if (o.halo !== false) { const h = mesh(new T.TorusGeometry(0.42, 0.055, 6, 18, Math.PI), dark, 0.55, 0.95, 0); h.rotation.set(0, Math.PI / 2, 0); h.rotation.z = 0; g.add(h); add(g, new T.BoxGeometry(0.06, 0.4, 0.06), dark, 0.97, 0.98, 0, 0); } }
+  // Streifen / Leuchtlinien
+  if (o.stripe) { add(g, new T.BoxGeometry(2.8, 0.06, 0.2), acc, 0.2, 0.8, 0, 0); add(g, new T.BoxGeometry(1.6, 0.06, 0.15), acc, -0.85, 1.21, 0, 0); }
+  if (o.neon) for (const s of [-1, 1]) add(g, new T.BoxGeometry(3.6, 0.05, 0.05), glowM(o.neon), 0.2, 0.25, s * 1.0, 0);
+  if (o.num) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 30, 0, TAU); x.fill(); x.fillStyle = '#07030f'; x.font = '900 40px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.num, 32, 35);
+    for (const s of [-1, 1]) { const p = mesh(new T.PlaneGeometry(0.5, 0.5), basic(0xffffff, { map: new T.CanvasTexture(c) }), -0.3, 0.55, s * 1.0); p.rotation.y = s > 0 ? 0 : Math.PI; g.add(p); } }
+  // Räder (offen), verkleidet oder schwebend
+  g.userData.wheels = [];
+  if (o.hover) { const s = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: o.hover, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); s.scale.set(6, 2.2, 1); s.position.set(0, 0.05, 0); g.add(s); g.userData.hoverSprite = s; }
+  else if (o.wheels !== false) for (const [x, r] of [[1.7, 0.4], [-1.3, 0.46]]) for (const s of [-1, 1]) { const w = new T.Group(); w.position.set(x, r, s * (o.cigar ? 0.75 : 1.05)); const tyre = mesh(new T.CylinderGeometry(r, r, o.cigar ? 0.25 : 0.45, 16), o.covered ? body : dark); tyre.rotation.x = Math.PI / 2; inked(w, tyre, 0.04);
+    const rim = mesh(new T.TorusGeometry(r * 0.6, r * 0.1, 6, 16), o.rimGlow ? glowM(o.rim ?? 0xffe14a) : toon(o.rim ?? 0xc8c8d8), 0, 0, s * 0.24); w.add(rim); g.add(w); g.userData.wheels.push(w); }
+  if (o.jets) for (const s of [-0.3, 0.3]) { const j = mesh(new T.ConeGeometry(0.22, 1.6, 10), glowM(o.jets), -2.6, 0.6, s); j.rotation.z = Math.PI / 2; g.add(j); g.userData.jets = (g.userData.jets || []).concat(j); }
+  if (o.holo) g.traverse(m => { if (m.isMesh && m.material && m.material.type === 'MeshToonMaterial') { m.material = new T.MeshBasicMaterial({ color: o.holo, wireframe: true, transparent: true, opacity: 0.85, fog: false }); } });
+  return g;
+}
+
+// ---------- Szene je Entwurf ----------
+const SPEC = [
+  { n: 'Rosso Classico', d: 'Klassischer Bolide in Rot mit weißem Streifen, offene Räder mit Felgen, Halo-Bügel, Startnummer. Rote Schienen, weiße Stützen: sauber und klar wie ein Rennwagen auf Schienen.', car: { stripe: true, num: '1' }, track: { rail: RED, support: 0xf0f0f8 }, wag: [RED, 0xffffff] },
+  { n: 'Nadelnase Carbon', d: 'Schwarzes Carbon mit roten Leuchtlinien an den Flanken, extrem schlanke Nadelnase und Flügel aus rotem Licht. Schwarze Bahn mit roter Neonschiene.', car: { col: 0x1a1820, nose: 'needle', neon: 0xff2a3a, blade: 0xff2a3a, rim: 0xff2a3a, rimGlow: true, helm: 0xe3192b }, track: { rail: 0x1a1820, railGlow: 0xff2a3a, support: 0x2a2a38, supGlow: 0xff2a3a }, wag: [0x1a1820, RED], env: { sky0: 0x05030f, sky1: 0x3a0a2a, sky2: 0xa0304a, fog: 0x2a0a20 } },
+  { n: 'Lichtklingen', d: 'Rot mit extrabreitem Frontflügel aus weißem Licht und leuchtenden Felgen. Modern und auffällig, gerade nachts auf der Geraden.', car: { stripe: true, wideWing: true, blade: 0xffffff, rim: 0xffffff, rimGlow: true }, track: { rail: 0xf0f0f8, railGlow: 0xffffff, support: 0x9aa3b8 }, wag: [RED, 0x2a2a38] },
+  { n: 'Glaskanzel', d: 'Statt Fahrer und Halo eine dunkle Glaskuppel wie beim Jet, Räder in Wagenfarbe verkleidet, glänzendes Rot. Futuristisch und edel.', car: { canopy: true, covered: true, stripe: true, acc: 0xffd0d0, rim: 0xe0e0f0 }, track: { rail: 0xd0d0e0, support: 0xd0d0e0, spine: 0xa0a0b0 }, wag: [0xd0182a, 0xe0e0f0] },
+  { n: 'Sechziger-Zigarre', d: 'Retro-Futur: die runde Zigarrenform früher Rennwagen ohne Flügel, große Speichenräder, weiße Startnummer. Charmant und einzigartig zwischen den Hochhäusern.', car: { cigar: true, wings: false, halo: false, num: '7', rim: 0xd8d8e0, helm: 0xffffff }, track: { rail: 0xc8a050, support: 0xf0e0c0, spine: 0x7a2a2a }, wag: [RED, 0xf0e0c0] },
+  { n: 'Haifischflosse', d: 'Hohe Rückenflosse wie bei Langstrecken-Prototypen, gelber Akzentstreifen, schwarze Flügel. Wirkt schnell auch im Stand.', car: { fin: true, stripe: true, acc: 0xffe14a, rim: 0xffe14a }, track: { rail: 0xffe14a, support: 0x2a2a38, spine: 0x2a2a38 }, wag: [RED, 0xffe14a] },
+  { n: 'Doppelturbo', d: 'Zwei glühende Düsen am Heck, die beim Abschuss aufleuchten, gelb-roter Look. Passt zum Sprint-Duell: der Frontwagen „startet durch“.', car: { stripe: true, acc: 0xffe14a, jets: 0xff8a2a, rim: 0xffe14a }, track: { rail: RED, support: 0x2a2a38 }, wag: [RED, 0xff8a2a] },
+  { n: 'Gold-Akzente', d: 'Tiefes Rot mit goldenen Streifen, goldenen Felgen und goldener Schiene. Edel und festlich, passt zum Luxus von Yas Marina.', car: { col: 0xb0101e, stripe: true, acc: 0xe8b830, rim: 0xe8b830, helm: 0xe8b830 }, track: { rail: 0xe8b830, support: 0x2a1a1a, spine: 0xb0101e }, wag: [0xb0101e, 0xe8b830] },
+  { n: 'Hologramm-Bolide', d: 'Der Frontwagen besteht aus rot leuchtenden Gitterlinien wie ein Hologramm, die übrigen Wagen sind dunkel. Digital und geheimnisvoll.', car: { holo: 0xff3a4a, wheels: false, hover: 0xff3a4a }, track: { rail: 0x1a1a24, railGlow: 0xff3a4a, support: 0x2a2a38 }, wag: [0x1a1a24, 0xff3a4a], env: { sky0: 0x05030f, sky1: 0x2a0a20, sky2: 0x6a1a3a, fog: 0x1a0a1a } },
+  { n: 'Schwebe-F1', d: 'Keine Räder mehr: der Bolide schwebt auf rotem Licht, Flügel aus Lichtklingen, Glaskanzel. Am stärksten futuristisch, die Formel-1-Form bleibt erkennbar.', car: { hover: 0xff2a3a, blade: 0xff4a5a, canopy: true, neon: 0xff4a5a, stripe: true }, track: { rail: 0xf0f0f8, railGlow: 0xff4a5a, support: 0x9aa3b8 }, wag: [RED, 0xf0f0f8] },
 ];
 
-const grid = document.getElementById('grid'), cards = D.map((e, i) => {
-  const c = document.createElement('div'); c.className = 'card'; c.innerHTML = `<canvas></canvas><div class="info"><h2><b>${i + 1}</b>${e.n}</h2><p>${e.d}</p></div>`; grid.appendChild(c);
-  return { e, cv: c.querySelector('canvas'), vis: true };
-});
-const io = new IntersectionObserver(es => es.forEach(x => { const k = cards.find(c => c.cv === x.target); if (k) k.vis = x.isIntersecting; })); cards.forEach(c => io.observe(c.cv));
-function frame(now) { const t = now / 1000;
-  for (const c of cards) { if (!c.vis) continue; const r = c.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (c.cv.width !== w || c.cv.height !== h) { c.cv.width = w; c.cv.height = h; }
-    const g = c.cv.getContext('2d'); g.save(); try { c.e.f(g, w, h, t); } catch (err) { console.error(c.e.n, err); } g.restore(); }
-  requestAnimationFrame(frame); }
-requestAnimationFrame(frame);
-window.__bahn = { draw: (i, t) => { const c = cards[i]; c.e.f(c.cv.getContext('2d'), c.cv.width, c.cv.height, t); } };
+const entries = SPEC.map((sp, idx) => ({ n: sp.n, d: sp.d, build(scene, camera) {
+  makeEnv(scene, sp.env); const curve = makeCurve(), F = frames(curve, 700); buildTrack(scene, curve, F, sp.track); const L = curve.getLength();
+  const cars = [f1Car(sp.car)]; for (let i = 0; i < 4; i++) cars.push(wagon(i % 2 ? sp.wag[1] : sp.wag[0], 0x1a1a24)); cars.forEach(c => scene.add(c));
+  const racer = new Rig(2, { color: 0xff2e9a, soft: 0.3 }); scene.add(racer.root);
+  let s = idx * 37 % L; const mtx = new T.Matrix4(), cam = V(0, 6, 30);
+  return (t, dt) => {
+    const u0 = ((s / L) % 1 + 1) % 1, y = curve.getPointAt(u0).y; s += (14 + Math.max(0, 22 - y) * 0.9) * dt * (u0 < 0.05 || u0 > 0.95 ? 1.4 : 1);
+    cars.forEach((c, i) => { const u = (((s - i * 3.3) / L) % 1 + 1) % 1, k = Math.min(F.n, Math.round(u * F.n)), p = curve.getPointAt(u); mtx.makeBasis(F.T[k], F.N[k], F.B[k]); c.quaternion.setFromRotationMatrix(mtx); c.position.copy(p);
+      (c.userData.wheels || []).forEach(w => (w.children[0].rotation.y += dt * 20)); (c.userData.jets || []).forEach(j => j.scale.set(1, 0.7 + Math.random() * 0.6, 1));
+      if (c.userData.hoverSprite) c.userData.hoverSprite.material.opacity = 0.6 + Math.sin(t * 20) * 0.2;
+      (c.userData.riders || []).forEach(r => r.arms.forEach((a, j) => { a.position.y = 1.4 + Math.sin(t * 6 + r.t0 + j) * 0.12; })); });
+    // dein Fahrzeug auf der Strecke, auf Höhe des Zugs (Sprint-Duell)
+    const front = cars[0].position, rz = front.z > -110 && front.z < 90 ? front.z + 4 : racer.root.position.z - 18 * dt; racer.root.position.set(3, 0, rz); racer.update({ v: 22, ax: 0, alat: 0, steer: 0, boost: true }, dt, true);
+    // Kamera seitlich vom Frontwagen, weich nachgeführt
+    const k0 = Math.min(F.n, Math.round((((s / L) % 1 + 1) % 1) * F.n)), fw = F.T[k0], side = F.B[k0].clone().multiplyScalar(-1);
+    const want = front.clone().add(side.multiplyScalar(9)).add(fw.clone().multiplyScalar(5)).add(V(0, 3, 0)); cam.lerp(want, Math.min(1, dt * 3)); camera.position.copy(cam); camera.lookAt(front.x - fw.x * 2, front.y + 0.6, front.z - fw.z * 2);
+  };
+} }));
+window.__bahn = mountCards(document.getElementById('grid'), entries);
 </script>
 </body>
 </html>
