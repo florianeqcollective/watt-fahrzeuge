@@ -393,26 +393,30 @@ const CAR_TYPES = {
 };
 function profileGeo(pts, w, bevel) { const sh = new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))); const g = new T.ExtrudeGeometry(sh, { depth: w - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
   g.translate(0, 0, -(w - 2 * bevel) / 2); g.rotateY(Math.PI / 2); return g; } // Profil-x (Länge) -> -z, also Motorhaube (Profil vorn = kleines x) nach +z; Breite -> x
+function offsetPoly(pts, d) { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } const sg = a > 0 ? 1 : -1, n = pts.length;
+  return pts.map((p, i) => { const pr = pts[(i - 1 + n) % n], nx = pts[(i + 1) % n]; const e1 = [p[0] - pr[0], p[1] - pr[1]], e2 = [nx[0] - p[0], nx[1] - p[1]], l1 = Math.hypot(...e1) || 1, l2 = Math.hypot(...e2) || 1;
+    const n1 = [e1[1] / l1 * sg, -e1[0] / l1 * sg], n2 = [e2[1] / l2 * sg, -e2[0] / l2 * sg], m = [n1[0] + n2[0], n1[1] + n2[1]], ml = Math.hypot(...m) || 1, k = d / Math.max(0.5, (m[0] * n1[0] + m[1] * n1[1]) / ml); return [p[0] + m[0] / ml * k, p[1] + m[1] / ml * k]; }); }
 Object.values(CAR_TYPES).forEach(t => {
   if (t.custom) { // Traktor: Motorhaube und Kabine (getönt), große Hinterräder, kleine Vorderräder, Auspuff
     t.geoBody = mergeParts([[bxg(1.0, 0.95, 2.1, 0, 0.75, 0.95), 0xffffff], [bxg(1.5, 0.25, 1.5, 0, 1.0, -0.65), 0xffffff], [bxg(1.55, 0.12, 1.55, 0, 2.75, -0.65), 0xffffff], [bxg(0.45, 0.25, 1.4, 0.95, 1.55, -0.75), 0xffffff], [bxg(0.45, 0.25, 1.4, -0.95, 1.55, -0.75), 0xffffff]]);
-    const P = [[bxg(1.4, 1.5, 1.3, 0, 1.25, -0.65), 0x1b2430]];
+    t.geoGlass = mergeParts([[bxg(1.42, 1.5, 1.32, 0, 1.25, -0.65), 0xffffff]]); const P = [];
     for (const sx of [-1, 1]) { P.push([new T.CylinderGeometry(0.82, 0.82, 0.48, 18).rotateZ(Math.PI / 2).translate(sx * 0.98, 0.82, -0.75), 0x161616]); P.push([new T.CylinderGeometry(0.42, 0.42, 0.5, 12).rotateZ(Math.PI / 2).translate(sx * 0.98, 0.82, -0.75), 0xd9b23a]);
       P.push([new T.CylinderGeometry(0.46, 0.46, 0.3, 14).rotateZ(Math.PI / 2).translate(sx * 0.72, 0.46, 1.55), 0x161616]); P.push([new T.CylinderGeometry(0.24, 0.24, 0.32, 10).rotateZ(Math.PI / 2).translate(sx * 0.72, 0.46, 1.55), 0xd9b23a]);
       P.push([bxg(0.18, 0.14, 0.06, sx * 0.3, 1.45, 2.01), 0xfdf8e2]); }
     P.push([new T.CylinderGeometry(0.05, 0.05, 1.2, 8).translate(0.35, 2.1, 1.6), 0x222222]); t.geoParts = mergeParts(P); return; }
   t.geoBody = mergeParts([[profileGeo(t.body, t.w, 0.07), 0xffffff]]);
-  const P = [[profileGeo(t.glass.map(p => [p[0] * 1.012, p[1] + 0.005]), t.w + 0.04, 0.02), 0x1b2430]];
+  t.geoGlass = mergeParts([[profileGeo(offsetPoly(t.glass, 0.11), t.w + 0.08, 0.02), 0xffffff]]); const P = []; // Scheiben 11 cm vor der Umrisslinie, damit sie vor dem abgerundeten Karosserierand liegen
   const fz = -Math.min(...t.body.map(p => p[0])), bz = -Math.max(...t.body.map(p => p[0])); // Front bei +z
   for (const sx of [-1, 1]) for (const wz of (t.axles || [-t.wb, t.wb])) { P.push([new T.CylinderGeometry(t.wr, t.wr, 0.24, 16).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.1), t.wr, wz), 0x161616]); P.push([new T.CylinderGeometry(t.wr * 0.6, t.wr * 0.6, 0.26, 10).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.08), t.wr, wz), 0xb9bec4]); }
   for (const sx of [-1, 1]) { P.push([bxg(0.36, 0.14, 0.06, sx * (t.w / 2 - 0.3), 0.62, fz + 0.01), 0xfdf8e2]); P.push([bxg(0.32, 0.14, 0.06, sx * (t.w / 2 - 0.28), 0.68, bz - 0.04), 0xc4161c]); P.push([bxg(0.12, 0.1, 0.2, sx * (t.w / 2 + 0.06), t.glass[0][1] + 0.05, -t.glass[0][0] - 0.25), 0x222222]); }
   P.push([bxg(t.w * 0.96, 0.2, 0.14, 0, 0.3, fz + 0.02), 0x2a2a2a]); P.push([bxg(t.w * 0.96, 0.2, 0.14, 0, 0.3, bz - 0.06), 0x2a2a2a]); P.push([bxg(0.5, 0.12, 0.02, 0, 0.42, bz - 0.13), 0xf4f4f4]);
   t.geoParts = mergeParts(P);
 });
+const MAT_CARGLASS = new T.MeshStandardMaterial({ color: lin(0x22303d), roughness: 0.04, metalness: 0.85, envMapIntensity: 1.2 }); // getönte, spiegelnde Scheiben
 const CAR_KEYS = Object.keys(CAR_TYPES), MAT_PAINT = new T.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 });
 const PKW = ['limo', 'klein', 'suv', 'kombi', 'kombi', 'klein', 'limo', 'sport', 'suv', 'bus'];
 function car(list, x, y, z, r, c, type) { (list.items || (list.items = [])).push({ x, y, z, r, sx: 1, sy: 1, sz: 1, c, type: type || PKW[Math.floor(rnd() * PKW.length)] }); }
-function addCars(g, list) { const items = list.items || []; CAR_KEYS.forEach(k => { const L = items.filter(i => i.type === k); if (!L.length) return; g.add(instanced(CAR_TYPES[k].geoBody, MAT_PAINT, L)); g.add(instanced(CAR_TYPES[k].geoParts, MAT.treeV, L.map(i => ({ ...i, c: 0xffffff })))); }); }
+function addCars(g, list) { const items = list.items || []; CAR_KEYS.forEach(k => { const L = items.filter(i => i.type === k); if (!L.length) return; g.add(instanced(CAR_TYPES[k].geoBody, MAT_PAINT, L)); g.add(instanced(CAR_TYPES[k].geoParts, MAT.treeV, L.map(i => ({ ...i, c: 0xffffff })))); g.add(instanced(CAR_TYPES[k].geoGlass, MAT_CARGLASS, L.map(i => ({ ...i, c: 0xffffff })), false)); }); }
 const CAR_COLS = [0xd8d8d8, 0x1f1f1f, 0x2c4a8a, 0xb3261e, 0x7d8a93, 0xf2f2f2, 0x3d6b45, 0xc9a227, 0x5a6a7a, 0x8a1f2c, 0xe6e2d8];
 // Tankstelle (freie Gestaltung): Platz, Dach auf Stützen, Zapfsäulen, Shop, Preismast
 function gasStation(g, x, y, z, ry, cars) {
@@ -471,7 +475,7 @@ function beast(L, kind, x, y, z, r) { const sn = Math.sin(r), cs = Math.cos(r);
 const traffic = []; const trafficG = new T.Group(); scene.add(trafficG);
 const TRAFFIC_TYPES = ['limo', 'kombi', 'klein', 'lkw', 'suv', 'sport', 'bus', 'kombi', 'traktor', 'klein', 'limo', 'lkw'], TRACTOR_COLS = [0x2e7d32, 0xb71c1c, 0x1b5e20, 0xc62828];
 function initTraffic() { for (let i = 0; i < TRAFFIC_TYPES.length; i++) { const k = TRAFFIC_TYPES[i], grp = new T.Group(); const b = new T.Mesh(CAR_TYPES[k].geoBody, new T.MeshPhysicalMaterial({ color: lin(k === 'traktor' ? TRACTOR_COLS[i % 4] : k === 'lkw' ? [0xf2f2f2, 0x1565c0, 0xd84315][i % 3] : CAR_COLS[(i * 5) % CAR_COLS.length]), vertexColors: true, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 })); const pp = new T.Mesh(CAR_TYPES[k].geoParts, MAT.treeV);
-  b.castShadow = pp.castShadow = true; grp.add(b); grp.add(pp); trafficG.add(grp); traffic.push({ g: grp, s: -1, v: 20, k }); } }
+  const gl = new T.Mesh(CAR_TYPES[k].geoGlass, MAT_CARGLASS); b.castShadow = pp.castShadow = true; grp.add(b); grp.add(pp); grp.add(gl); trafficG.add(grp); traffic.push({ g: grp, s: -1, v: 20, k }); } }
 function updateTraffic(dt, sp) { traffic.forEach((t, i) => {
   if (t.s < 0 || t.s < sp - 300 || t.s > sp + 2600) { t.s = sp + 400 + i * 200 + Math.random() * 200; if (t.s > LEN - 20) t.s = -1; }
   if (t.s < 0) { t.g.visible = false; return; } const tw = townAt(t.s / 1000), vt = t.k === 'traktor' ? 7.5 : t.k === 'lkw' ? (tw ? 12.5 : 19) : tw ? 13.9 : 20 + (i % 4) * 2.5; t.v += (vt - t.v) * Math.min(1, dt * 0.5); t.s -= t.v * dt;
