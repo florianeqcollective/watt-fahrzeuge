@@ -36,7 +36,7 @@ export const MINUTES = [5, 7, 10];
 
 // Einstellungen (localStorage, wenn möglich)
 const KEY = 'watt-fahrzeuge-party-v1';
-export const defaults = () => ({ name: 'Du', ftp: 250, weight: 75, minutes: 7, bots: 5, night: null, quality: 'auto', hud: true, sound: false, steady: 1, color: '#ff2e9a', veh: 2, track: 0, drive: 'trainer', drive2: 1, friends: ['Anna', 'Ben', 'Chris'] });
+export const defaults = () => ({ name: 'Du', ftp: 250, weight: 75, minutes: 7, bots: 5, night: null, quality: 'auto', hud: true, sound: false, steady: 1, color: '#ff2e9a', veh: 2, track: 0, drive: 'trainer', drive2: 1 });
 // drive: 'trainer' (Standard, Kevin 06.12.2026), 'manual' (Pfeiltasten) oder 'auto' (Auto-Fahrer). Alte gespeicherte Einstellungen werden einmal auf den Trainer umgestellt (drive2).
 export function loadSettings() { const d = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); const m = Object.assign(d, o); if (!o.drive2) { m.drive = 'trainer'; m.drive2 = 1; } return m; } catch (e) { return d; } }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignorieren */ } }

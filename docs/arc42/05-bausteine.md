@@ -74,3 +74,24 @@ flowchart LR
   client <-->|WebSocket| worker --> room
 ```
 Der Raum-Server rechnet kein Rennen. Ferne Fahrer (`remote`) übernehmen Strecke, Spur und Tempo aus den Meldungen. Der Server nimmt höchstens `MAX_PLAYERS` (Testphase 4) auf.
+
+## Menü (Party-Prototyp)
+```mermaid
+flowchart LR
+  menu[menu.js: Navigation, Zeitgeber, Vorschau]
+  subgraph screens[menu/: ein Bildschirm je Datei]
+    start[start.js]
+    config[config.js]
+    track[track.js]
+    vehicle[vehicle.js]
+    results[results.js]
+  end
+  lobby[menu/lobby.js: Lobby-Modell ohne DOM]
+  helper[menu/dom.js, menu/trackmap.js]
+  ext[net/online.js, trainer-screen.js, account/ui.js]
+  menu --> screens
+  menu --> lobby
+  screens --> helper
+  ext -.->|hängen r_name ein oder umhüllen es| menu
+```
+Jeder Bildschirm ist eine Funktion `render…(menu, el)`. `menu.js` bietet sie unter `r_<name>` an; so können Online-Raum, Trainer-Kopplung und Konto-Oberfläche Bildschirme ergänzen oder umhüllen, ohne `menu.js` zu ändern. Die Lobby (wer fährt mit) ist reine Daten und in `tests/lobby.test.js` getestet. Gefahren wird solo gegen Bots; der echte Online-Raum hat ein eigenes Mitgliedermodell (`net/`).
