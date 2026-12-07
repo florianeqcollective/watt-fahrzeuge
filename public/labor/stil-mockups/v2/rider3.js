@@ -56,7 +56,7 @@ function ik2(A, Bp, a, b, pole) {
 const KIT_VERT_HEAD = 'varying vec3 vBind;\n';
 const KIT_FRAG_HEAD = `varying vec3 vBind;
 uniform sampler2D uJersey; uniform vec3 uJerseyC, uAccC, uShortsC, uSockC, uShoeC, uGloveC, uSkinTint;
-uniform float uMidZ, uThighX, uThighZ, uNeckZ, uWaist, uNeck, uKnee, uAnkle, uShX, uElbX, uWristX, uArmY;
+uniform float uHide, uMidZ, uThighX, uThighZ, uNeckZ, uWaist, uNeck, uKnee, uAnkle, uShX, uElbX, uWristX, uArmY;
 float kJ, kS, kSo, kSh, kG, kSk, kSl, kFold, kSeam;
 `;
 const KIT_FRAG_MAP = `#include <map_fragment>
@@ -67,6 +67,7 @@ const KIT_FRAG_MAP = `#include <map_fragment>
   float onSleeve = arm * (1.0 - step(sleeveEnd, ax));
   float onGlove = arm * step(uWristX - 0.012, ax);
   float torso = 1.0 - arm;
+  if (uHide > 0.5 && arm < 0.5 && b.y > uWaist - 0.12) discard; // Ich-Sicht: Rumpf und Kopf ausblenden, Arme und Hände bleiben
   // Kragen: nur rund um den Hals bleibt Haut frei, die Schultern sind bedeckt
   float collar = step(uNeck - 0.03, b.y) * (1.0 - smoothstep(0.058, 0.066, length(vec2(b.x, (b.z - uNeckZ) * 0.9)))) + step(uNeck + 0.04, b.y);
   kJ = torso * step(uWaist, b.y) * (1.0 - clamp(collar, 0.0, 1.0)) + onSleeve;
@@ -122,7 +123,7 @@ function kitMaterial(src, U) {
       // Normalenkarte (Muskeln, Zehen) unter der Kleidung abschwächen
       .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (kSk + 0.18 * kJ + 0.22 * kS + 0.15 * kSo + 0.0 * kSh + 0.5 * kG); mapN.y += kFold * 0.32; mapN.xy += kSeam * vec2(0.0, 0.25) * (1.0 - kSk);');
   };
-  m.customProgramCacheKey = () => 'ubc-kit-v2';
+  m.customProgramCacheKey = () => 'ubc-kit-v3';
   return m;
 }
 
@@ -195,7 +196,7 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
     uJerseyC: { value: M.sleeve.color }, uAccC: { value: M.acc.color }, uShortsC: { value: M.shorts.color }, uSockC: { value: M.sock.color },
     uShoeC: { value: M.shoe.color }, uGloveC: { value: M.glove.color },
     uSkinTint: { value: V(skinC.r / tintRef.r, skinC.g / tintRef.g, skinC.b / tintRef.b) },
-    uMidZ: { value: bindP.spine_01.z - 0.012 }, uThighX: { value: Math.abs(bindP.thigh_l.x) }, uThighZ: { value: bindP.thigh_l.z }, uNeckZ: { value: bindP.neck_01.z }, uWaist: { value: bindP.pelvis.y + 0.06 }, uNeck: { value: bindP.neck_01.y }, uKnee: { value: bindP.calf_l.y }, uAnkle: { value: bindP.foot_l.y },
+    uHide: { value: 0 }, uMidZ: { value: bindP.spine_01.z - 0.012 }, uThighX: { value: Math.abs(bindP.thigh_l.x) }, uThighZ: { value: bindP.thigh_l.z }, uNeckZ: { value: bindP.neck_01.z }, uWaist: { value: bindP.pelvis.y + 0.06 }, uNeck: { value: bindP.neck_01.y }, uKnee: { value: bindP.calf_l.y }, uAnkle: { value: bindP.foot_l.y },
     uShX: { value: Math.abs(bindP.upperarm_l.x) }, uElbX: { value: Math.abs(bindP.lowerarm_l.x) }, uWristX: { value: Math.abs(bindP.hand_l.x) }, uArmY: { value: bindP.upperarm_l.y - 0.2 },
   };
   skMesh.material = kitMaterial(skMesh.material, U);
@@ -308,6 +309,8 @@ function buildHuman(K, o, g, kind, gl, hairGl, beardGl) {
   curl('l', o.curl ?? 1); curl('r', o.curl ?? 1);
   const H = {
     holder, bones: B, scale: s,
+    // Ich-Sicht: Rumpf, Kopf, Helm, Haare und Rückennummer ausblenden, Arme, Hände und Beine bleiben sichtbar
+    setPOV(on) { U.uHide.value = on ? 1 : 0; B.Head.scale.setScalar(on ? 0.001 : 1); num.visible = !on; bodyMesh.forEach(n => { if (n !== skMesh) n.visible = !on; }); },
     pose(P) {
       if (!P || !P.hipC) return;
       for (const k in cq) delete cq[k];
