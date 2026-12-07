@@ -1,1 +1,1 @@
-Stand 07.12.2026, 12:50: Version 0.12.1, Versionsnummer im Rennbericht, Lobby ohne Doppelmarke.
+Stand 07.12.2026, 14:40: Version 0.13.2, Menü in Module aufgeteilt, toter Verbindungscode entfernt.
