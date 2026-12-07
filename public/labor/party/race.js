@@ -154,7 +154,7 @@ export class Race {
       const ty = r.gw.type;
       if (!r.isPlayer && e !== 'success') continue; // von Bots nur den Erfolg melden, sonst wird die Meldungsleiste voll
       if (e === 'offer') this.emit(r.isPlayer ? 'Gegenwind-Challenge: ' + ty.name : r.name + ' hat eine Gegenwind-Challenge', 'gw-offer', r, { type: ty });
-      else if (e === 'start') this.emit(r.isPlayer ? 'Challenge läuft: ' + ty.holdS + ' s halten' : r.name + ' kämpft um den Sturm', 'gw-start', r, { type: ty });
+      else if (e === 'start') this.emit(r.isPlayer ? 'Der Sturm lädt: im grünen Bereich bleiben' : r.name + ' lädt einen Sturm', 'gw-start', r, { type: ty });
       else if (e === 'expire') this.emit(r.isPlayer ? 'Challenge verfallen' : r.name + ' lässt die Challenge verfallen', 'gw-expire', r, { type: ty });
       else if (e === 'fail') this.emit(r.isPlayer ? 'Challenge verpasst, kein Sturm' : r.name + ' schafft die Challenge nicht', 'gw-fail', r, { type: ty });
       else if (e === 'success') {

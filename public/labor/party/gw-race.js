@@ -6,6 +6,7 @@ import { stormLevel, stormGrade, inBand, bandText, GW } from './gegenwind.js';
 import { Sfx } from './storm-sfx.js';
 import { miniCloud, evilCloud, drawWind } from './storm-fx.js';
 import { glowTex } from './vehicles.js';
+import { gwCard } from './gw-card.js';
 const T = window.THREE;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const fmt = x => x.toFixed(1).replace('.', ',');
@@ -149,12 +150,8 @@ export class GwRace {
   }
   hud(k, stT, show) {
     const R = this.race, P = this.player, gw = P.gw, ty = gw.type, d = this.d, t = R.t, ftp = P.ftp || 250, pctS = Math.round(gw.relS * 100), sprint = ty.hi === Infinity;
-    if (gw.phase === 'offer') { d.card.className = 'card on'; const big = sprint ? Math.round(ty.lo * 100) + ' %' : Math.round(ty.lo * 100) + '–' + Math.round(ty.hi * 100) + ' %', watt = sprint ? 'ab ' + Math.round(ty.lo * ftp) + ' W' : Math.round(ty.lo * ftp) + ' bis ' + Math.round(ty.hi * ftp) + ' W';
-      d.card.innerHTML = `<div class="t">${ICO[ty.id]} GEGENWIND-CHALLENGE · ${ty.name.toUpperCase()}</div><div class="cw">${ring(gw.wait / GW.acceptS, '#ffd21f', Math.ceil(gw.wait))}<div><div class="pct">${big}</div><div class="big">deiner FTP · ${ty.holdS} s halten</div><div class="sub">= ${watt} · ${HINT[ty.id]} · jetzt ${pctS} %</div></div></div>`; }
-    const kr = this.keyR ? this.keyR() : null, keyHint = kr != null ? `<div class="sub" style="color:#48e8ff">Pfeiltasten ↑/↓: ±5 % · eingestellt ${Math.round(kr * 100)} %</div>` : '';
-    if (gw.phase === 'offer') d.card.innerHTML += keyHint;
-    else if (gw.phase === 'hold') { const ok = inBand(gw.relS, ty), hi = gw.relS > ty.hi; d.card.className = 'card on ' + (ok ? 'good' : 'bad');
-      d.card.innerHTML = `<div class="t">${ok ? (sprint ? '🔥 HALTEN!' : '✅ IM BAND, WEITER SO') : hi ? '⚠️ ZU VIEL, RAUS AUS DEM DRUCK!' : '⚠️ MEHR DRUCK!'}</div><div class="cw">${ring(gw.hold / ty.holdS, ok ? '#c6ff3d' : '#ff4a4a', Math.ceil(ty.holdS - gw.hold))}<div style="flex:1"><div class="pct" style="color:${ok ? '#c6ff3d' : '#ff4a4a'}">${pctS} %</div><div class="sub">Ziel ${bandText(ty)} · Puffer ${fmt(Math.max(0, ty.graceS - gw.below))} s</div><div class="bar"><i style="width:${Math.max(0, 1 - gw.below / ty.graceS) * 100}%"></i></div></div></div>` + keyHint; }
+    const kr = this.keyR ? this.keyR() : null;
+    if (gw.phase === 'offer' || gw.phase === 'hold') { const c = gwCard(gw, ftp, kr); d.card.className = 'card gwc on ' + c.cls; d.card.innerHTML = c.html; }
     else if (this.card && t < this.card.until) { const c = this.card; d.card.className = 'card on ' + c.kind; d.card.innerHTML = `<div class="t">${c.t}</div><div class="cw"><div class="ico">${c.ico}</div><div><div class="big">${esc(c.big)}</div><div class="sub">${esc(c.sub)}</div></div></div>`; }
     else d.card.className = 'card';
     const on = R.inStorm(P);

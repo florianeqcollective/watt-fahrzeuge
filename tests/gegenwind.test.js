@@ -26,57 +26,67 @@ describe('Gegenwind: wer bekommt die Challenge', () => {
   });
 });
 
-describe('Gegenwind: Challenge 150 % FTP für 30 s', () => {
-  it('wer 160 % hält, löst den Sturm nach gut 30 s aus', () => {
-    const s = forceOffer(createGW(makeRng(1), GW, 999), GW, 'sprint');
-    const ev = ride(s, 40, 1.6);
+// Fahrer, der im Takt von 4 s einen Anteil p der Zeit im Bereich ist und sonst daneben liegt
+const pattern = (p, inRel, outRel) => t => ((t % 4) < 4 * p ? inRel : outRel);
+
+describe('Gegenwind: Aufladen (Sprint ab 150 %)', () => {
+  const fresh = id => forceOffer(createGW(makeRng(1), GW, 999), GW, id);
+  it('wer durchgehend 160 % fährt, lädt in gut 20 s auf und löst den Sturm aus', () => {
+    const ev = ride(fresh('sprint'), 30, 1.6);
     expect(ev).toContain('start'); expect(ev).toContain('success'); expect(ev).not.toContain('fail');
   });
-  it('wer nur 140 % fährt, startet nie, das Angebot verfällt', () => {
-    const s = forceOffer(createGW(makeRng(1), GW, 999), GW, 'sprint');
-    const ev = ride(s, GW.acceptS + 1, 1.4);
+  it('wer nur 140 % fährt, kommt nie in den Bereich, das Angebot verfällt', () => {
+    const s = fresh('sprint'); const ev = ride(s, GW.acceptS + 1, 1.4);
     expect(ev).toEqual(['expire']); expect(s.cooldown).toBeGreaterThan(0);
   });
-  it('kurze Einbrüche sind erlaubt, wer zu lange nachlässt, scheitert', () => {
-    // 2 s Einbruch in der Mitte: geht noch
-    const a = forceOffer(createGW(makeRng(1), GW, 999), GW, 'sprint');
-    expect(ride(a, 45, t => (t > 15 && t < 17 ? 0.8 : 1.7))).toContain('success');
-    // nach 10 s komplett aufhören: gescheitert
-    const b = forceOffer(createGW(makeRng(1), GW, 999), GW, 'sprint');
-    const ev = ride(b, 45, t => (t < 10 ? 1.7 : 1.0));
+  it('rausfallen kostet Ladung, beendet aber nichts', () => {
+    const s = fresh('sprint'); ride(s, 10, 1.7); const c1 = s.charge; ride(s, 4, 1.0);
+    expect(s.phase).toBe('hold'); expect(s.charge).toBeLessThan(c1); expect(s.charge).toBeGreaterThan(0);
+  });
+  it('wer nach 10 s aufhört, verpasst es, wenn das Zeitfenster abläuft', () => {
+    const ev = ride(fresh('sprint'), 40, t => (t < 10 ? 1.7 : 1.0));
     expect(ev).toContain('fail'); expect(ev).not.toContain('success');
   });
-  it('relativ zur FTP: dieselbe Rechnung gilt für jede FTP (nur der Anteil zählt)', () => {
-    const s = forceOffer(createGW(makeRng(1), GW, 999), GW, 'sprint');
-    expect(ride(s, 40, 380 / 250)).toContain('success');  // 250 W FTP mit 380 W
-    const t = forceOffer(createGW(makeRng(1), GW, 999), GW, 'sprint');
-    expect(ride(t, 40, 230 / 150)).toContain('success');  // 150 W FTP mit 230 W
+  it('relativ zur FTP: nur der Anteil zählt', () => {
+    expect(ride(fresh('sprint'), 30, 380 / 250)).toContain('success');
+    expect(ride(fresh('sprint'), 30, 230 / 150)).toContain('success');
   });
   it('nach einer Challenge gibt es eine Pause', () => {
     const rng = makeRng(3), s = forceOffer(createGW(rng, GW, 999), GW, 'sprint');
-    ride(s, 40, 1.7, 4, 4, rng);
+    ride(s, 30, 1.7, 4, 4, rng);
     expect(ride(s, GW.cooldownS - 5, 0.9, 4, 4, rng)).not.toContain('offer');
   });
 });
 
-describe('Gegenwind: ruhige Challenges (75 % und 50 %)', () => {
+describe('Gegenwind: schaffbar bei etwa 75 % der Zeit im Bereich (Kevin: „in 70-80% schaffen“)', () => {
+  const tryIt = (id, p) => { const t = typeById(id), mid = t.hi === Infinity ? 1.65 : (t.lo + t.hi) / 2, out = t.hi === Infinity ? 1.2 : t.hi + 0.15;
+    const s = forceOffer(createGW(makeRng(1), GW, 999), GW, id); s.relS = mid; return ride(s, t.chargeS * GW.windowK + 5, pattern(p, mid, out)); };
+  for (const id of ['sprint', 'steady', 'easy']) {
+    it(id + ': 85 % der Zeit im Bereich reicht, 60 % nicht', () => {
+      expect(tryIt(id, 0.85)).toContain('success');
+      expect(tryIt(id, 0.6)).toContain('fail');
+    });
+  }
+});
+
+describe('Gegenwind: ruhige Challenges (Räume 70 bis 85 % und 50 bis 65 %)', () => {
   const fresh = id => forceOffer(createGW(makeRng(1), GW, 999), GW, id);
-  it('75 %: wer im Band 70 bis 85 % bleibt, löst den Sturm aus; zu viel Druck zählt nicht', () => {
+  it('Gleichmäßig: im Bereich aufladen; zu viel Druck zählt nicht', () => {
     const t = typeById('steady');
-    expect(ride(fresh('steady'), t.holdS + 8, 0.78)).toContain('success');
+    expect(ride(fresh('steady'), t.chargeS + 8, 0.78)).toContain('success');
     const over = fresh('steady'); over.relS = 1.0; // fährt schon länger mit 100 %
-    expect(ride(over, GW.acceptS + 1, 1.0)).toEqual(['expire']); // wer drüber bleibt, startet nie
-    const ev = ride(fresh('steady'), t.holdS + 10, x => (x < 20 ? 0.78 : 1.0)); // nach 20 s zu stark
+    expect(ride(over, GW.acceptS + 1, 1.0)).toEqual(['expire']);
+    const ev = ride(fresh('steady'), t.chargeS * GW.windowK + 5, x => (x < 10 ? 0.78 : 1.0)); // nach 10 s zu stark
     expect(ev).toContain('fail'); expect(ev).not.toContain('success');
   });
-  it('50 %: locker im Band 50 bis 65 % halten', () => {
+  it('Locker: im Bereich 50 bis 65 %; aufhören zu treten zählt nicht', () => {
     const t = typeById('easy');
-    expect(ride(fresh('easy'), t.holdS + 8, 0.57)).toContain('success');
-    expect(ride(fresh('easy'), t.holdS + 10, x => (x < 15 ? 0.57 : 0.3))).toContain('fail'); // aufhören zu treten zählt nicht
+    expect(ride(fresh('easy'), t.chargeS + 8, 0.57)).toContain('success');
+    expect(ride(fresh('easy'), t.chargeS * GW.windowK + 5, x => (x < 10 ? 0.57 : 0.3))).toContain('fail');
   });
-  it('vom Sprint-Tempo kommend schafft man den Einstieg ins Band rechtzeitig', () => {
-    const s = fresh('easy'); s.relS = 0.95; // vorher normal gefahren
-    expect(ride(s, typeById('easy').holdS + 15, 0.57)).toContain('success');
+  it('vom normalen Tempo kommend gelingt der Einstieg rechtzeitig', () => {
+    const s = fresh('easy'); s.relS = 0.95;
+    expect(ride(s, typeById('easy').chargeS + 15, 0.57)).toContain('success');
   });
   it('alle drei Arten kommen vor, zufällig gezogen', () => {
     const rng = makeRng(7), seen = new Set(); for (let i = 0; i < 60; i++) seen.add(forceOffer(createGW(rng, GW, 999), GW, null, rng).type.id);
