@@ -37,7 +37,7 @@ function riderKit(jersey) {
   };
   const cache = new Map();
   const mk = (c, role, x) => {
-    const m = new T.MeshStandardMaterial({ color: lin(c), roughness: role === 'visor' ? 0.12 : role === 'bikeFrame' ? 0.35 : role === 'helmet' ? 0.4 : role === 'metal' ? 0.4 : 0.8, metalness: role === 'metal' || role === 'visor' ? 0.6 : 0, ...x });
+    const m = new T.MeshStandardMaterial({ color: lin(c), roughness: role === 'skin' ? 0.6 : role === 'shorts' ? 0.45 : role === 'visor' ? 0.12 : role === 'bikeFrame' ? 0.35 : role === 'helmet' ? 0.4 : role === 'metal' ? 0.4 : 0.8, metalness: role === 'metal' || role === 'visor' ? 0.6 : 0, ...x });
     if (x.map) x.map.encoding = T.sRGBEncoding;
     if (role === 'visor') m.emissive = lin(c).multiplyScalar(0.25);
     return m;

@@ -20,6 +20,8 @@ export const CAMS = {
 import { roadTexture } from '../v2/terrain.js';
 
 const lin = c => new THREE.Color(c).convertSRGBToLinear();
+// Die Figur bleibt in allen Stilen glatt und realistisch (Wunsch Kevin: „nur der Fahrer soll viel realistischer aussehen“)
+const RIDER_ROLES = new Set(['jersey', 'jersey2', 'shorts', 'skin', 'helmet', 'visor', 'shoe', 'glove', 'sock', 'hair', 'mouth', 'bikeFrame', 'bikeAccent', 'bikeDark', 'rim', 'tire', 'metal', 'blur', 'bottle', 'sign']);
 
 export const BASE_P = {
   foliage: [0x4a7a32, 0x5a8a3a, 0x3f6a2c, 0x6a9a42], conifer: [0x2a4a2e, 0x33553a, 0x24402a], trunk: 0x4a3626, foliageI: 0xffffff,
@@ -157,14 +159,15 @@ export function buildLook(renderer, D, av, camMode) {
     const base = { color: col, ...x };
     let m;
     if (gm) m = new THREE.MeshToonMaterial({ ...base, gradientMap: gm });
-    else m = new THREE.MeshStandardMaterial({ ...base, roughness: role === 'car' ? 0.3 : role === 'glass' ? 0.08 : role === 'visor' ? 0.12 : role === 'bikeFrame' ? 0.35 : (D.rough ?? 0.85), metalness: role === 'metal' || role === 'visor' ? 0.6 : 0 });
+    else m = new THREE.MeshStandardMaterial({ ...base, flatShading: !!D.flat && !RIDER_ROLES.has(role), roughness: role === 'car' ? 0.3 : role === 'glass' ? 0.08 : role === 'visor' ? 0.1 : role === 'bikeFrame' ? 0.3 : role === 'skin' ? 0.6 : role === 'shorts' ? 0.45 : role === 'jersey' || role === 'jersey2' ? 0.68 : role === 'helmet' ? 0.35 : role === 'shoe' ? 0.4 : (D.rough ?? 0.85), metalness: role === 'metal' || role === 'visor' ? 0.6 : 0 });
     if (x.map) x.map.encoding = THREE.sRGBEncoding;
     if (role === 'visor' && m.emissive) m.emissive = col.clone().multiplyScalar(0.25);
     return m;
   };
-  const K = makeKit(P, mk, { shutters: true, flowers: D.flowers !== false, srgb: true, round: true, grain: D.texGrain !== false });
+  const K = makeKit(P, mk, { shutters: D.clean ? false : true, flowers: D.clean ? false : D.flowers !== false, srgb: true, round: D.round !== false, grain: D.clean ? false : D.texGrain !== false, roofRows: D.clean ? false : undefined });
+  if (D.treeGeo) K.treeGeo = D.treeGeo;
   K.lineMat = () => new THREE.LineBasicMaterial({ color: lin(0x3a3d42) });
-  K.terrainBase = () => gm ? new THREE.MeshToonMaterial({ gradientMap: gm }) : new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  K.terrainBase = () => gm ? new THREE.MeshToonMaterial({ gradientMap: gm }) : new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: !!D.flat || !!D.terrace });
   const F = { ...BASE_F, ...(D.fields || {}) };
   K.fieldCols = Object.fromEntries(Object.entries(F).map(([k, v]) => [k, lin(v)]));
   K.fieldDetail = D.detail ?? 1; K.hedges = D.hedges ?? 1;
@@ -173,6 +176,11 @@ export function buildLook(renderer, D, av, camMode) {
   if (D.fieldHook) K.fieldHook = D.fieldHook;
   const W = buildWorld(K, { speed: 9, treeShadows: !!D.treeShadows, terrainSeg: D.seg || 220, treeStep: D.treeStep || 14, maxTrees: 5000, rider: riderOpts(av), mateSlots: [21, 18, 15, 12] });
   const { scene } = W;
+  if (D.terrace) { // Gelände in Stufen (Voxel-Anmutung), Straßennähe bleibt glatt
+    const g = W.terrain.geometry, p = g.attributes.position, ar = g.attributes.aRoad;
+    for (let i = 0; i < p.count; i++) if (ar.getX(i) > 16) p.setY(i, Math.round(p.getY(i) / D.terrace) * D.terrace);
+    p.needsUpdate = true; g.computeVertexNormals();
+  }
   // Licht
   const el = (D.sun?.elev ?? 30) * Math.PI / 180, az = (D.sun?.az ?? -40) * Math.PI / 180;
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
@@ -191,8 +199,51 @@ export function buildLook(renderer, D, av, camMode) {
   post.u.uExp.value = g.exp ?? 1; post.u.uSat.value = g.sat ?? 1.05; post.u.uCon.value = g.con ?? 1.03; post.u.uTint.value.set(...(g.tint || [1, 1, 1]));
   post.u.uGrain.value = g.grain ?? 0.025; post.u.uVig.value = g.vig ?? 0.55; post.u.uBloom.value = g.bloom ?? 0.6; post.u.uRays.value = g.rays ?? 0;
   const sp = new THREE.Vector3();
+
+  // ---- Wetterlagen: weicher Übergang zwischen Nebel, Klar, Bewölkt, Regen, Gewitter, Schnee ----
+  const baseSun = sun.intensity, baseHemi = hemi.intensity, baseExp = post.u.uExp.value, baseRays = post.u.uRays.value;
+  const WXS = {
+    nebel: { fog: D.fog ?? 0.0012, cover: D.sky.cover ?? 0.3, sunK: 1, rays: baseRays, exp: 1, zen: D.sky.zen, hor: D.fogC ?? D.sky.hor, rain: 0, snow: 0, wet: 0, flash: 0 },
+    klar: { fog: 0.0011, cover: 0.12, sunK: 1.35, rays: 0.5, exp: 1, zen: 0x4a82c8, hor: 0xd6e4ee, rain: 0, snow: 0, wet: 0, flash: 0 },
+    bewoelkt: { fog: 0.003, cover: 0.88, sunK: 0.45, rays: 0, exp: 1.08, zen: 0x7a858f, hor: 0xc4c8cc, rain: 0, snow: 0, wet: 0, flash: 0 },
+    regen: { fog: 0.008, cover: 1, sunK: 0.25, rays: 0, exp: 1.18, zen: 0x4a525c, hor: 0x8a9298, rain: 1, snow: 0, wet: 1, flash: 0 },
+    gewitter: { fog: 0.006, cover: 1, sunK: 0.2, rays: 0, exp: 1.22, zen: 0x2e343c, hor: 0x5e666e, rain: 1, snow: 0, wet: 1, flash: 1 },
+    schnee: { fog: 0.009, cover: 0.9, sunK: 0.5, rays: 0, exp: 1.02, zen: 0x9aa6b2, hor: 0xe6eaee, rain: 0, snow: 1, wet: 0.3, flash: 0 },
+  };
+  const wcur = { ...WXS.nebel, zenC: lin(WXS.nebel.zen), horC: lin(WXS.nebel.hor) }; let wtgt = WXS.nebel;
+  const RN = 2600, rp = new Float32Array(RN * 6), rs = new Float32Array(RN * 3);
+  for (let i = 0; i < RN; i++) rs.set([(Math.random() - 0.5) * 60, Math.random() * 26, (Math.random() - 0.5) * 60], i * 3);
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  const rainM = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: lin(0xb8c4d0), transparent: true, opacity: 0, depthWrite: false })); rainM.frustumCulled = false; scene.add(rainM);
+  let snowP = null, flashT = -1, nextFlash = 0;
+  const fu = W.terrain.material.userData.fieldUniforms, fBase = fu ? Object.fromEntries(Object.entries(fu).filter(([, v]) => v.value && v.value.isColor).map(([k, v]) => [k, v.value.clone()])) : {};
+  const snowC = lin(0xf2f4f6), foliage = W.K.mat('foliageI', 0xffffff), roadM = W.road.material, roadBase = roadM.color.clone(), roadRough = roadM.roughness;
+  const tmpC = new THREE.Color();
+  function weatherStep(t, dt) {
+    const k = Math.min(1, dt * 1.2);
+    for (const key of ['fog', 'cover', 'sunK', 'rays', 'exp', 'rain', 'snow', 'wet', 'flash']) wcur[key] += (wtgt[key] - wcur[key]) * k;
+    wcur.zenC.lerp(tmpC.copy(lin(wtgt.zen)), k); wcur.horC.lerp(tmpC.copy(lin(wtgt.hor)), k);
+    scene.fog.density = wcur.fog; scene.fog.color.copy(wcur.horC);
+    const su = sky.material.uniforms; su.zen.value.copy(wcur.zenC); su.hor.value.copy(wcur.horC); su.cover.value = wcur.cover;
+    if (wcur.flash > 0.5 && t > nextFlash) { flashT = t; nextFlash = t + 3 + Math.random() * 6; }
+    const fl = flashT > 0 ? Math.max(0, 1 - (t - flashT) * 5) * (0.6 + 0.4 * Math.sin((t - flashT) * 55)) : 0;
+    sun.intensity = baseSun * wcur.sunK; hemi.intensity = baseHemi * (1 + fl * 3);
+    post.u.uRays.value = wcur.rays; post.u.uExp.value = baseExp * wcur.exp * (1 + fl * 0.8);
+    // Regen
+    rainM.material.opacity = wcur.rain * 0.5; rainM.visible = wcur.rain > 0.02;
+    if (rainM.visible) { for (let i = 0; i < RN; i++) { rs[i * 3 + 1] -= 24 * dt; if (rs[i * 3 + 1] < 0) rs[i * 3 + 1] += 26; const x = rs[i * 3] + cam.position.x, y = rs[i * 3 + 1] + cam.position.y - 10, z = rs[i * 3 + 2] + cam.position.z; rp.set([x, y, z, x + 0.12, y + 0.9, z + 0.08], i * 6); } rg.attributes.position.needsUpdate = true; }
+    // Schnee: Flocken, weiße Felder, bepuderte Bäume
+    if (wcur.snow > 0.02 && !snowP) snowP = particles(scene, 'snow', 0xffffff, 2200);
+    if (snowP) { snowP.visible = wcur.snow > 0.02; snowP.material.opacity = wcur.snow; if (snowP.visible) snowP.userData.update(t, cam); }
+    if (fu) for (const [key, c0] of Object.entries(fBase)) fu[key].value.copy(c0).lerp(snowC, wcur.snow * 0.97);
+    if (foliage.emissive) foliage.emissive.setScalar(wcur.snow * 0.75);
+    // nasse Straße
+    roadM.color.copy(roadBase).multiplyScalar(1 - wcur.wet * 0.4); roadM.roughness = roadRough - (roadRough - 0.3) * wcur.wet;
+  }
   const look = {
     W, scene, camera: cam, camMode: camMode || 'stil', camCut: false,
+    setWeather(name, instant) { wtgt = WXS[name] || WXS.nebel; look.weather = name; if (instant) { for (const key of ['fog', 'cover', 'sunK', 'rays', 'exp', 'rain', 'snow', 'wet', 'flash']) wcur[key] = wtgt[key]; wcur.zenC.copy(lin(wtgt.zen)); wcur.horC.copy(lin(wtgt.hor)); } },
+    gradient() { const r = W.route; return (r.at(W.s + 8).p.y - r.at(W.s - 8).p.y) / 16 * 100; },
     setCam(m) { look.camMode = m; look.camCut = true; cam.userData.init = false; },
     setRider(a) { const r = makeRider(W.K, riderOpts(a)); r.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.remove(W.rider); W.rider = r; scene.add(r); },
     update(t, dt) {
@@ -202,6 +253,7 @@ export function buildLook(renderer, D, av, camMode) {
       sky.position.copy(cam.position); sky.material.uniforms.time.value = t;
       if (parts) parts.userData.update(t, cam);
       sp.copy(sunDir).multiplyScalar(1000).add(cam.position).project(cam); post.u.sunPos.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+      weatherStep(t, dt);
       if (D.update) D.update(t, dt, W, post.u);
     },
     render(t) { post.render(scene, cam, t); },

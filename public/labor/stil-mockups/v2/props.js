@@ -16,7 +16,7 @@ function canvasTex(w, h, draw, K) {
 }
 
 // ---------- Rennrad mit Fahrerin ----------
-function lathe(prof, seg = 12) { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.translate(0, -0.5, 0); return g; }
+function lathe(prof, seg = 18) { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.translate(0, -0.5, 0); return g; }
 const kitTexCache = new Map();
 function jerseyTex(K, base, accent, style) {
   const key = base + '|' + accent + '|' + style + '|' + !!K.srgb;
@@ -102,32 +102,44 @@ export function makeRider(K, o = {}) {
   const bottle = part(cyl, mAcc, 0.028); const BOT_A = V(0, 0.42, -0.06), BOT_B = V(0, 0.57, -0.18);
 
   // ---- Fahrerin ----
-  const thighG = lathe([[0.075, 0], [0.088, 0.15], [0.084, 0.45], [0.066, 0.85], [0.058, 1]]);
+  const thighG = lathe([[0.08, 0], [0.093, 0.12], [0.095, 0.35], [0.084, 0.62], [0.066, 0.88], [0.058, 1]]);
   const calfG = lathe([[0.046, 0], [0.056, 0.12], [0.061, 0.3], [0.05, 0.55], [0.033, 0.85], [0.03, 1]]);
-  const upperG = lathe([[0.055, 0], [0.052, 0.4], [0.044, 1]]), foreG = lathe([[0.04, 0], [0.043, 0.25], [0.03, 1]]);
+  const upperG = lathe([[0.058, 0], [0.061, 0.15], [0.056, 0.45], [0.047, 0.8], [0.043, 1]]), foreG = lathe([[0.043, 0], [0.047, 0.2], [0.041, 0.5], [0.031, 0.9], [0.029, 1]]);
   const gripG = lathe([[0.061, 0], [0.061, 1]]), cuffG = lathe([[0.05, 0], [0.05, 1]]);
   const pelvis = ball(mShorts, 0.16, 0.12, 0.15);
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mJersey); torso.castShadow = true; g.add(torso);
+  // Rumpf als gedrehtes Profil: Hüfte, Taille, Brustkorb, Schultern (realistischere Silhouette)
+  const torso = new THREE.Mesh(lathe([[0.125, 0], [0.116, 0.2], [0.127, 0.45], [0.148, 0.68], [0.156, 0.8], [0.135, 0.92], [0.07, 1]], 24), mJersey); torso.castShadow = true; g.add(torso);
   const shoulders = ball(mSleeve, 0.2, 0.09, 0.12);
   const num = o.name ? new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.1), K.mat('sign', 0xffffff, { map: nameTex(K, o.name, o.nameColor ?? 0xffffff), transparent: true })) : new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.11), K.mat('sign', 0xffffff, { map: numberTex(K, o.number ?? 27) })); g.add(num);
   const neck = part(cyl, mSkin, 0.042);
   const headG = new THREE.Group(); g.add(headG); parent = headG;
   const head = ball(mSkin, 0.092, 0.1, 0.098);
-  const nose = ball(mSkin, 0.016, 0.022, 0.02); nose.position.set(0, -0.01, -0.095);
+  const nose = ball(mSkin, 0.014, 0.024, 0.022); nose.position.set(0, -0.012, -0.097); nose.rotation.x = 0.35;
+  const jaw = ball(mSkin, 0.074, 0.055, 0.08); jaw.position.set(0, -0.055, -0.022);
+  const chin = ball(mSkin, 0.03, 0.025, 0.03); chin.position.set(0, -0.085, -0.07);
+  for (const x of [-0.094, 0.094]) { const ear = ball(mSkin, 0.012, 0.028, 0.02); ear.position.set(x, -0.012, 0.012); }
   const helGeo = new THREE.LatheGeometry([[0.001, 0], [0.07, 0.02], [0.112, 0.08], [0.126, 0.15], [0.118, 0.22], [0.082, 0.29], [0.026, 0.335]].map(([r, y]) => new THREE.Vector2(r, y)), 18, 0, Math.PI);
   helGeo.rotateX(Math.PI / 2); helGeo.rotateZ(Math.PI / 2); helGeo.translate(0, 0, -0.14);
   const helmet = new THREE.Mesh(helGeo, mHelmet); helmet.castShadow = true; helmet.position.set(0, 0.02, 0); helmet.rotation.x = -0.12; headG.add(helmet);
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 6, -Math.PI / 2 - 1.0, 2.0, Math.PI / 2 - 0.2, 0.3), mVisor); visor.position.set(0, 0.008, -0.004); headG.add(visor);
+  // Sportbrille: gewölbte, verspiegelte Gläser mit schmalem Rahmen und Bügeln
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.106, 28, 6, -Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.13, 0.17), mVisor); visor.position.set(0, 0.008, -0.006); headG.add(visor);
+  const gFrame = new THREE.Mesh(new THREE.TorusGeometry(0.106, 0.004, 4, 28, 1.9), mDark); gFrame.rotation.set(-Math.PI / 2, 0, -Math.PI / 2 - 0.95 + Math.PI); gFrame.position.set(0, 0.024, -0.006); headG.add(gFrame);
+  for (const x of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.09), mDark); arm.position.set(x * 0.1, 0.01, 0.035); headG.add(arm);
+    const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 0.1, 0.05, 0.0), V(x * 0.098, -0.04, 0.0), V(x * 0.06, -0.1, -0.03), V(0, -0.11, -0.04)]), 8, 0.004, 4), mDark); headG.add(strap); }
   const mouth = new THREE.Mesh(ballGeo, K.mat('mouth', 0x7a3a32)); mouth.scale.set(0.026, 0.007, 0.012); mouth.position.set(0, -0.052, -0.09); headG.add(mouth);
   const tail = new THREE.Group(); const mHair = K.mat('hair', o.hairColor); const tb = new THREE.Mesh(ballGeo, mHair); tb.scale.set(0.035, 0.035, o.hair === 'lang' ? 0.12 : 0.07); tb.position.z = o.hair === 'lang' ? 0.08 : 0.04; tail.add(tb); tail.visible = o.hair !== 'kurz';
   if (o.hair === 'kurz') { const nape = new THREE.Mesh(ballGeo, mHair); nape.scale.set(0.085, 0.05, 0.06); nape.position.set(0, -0.035, 0.055); headG.add(nape); }
   if (o.beard) { const b = new THREE.Mesh(ballGeo, mHair); b.scale.set(0.07, 0.045, 0.06); b.position.set(0, -0.06, -0.06); headG.add(b); } tail.position.set(0, -0.03, 0.1); headG.add(tail);
   parent = g;
   const upper = [part(upperG, mSleeve), part(upperG, mSleeve)], cuff = [part(cuffG, mAcc), part(cuffG, mAcc)], fore = [part(foreG, mSkin), part(foreG, mSkin)];
-  const elbow = [ball(mSkin, 0.04), ball(mSkin, 0.04)], hand = [ball(K.mat('glove'), 0.036, 0.03, 0.045), ball(K.mat('glove'), 0.036, 0.03, 0.045)];
+  const elbow = [ball(mSkin, 0.043), ball(mSkin, 0.043)], hand = [ball(K.mat('glove'), 0.032, 0.03, 0.05), ball(K.mat('glove'), 0.032, 0.03, 0.05)];
+  hand.forEach(h => { const f = new THREE.Mesh(ballGeo, K.mat('glove')); f.scale.set(0.9, 0.7, 0.55); f.position.set(0, -0.6, -0.55); h.add(f); const th = new THREE.Mesh(ballGeo, K.mat('glove')); th.scale.set(0.35, 0.35, 0.6); th.position.set(0.7, 0.1, -0.4); h.add(th); });
   const thigh = [part(thighG, mShorts), part(thighG, mShorts)], grip = [part(gripG, mAcc), part(gripG, mAcc)], calf = [part(calfG, mSkin), part(calfG, mSkin)];
   const knee = [ball(mSkin, 0.056), ball(mSkin, 0.056)], sock = [part(cyl, mSock, 0.034), part(cyl, mSock, 0.034)];
-  const shoe = [ball(mShoe, 0.046, 0.04, 0.125), ball(mShoe, 0.046, 0.04, 0.125)];
+  const mkShoe = () => { const sg = new THREE.Group(); const up = new THREE.Mesh(ballGeo, mShoe); up.scale.set(0.045, 0.042, 0.125); up.position.y = 0.012; up.castShadow = true; sg.add(up);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.018, 0.255), mDark); sole.position.y = -0.022; sg.add(sole); const cl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.07), K.mat('bikeAccent', o.accent ?? aC)); cl.position.set(0, -0.036, -0.02); sg.add(cl);
+    const strapS = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.01, 0.03), mDark); strapS.position.set(0, 0.05, -0.03); sg.add(strapS); g.add(sg); return sg; };
+  const shoe = [mkShoe(), mkShoe()];
   const crank = [part(cyl, mDark, 0.012), part(cyl, mDark, 0.012)];
   const L1 = 0.44, L2 = 0.45, AU = 0.3, AF = 0.29, back = V(0, 0, 0), spine = V(0, 0, 0);
   // Punkt am Rad mitkippen (das Rad schaukelt im Wiegetritt um den Aufstandspunkt)
@@ -156,7 +168,7 @@ export function makeRider(K, o = {}) {
     sh.lerp(V(0, 0.99, -0.42), tuck).lerp(V(0, 1.44, -0.1), cheer);
     pelvis.position.copy(hip);
     spine.subVectors(sh, hip); const sl = spine.length(); spine.divideScalar(sl);
-    torso.position.copy(hip).addScaledVector(spine, sl * 0.5); torso.quaternion.setFromUnitVectors(UP, spine); torso.scale.set(0.19, sl * 0.6, 0.135);
+    torso.position.copy(hip).addScaledVector(spine, sl * 0.53); torso.quaternion.setFromUnitVectors(UP, spine); torso.scale.set(1.25, sl * 1.06, 0.82);
     shoulders.position.copy(sh).addScaledVector(spine, -0.04); shoulders.quaternion.copy(torso.quaternion);
     back.set(0, -spine.z, spine.y).normalize();
     num.position.copy(hip).addScaledVector(spine, sl * 0.38).addScaledVector(back, 0.136); num.quaternion.setFromUnitVectors(V(0, 0, 1), back);
@@ -330,6 +342,7 @@ export function makeMaypole(K) {
 
 // ---------- Bäume (instanziert) ----------
 export function treeGeometries(K) {
+  if (K.treeGeo) return K.treeGeo(K);
   const leaf = new THREE.IcosahedronGeometry(1, K.round ? 2 : 1);
   const lp = leaf.attributes.position;
   for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i), z = lp.getZ(i); const f = 1 + 0.16 * Math.sin(x * 5.1 + z * 2.3) * Math.cos(y * 4.2) + 0.06 * Math.sin(z * 9 + x); lp.setXYZ(i, x * f, y * f * 0.92, z * f); }
