@@ -544,11 +544,12 @@ function musicLabel() { const b = $('#musicBtn'); if (b) { b.classList.toggle('s
 
 // Gegenverkehr: einige Autos kommen auf der linken Spur entgegen (50 km/h im Ort, sonst 70 bis 100)
 const traffic = []; const trafficG = new T.Group(); scene.add(trafficG);
-const TRAFFIC_TYPES = ['limo', 'kombi', 'klein', 'lkw', 'suv', 'sport', 'bus', 'kombi', 'traktor', 'klein', 'limo', 'lkw'], TRACTOR_COLS = [0x2e7d32, 0xb71c1c, 0x1b5e20, 0xc62828];
+// weniger Gegenverkehr (Kevin, 07.12.2026: „weniger Autos“)
+const TRAFFIC_TYPES = ['limo', 'kombi', 'traktor', 'klein', 'lkw'], TRACTOR_COLS = [0x2e7d32, 0xb71c1c, 0x1b5e20, 0xc62828];
 function initTraffic() { for (let i = 0; i < TRAFFIC_TYPES.length; i++) { const k = TRAFFIC_TYPES[i], grp = new T.Group(); const b = new T.Mesh(CAR_TYPES[k].geoBody, new T.MeshPhysicalMaterial({ color: lin(k === 'traktor' ? TRACTOR_COLS[i % 4] : k === 'lkw' ? [0xf2f2f2, 0x1565c0, 0xd84315][i % 3] : CAR_COLS[(i * 5) % CAR_COLS.length]), vertexColors: true, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 })); const pp = new T.Mesh(CAR_TYPES[k].geoParts, MAT.treeV);
   const gl = new T.Mesh(CAR_TYPES[k].geoGlass, MAT_CARGLASS); b.castShadow = pp.castShadow = true; grp.add(b); grp.add(pp); grp.add(gl); trafficG.add(grp); traffic.push({ g: grp, s: -1, v: 20, k }); } }
 function updateTraffic(dt, sp) { traffic.forEach((t, i) => {
-  if (t.s < 0 || t.s < sp - 300 || t.s > sp + 2600) { t.s = sp + 400 + i * 200 + Math.random() * 200; if (t.s > LEN - 20) t.s = -1; }
+  if (t.s < 0 || t.s < sp - 300 || t.s > sp + 2600) { t.s = sp + 400 + i * 520 + Math.random() * 300; if (t.s > LEN - 20) t.s = -1; }
   if (t.s < 0) { t.g.visible = false; return; } const tw = townAt(t.s / 1000), vt = t.k === 'traktor' ? 7.5 : t.k === 'lkw' ? (tw ? 12.5 : 19) : tw ? 13.9 : 20 + (i % 4) * 2.5; t.v += (vt - t.v) * Math.min(1, dt * 0.5); t.s -= t.v * dt;
   const p = vehPos(t.s, -1), q = vehPos(t.s - 3, -1); t.g.visible = true; t.g.position.set(p.x - O.x, p.y + 0.3, p.z - O.z); t.g.rotation.order = 'YXZ'; t.g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z); t.g.rotation.x = Math.atan(gradeAt(t.s));
 }); }
@@ -617,11 +618,12 @@ function hMesh(si, off) { if (!TM.H) return null; const r = (si - TM.s0) / TM.RS
   return fk + fr <= 1 ? h00 + fk * (h01 - h00) + fr * (h10 - h00) : h11 + (1 - fk) * (h10 - h11) + (1 - fr) * (h01 - h11); }
 // Raster über die Dreiecke des sichtbaren Geländes (Zellen 25 m): exakte Bodenhöhe an jeder Position
 const GR = { cells: new Map(), P: null, I: null }, GC = 25, gkey = (i, j) => i * 100003 + j;
-function buildGroundGrid(P, I) { GR.cells = new Map(); GR.P = P; GR.I = I;
-  for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+function* buildGroundGrid(P, I) { const cells = new Map();
+  for (let t = 0; t < I.length; t += 3) { if (t % 6000 === 5997) yield; const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
     const x0 = Math.floor(Math.min(P[a], P[b], P[c]) / GC), x1 = Math.floor(Math.max(P[a], P[b], P[c]) / GC), z0 = Math.floor(Math.min(P[a + 2], P[b + 2], P[c + 2]) / GC), z1 = Math.floor(Math.max(P[a + 2], P[b + 2], P[c + 2]) / GC);
     if ((x1 - x0 + 1) * (z1 - z0 + 1) > 600) continue;
-    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = gkey(i, j); let L = GR.cells.get(k); if (!L) GR.cells.set(k, L = []); L.push(t); } } }
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = gkey(i, j); let L = cells.get(k); if (!L) cells.set(k, L = []); L.push(t); } }
+  GR.cells = cells; GR.P = P; GR.I = I; }
 function groundAt(x, z) { const L = GR.cells.get(gkey(Math.floor(x / GC), Math.floor(z / GC))); if (!L) return null; const P = GR.P, I = GR.I;
   for (const t of L) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, x1 = P[a], z1 = P[a + 2], x2 = P[b], z2 = P[b + 2], x3 = P[c], z3 = P[c + 2];
     const d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(d) < 1e-9) continue; const l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / d, l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / d, l3 = 1 - l1 - l2;
@@ -655,7 +657,7 @@ function* chunkGen(s) {
   // Gegen Falten in engen Kurven: jede Spalte muss vorwärts laufen und darf nicht über einen anderen Teil der Straße geraten
   const pvx = new Float64Array(cols), pvz = new Float64Array(cols);
   for (let r = 0; r < rows; r++) {
-    if ((r & 15) === 15) yield;
+    if ((r & 7) === 7) yield;
     const si = s0 + r * RS, c = at(si);
     for (let k = 0; k < cols; k++) {
       const off = OFF[k], d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)); let x = c.x - d.z * off, z = c.z + d.x * off;
@@ -673,17 +675,19 @@ function* chunkGen(s) {
   for (let r = 0; r < rows - 1; r++) for (let k = 0; k < cols - 1; k++) { const a = r * cols + k, b = a + 1, c = a + cols, d = c + 1; idx.push(a, b, c, b, d, c); }
   const uv = new Float32Array(rows * cols * 2); for (let i = 0; i < rows * cols; i++) { uv[i * 2] = pos[i * 3] / 7; uv[i * 2 + 1] = pos[i * 3 + 2] / 7; }
   TM.s0 = s0; TM.rows = rows; TM.RS = RS; TM.H = new Float32Array(rows * cols); for (let i = 0; i < rows * cols; i++) TM.H[i] = pos[i * 3 + 1];
-  buildGroundGrid(pos, idx);
+  yield;
+  yield* buildGroundGrid(pos, idx);
   yield;
   // Liegt ein Geländedreieck einer anderen Reihe über der Straße (Route kommt sich selbst nahe), wird es unter die Fahrbahn gezogen
-  for (let pass = 0; pass < 2; pass++) { let changed = false;
-    for (let si = s0; si <= s1; si += 4) { const c = at(si), d = dirAt(si), rowE = (si - s0) / RS;
+  for (let pass = 0, ny = 0; pass < 2; pass++) { let changed = false;
+    for (let si = s0; si <= s1; si += 4) { if (++ny % 120 === 0) yield; const c = at(si), d = dirAt(si), rowE = (si - s0) / RS;
       for (const o of [-5, -2.5, 0, 2.5, 5]) { const x = c.x - d.z * o, z = c.z + d.x * o, L = GR.cells.get(gkey(Math.floor(x / GC), Math.floor(z / GC))); if (!L) continue;
         for (const t of L) { const row = Math.floor(idx[t] / cols); if (Math.abs(row - rowE) < 4) continue; const a = idx[t] * 3, b = idx[t + 1] * 3, e = idx[t + 2] * 3;
           const x1 = pos[a], z1 = pos[a + 2], x2 = pos[b], z2 = pos[b + 2], x3 = pos[e], z3 = pos[e + 2], dn = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(dn) < 1e-9) continue;
           const l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / dn, l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / dn; if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
           for (const v of [a, b, e]) if (pos[v + 1] > c.y - 1.5) { pos[v + 1] = c.y - 1.5; changed = true; } } } }
     if (!changed) break; yield; }
+  yield;
   const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(clr, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
   const tm = new T.Mesh(tg, MAT.terrain); tm.receiveShadow = true; chunk.add(tm);
   yield;
@@ -691,9 +695,10 @@ function* chunkGen(s) {
   const strip = (w0, w1, dy, step, keep) => { const p = [], ix = [], uv = []; let n = 0; for (let si = s0; si <= s1; si += step) { const c = at(si), d = dirAt(si); if (keep && !keep(si)) { n = 0; continue; }
       p.push(c.x - d.z * w0, c.y + dy, c.z + d.x * w0, c.x - d.z * w1, c.y + dy, c.z + d.x * w1); uv.push(0, si / 5, (w1 - w0) / 5, si / 5); const m = p.length / 3; if (n > 0) ix.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); n++; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  yield;
   const rd = new T.Mesh(strip(-3.4, 3.4, 0.28, 4, si => !RBS.some(r => Math.abs(si - r.s) < r.R + 3)), MAT.road); rd.receiveShadow = true; chunk.add(rd);
-  for (const [a, b] of [[-4.4, -3.4], [3.4, 4.4]]) { const sh = new T.Mesh(strip(a, b, 0.2, 4, si => !townAt(si / 1000) && !onBridge(si) && !RBS.some(r => Math.abs(si - r.s) < r.R + 6)), MAT.shoulder); sh.receiveShadow = true; chunk.add(sh); }
-  for (const [a, b] of [[-6.2, -3.4], [3.4, 6.2]]) { const sw = new T.Mesh(strip(a, b, 0.42, 4, si => !!townAt(si / 1000) && !onBridge(si) && !RBS.some(r => Math.abs(si - r.s) < r.R + 6)), lam(0xb9b5ac, { map: TEX.gravel })); sw.receiveShadow = true; chunk.add(sw); }
+  for (const [a, b] of [[-4.4, -3.4], [3.4, 4.4]]) { const sh = new T.Mesh(strip(a, b, 0.2, 4, si => !townAt(si / 1000) && !onBridge(si) && !RBS.some(r => Math.abs(si - r.s) < r.R + 6)), MAT.shoulder); sh.receiveShadow = true; chunk.add(sh); yield; }
+  for (const [a, b] of [[-6.2, -3.4], [3.4, 6.2]]) { const sw = new T.Mesh(strip(a, b, 0.42, 4, si => !!townAt(si / 1000) && !onBridge(si) && !RBS.some(r => Math.abs(si - r.s) < r.R + 6)), lam(0xb9b5ac, { map: TEX.gravel })); sw.receiveShadow = true; chunk.add(sw); yield; }
   yield;
   const lampP = [], lampH = [], poles = [], wires = [];
   for (let si = Math.ceil(s0 / 32) * 32; si < s1; si += 32) { if (!townAt(si / 1000)) continue; const c = at(si), d = dirAt(si), sd = (Math.round(si / 32) % 2 ? 1 : -1) * 5.8, x = c.x - d.z * sd, z = c.z + d.x * sd;
@@ -771,8 +776,8 @@ function* chunkGen(s) {
   const place = (si, off, kind, front) => { if (nearBridge(si) || si > LEN - 25 || si < 0) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; if (roadNear(x, z, Math.min(Math.abs(off), 13) - 2)) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
     const id = kind === 'stadt' ? (front ? (rnd() < 0.55 ? 'buerger' : 'buerger2') : (rnd() < 0.25 ? 'block' : rnd() < 0.5 ? 'buerger' : 'buerger2')) : (kind === 'hof' || rnd() < 0.62 ? (rnd() < 0.5 ? 'bauer' : 'bauer2') : 'efh'), ks = kind === 'stadt' ? 1 : 0.92 + rnd() * 0.14, hw = TPL[id].hw * ks;
     { const hd = TPL[id].d * ks / 2 + (id === 'efh' ? 7 : 0), cr = Math.cos(r), sr = Math.sin(r); for (const [ax, az] of [[hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd], [0, 0]]) { const cx = x + ax * cr + az * sr, cz = z - ax * sr + az * cr; if (roadNear(cx, cz, 7)) return; } }
-    if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; if (rnd() < (kind === 'stadt' ? 0.75 : 0.45)) shopFront(chunk, x + tx * (hw + 0.05), h - 0.2, z + tz * (hw + 0.05), tx, tz, dp, shopK++);
-      if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z) + (off < 0 ? Math.PI : 0), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
+    if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; rnd(); // keine Läden mehr (Kevin, 07.12.2026: „keine Geschäfte“); Zufallsfolge bleibt gleich
+      if (rnd() < 0.14 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z) + (off < 0 ? Math.PI : 0), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     HT[id].push({ x, y: h - 0.45, z, r, sx: ks, sy: kind === 'stadt' ? 0.9 + rnd() * 0.25 : ks, sz: ks, c: kind === 'stadt' ? PASTEL[Math.floor(rnd() * PASTEL.length)] : WALLW[Math.floor(rnd() * WALLW.length)] });
     if (kind !== 'stadt') { const w = hw * 2;
       if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = TH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
@@ -787,11 +792,11 @@ function* chunkGen(s) {
           for (const lz of [-0.6, 0.6]) cowLegs.push({ x: cx + sn * lz, y: ch - 0.05, z: cz + cs2 * lz, r: cr, sx: 0.55, sy: 0.8, sz: 0.14, c: 0x3a2a1c }); } } } };
   for (const tw of TOWNS) { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000, LEN - 30); if (a >= b) continue; yield; seed = Math.floor(tw.a * 100);
     const step = tw.type === 'stadt' ? 15 : tw.type === 'ort' ? 19 : 24, depth = tw.type === 'stadt' ? 5 : tw.type === 'ort' ? 3 : 2, kind = tw.type === 'stadt' ? 'stadt' : 'dorf';
-    for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? (tw.type === 'dorf' ? 18 + rnd() * 4 : 13.5) : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); }
+    for (let si = a, ny = 0; si < b; si += step) { if (++ny % 6 === 0) yield; for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? (tw.type === 'dorf' ? 18 + rnd() * 4 : 13.5) : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); } }
     const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, TH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1));
       if (tw.type !== 'stadt') { const mx = c.x + d.z * 16, mz = c.z - d.x * 16; maypole(chunk, mx, TH(mx, mz, ck, -16, c.y), mz); } }
-    // Tankstelle vor dem Ort (rechts), Supermarkt am Ortsrand gegenüber (nur größere Orte)
-    if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 18)) gasStation(chunk, x, lotH(x, z, 18) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
+    // (früher: Tankstelle vor dem Ort, Supermarkt am Ortsrand)
+    if (false && tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; // Tankstelle und Supermarkt entfallen (Kevin: „keine Geschäfte“) if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 18)) gasStation(chunk, x, lotH(x, z, 18) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
       const sm = Math.min(tw.b * 1000, LEN) - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 30)) supermarket(chunk, x, lotH(x, z, 30) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } }
   if (s0 <= 20) chunk.add(gantry(18, 'START', 'Etappe ' + (CUR + 1) + ' · ' + STAGE.from + ' → ' + STAGE.to, '#1b8fb8'));
   if (s1 >= LEN - 20) chunk.add(gantry(LEN - 12, 'ZIEL', STAGE.to + ' · Etappe ' + (CUR + 1) + ' geschafft', '#d0021b'));
@@ -827,7 +832,8 @@ function* chunkGen(s) {
 }
 // Fertigen Abschnitt einsetzen: alten entfernen, Ursprung verschieben, Kamera mitverschieben (kein Wegrutschen)
 function swapChunk(res) {
-  if (chunk) { world.remove(chunk); disposeGroup(chunk); }
+  // Alten Abschnitt erst nach ein paar Bildern freigeben: sonst verwirft three.js die gemeinsamen Shader und muss sie neu übersetzen (Ruckler)
+  if (chunk) { const old = chunk; world.remove(old); setTimeout(() => disposeGroup(old), 1500); }
   const dx = O.x - res.O.x, dz = O.z - res.O.z; camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz;
   chunk = res.g; chunkS = res.s; O = res.O; world.position.set(-O.x, 0, -O.z); farY = res.farY;
   LK.forEach((L, i) => { if (L.mesh) L.mesh.visible = res.lakeVis[i]; if (L.extra) L.extra.visible = res.lakeVis[i]; });
@@ -1125,4 +1131,4 @@ if (QS.get('autostart')) { music.want = false; setTimeout(start, 300); } // Labo
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { KINO, CS, traffic, WX, applyWeather, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { KINO, CS, traffic, WX, applyWeather, dbg: { chunkGen, at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
