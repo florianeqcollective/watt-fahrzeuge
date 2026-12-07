@@ -1,0 +1,167 @@
+// Gegenwind im Rennen (Idee I-08), Darstellung und Ton. Die Regeln laufen in race.js mit gegenwind.js.
+// Eigene Sicht: Challenge-Karte; im Sturm Gewitterwolke mit Gesicht vor dir (lacht, dann pustet sie), Comic-Wind, angedeuteter Regen,
+// Blitze, dunkleres Bild, Fahrzeug wird ein Stück zurückgedrückt (fährt weiter), Widerstand am Trainer (FTMS-Simulation, falls mit Steuerung gekoppelt).
+// Andere: kleine Regenwolke über Getroffenen, fliegende Sturmwolke vom Auslöser zu den Zielen.
+import { stormLevel, stormGrade, inBand, bandText, GW } from './gegenwind.js';
+import { Sfx } from './storm-sfx.js';
+import { miniCloud, evilCloud, drawWind } from './storm-fx.js';
+import { glowTex } from './vehicles.js';
+const T = window.THREE;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmt = x => x.toFixed(1).replace('.', ',');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const CSS = `
+#gwHud{position:fixed;inset:0;pointer-events:none;z-index:58;font-family:system-ui,sans-serif}
+#gwBg{position:absolute;inset:0;pointer-events:none}
+#gwBg .tint{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(30,8,60,.25) 30%,rgba(40,0,80,.7) 100%);opacity:0;transition:opacity .5s}
+#gwBg .flash{position:absolute;inset:0;background:#e8e4ff;opacity:0}
+#gwBg canvas{position:absolute;inset:0;width:100%;height:100%}
+#gwHud .tint{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(30,8,60,.25) 30%,rgba(40,0,80,.7) 100%);opacity:0;transition:opacity .5s}
+#gwHud .flash{position:absolute;inset:0;background:#e8e4ff;opacity:0}
+#gwHud canvas{position:absolute;inset:0;width:100%;height:100%}
+#gwHud .card{position:absolute;left:50%;top:max(19vh,calc(150px*var(--u,1)));transform:translateX(-50%) scale(0);transform-origin:50% 0;width:min(440px,80vw);background:linear-gradient(180deg,#2a0d4a,#140a2c);border:3px solid #07030f;border-radius:14px;padding:9px 14px 11px;color:#fff;box-shadow:0 0 0 2px #ffd21f inset,5px 5px 0 #07030f,0 0 30px rgba(255,210,31,.35);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+#gwHud .card.on{transform:translateX(-50%) scale(1)}
+#gwHud .card.good{box-shadow:0 0 0 2px #c6ff3d inset,5px 5px 0 #07030f,0 0 30px rgba(198,255,61,.4)}
+#gwHud .card.bad{box-shadow:0 0 0 2px #ff4a4a inset,5px 5px 0 #07030f,0 0 30px rgba(255,74,74,.4)}
+#gwHud .t{color:#ffd21f;font-weight:800;font-size:13px;letter-spacing:1px}
+#gwHud .cw{display:flex;gap:12px;align-items:center}
+#gwHud .ring{flex:none;position:relative;width:70px;height:70px}#gwHud .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#gwHud .ring .n{position:absolute;inset:0;display:grid;place-items:center;font:italic 900 25px system-ui;text-shadow:2px 2px 0 #000}
+#gwHud .pct{font:400 30px/1 "Faster One",Impact,sans-serif;color:#ffd21f;text-shadow:3px 3px 0 #000}
+#gwHud .big{font-weight:800;font-size:17px;text-shadow:2px 2px 0 #000}
+#gwHud .sub{color:#c8c0ee;font-size:12px;font-weight:600}
+#gwHud .ico{font-size:38px}
+#gwHud .bar{position:relative;height:8px;background:#1d1740;border:1.5px solid #000;border-radius:6px;margin-top:4px;overflow:hidden}#gwHud .bar i{position:absolute;left:0;top:0;bottom:0;background:#ff2e9a}
+#gwHud .storm{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%) scale(0);text-align:center;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+#gwHud .storm.on{transform:translate(-50%,-50%) scale(1)}
+#gwHud .storm b{display:block;font:400 clamp(40px,8vw,96px) "Faster One",Impact,sans-serif;color:#fff;text-shadow:0 0 24px #b04aff,5px 5px 0 #000}
+#gwHud .storm span{font-weight:800;font-size:clamp(15px,2vw,22px);color:#ffd21f;text-shadow:2px 2px 0 #000}
+#gwHud .bub{position:absolute;left:0;top:0;transform:translate(-90%,-100%) scale(0);background:#fff;color:#12061f;border:3px solid #000;border-radius:18px;padding:4px 16px;font:400 clamp(20px,3vw,36px) "Faster One",Impact,sans-serif;box-shadow:4px 4px 0 #000;transition:transform .25s cubic-bezier(.3,1.6,.5,1);white-space:nowrap}
+#gwHud .bub.on{transform:translate(-90%,-100%) scale(1) rotate(-4deg)}
+#gwHud .bub::after{content:"";position:absolute;left:82%;bottom:-14px;border:9px solid transparent;border-top:12px solid #000}
+#gwHud .res{position:absolute;left:50%;bottom:calc(120px*var(--u,1));transform:translateX(-50%);width:260px;background:rgba(5,3,18,.85);border:2px solid #000;border-radius:10px;padding:6px 10px;color:#fff;font-weight:800;font-size:13px;box-shadow:3px 3px 0 #000;display:none}
+#gwHud .res.on{display:block}#gwHud .res .bar i{background:linear-gradient(90deg,#8a4aff,#ff2e9a)}
+#gwHud .res small{display:block;color:#c8c0ee;font-weight:600;font-size:11px}`;
+
+const ring = (frac, col, num) => `<div class="ring"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="31" fill="rgba(0,0,0,.45)" stroke="#000" stroke-width="10"/><circle cx="37" cy="37" r="31" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(194.8 * clamp(frac, 0, 1)).toFixed(1)} 999"/></svg><div class="n">${num}</div></div>`;
+const ICO = { sprint: '⚡', steady: '🎯', easy: '🍃' }, HINT = { sprint: 'Volle Kraft!', steady: 'Gleichmäßig, nicht drüber!', easy: 'Locker rollen, nicht aufhören!' };
+
+export class GwRace {
+  constructor(scene, camera) {
+    this.scene = scene; this.camera = camera; this.on = false;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const h = document.createElement('div'); h.id = 'gwHud'; h.style.display = 'none';
+    // Hintergrund (Tönung, Wind, Blitz) liegt unter der Rennanzeige, Karten und Banner darüber
+    const bg = document.createElement('div'); bg.id = 'gwBg'; bg.style.display = 'none'; bg.innerHTML = '<div class="tint"></div><canvas></canvas><div class="flash"></div>';
+    const hudEl = document.getElementById('hud'); (hudEl ? hudEl.parentNode : document.body).insertBefore(bg, hudEl || null); this.bg = bg;
+    h.innerHTML = '<div class="card"></div><div class="storm"><b>STURM!</b><span></span></div><div class="bub">MUAHAHA!</div><div class="res"><div class="rt"></div><div class="bar"><i></i></div><small></small></div>';
+    document.body.appendChild(h); this.el = h; const q = s => h.querySelector(s);
+    this.d = { tint: bg.querySelector('.tint'), flashD: bg.querySelector('.flash'), cv: bg.querySelector('canvas'), card: q('.card'), storm: q('.storm'), stormS: q('.storm span'), bub: q('.bub'), res: q('.res'), resT: q('.rt'), resB: q('.res .bar i'), resS: q('.res small') };
+    // 3D: große Wolke, angedeuteter Regen, Papierfetzen im Wind, Blitz, fliegende Sturmwolken
+    this.evil = evilCloud(); this.evil.g.visible = false; scene.add(this.evil.g);
+    const N = 320; this.rp = new Float32Array(N * 6); this.drops = Array.from({ length: N }, () => [Math.random() * 50 - 25, Math.random() * 20, Math.random() * 50 - 25]);
+    this.rain = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(this.rp, 3)), new T.LineBasicMaterial({ color: 0xb8c4ff, transparent: true, opacity: 0, fog: false })); this.rain.frustumCulled = false; this.rain.visible = false; scene.add(this.rain);
+    this.debris = new T.Group(); this.debris.visible = false; scene.add(this.debris);
+    this.bits = Array.from({ length: 26 }, (_, i) => { const m = new T.Mesh(new T.PlaneGeometry(0.35, 0.22), new T.MeshBasicMaterial({ color: [0xff2e9a, 0x48e8ff, 0xffe14a, 0xc6ff3d][i % 4], side: T.DoubleSide, fog: false })); this.debris.add(m); return { m, u: Math.random(), spd: 0.7 + Math.random() * 0.6, ex: 0, ey: 0, sp: Math.random() * 10 }; });
+    this.bp = new Float32Array(16 * 3); this.bolt = new T.Line(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(this.bp, 3)), new T.LineBasicMaterial({ color: 0xffffff, fog: false })); this.bolt.frustumCulled = false; this.bolt.visible = false; scene.add(this.bolt);
+    this.shotG = new T.Group(); scene.add(this.shotG);
+    this.flash = 0; this.simT = 0; this.simLast = null; this.card = null; this.laughAt = -99;
+  }
+  // Rennen beginnt: nur mit race.gwOn aktiv
+  attach(race, rigs, player, trainer, toast) {
+    this.detach(); if (!race.gwOn) return;
+    this.race = race; this.rigs = rigs; this.player = player; this.trainer = trainer; this.on = true; this.el.style.display = 'block'; this.bg.style.display = 'block';
+    this.minis = {}; for (const r of race.R) { const m = miniCloud(); m.position.set(0, 4.8, 0); rigs[r.id].root.add(m); this.minis[r.id] = m; }
+    const sc = this.scene; this.base = { fog: sc.fog ? { c: sc.fog.color.clone(), n: sc.fog.near, f: sc.fog.far } : null, hemi: null };
+    sc.traverse(o => { if (o.isHemisphereLight && !this.base.hemi) this.base.hemi = { o, i: o.intensity }; });
+    if (trainer.connected && !trainer.cp) toast && toast('Gegenwind auf Yas Marina: Den Widerstand spürst du nur, wenn der Trainer mit Steuerung gekoppelt ist (Trainer-Bildschirm, „FTMS mit Steuerung“).');
+    else if (trainer.connected && trainer.cp) trainer.setSim(0, 0);
+    // Shader schon jetzt übersetzen, sonst stockt das Bild beim ersten Sturm
+    this.warm = true;
+  }
+  detach() {
+    if (!this.on) return; this.on = false; this.el.style.display = 'none'; this.bg.style.display = 'none';
+    for (const id in this.minis) { const m = this.minis[id]; if (m.parent) m.parent.remove(m); } this.minis = {};
+    this.evil.g.visible = this.rain.visible = this.debris.visible = this.bolt.visible = false; this.shotG.children.forEach(c => (c.visible = false));
+    this.restoreLook(); Sfx.windStop(); if (this.trainer && this.trainer.connected && this.trainer.cp && this.simLast) this.trainer.setSim(0, 0); this.simLast = null; this.race = null;
+  }
+  restoreLook() { const b = this.base; if (!b) return; if (b.fog && this.scene.fog) { this.scene.fog.color.copy(b.fog.c); this.scene.fog.near = b.fog.n; this.scene.fog.far = b.fog.f; } if (b.hemi) b.hemi.o.intensity = b.hemi.i; }
+  // Ereignisse aus race.js: Ton und Karten
+  event(e) {
+    if (!this.on || !e.kind.startsWith('gw-')) return; const me = e.who === this.player, t = this.race.t;
+    if (e.kind === 'gw-offer' && me) Sfx.jingle();
+    else if (e.kind === 'gw-expire' && me) { Sfx.fail(); this.card = { kind: 'bad', until: t + 3, ico: '⌛', t: 'ZU SPÄT', big: 'Challenge verfallen', sub: 'Die nächste kommt zufällig.' }; }
+    else if (e.kind === 'gw-fail' && me) { Sfx.fail(); this.card = { kind: 'bad', until: t + 3.5, ico: '💨', t: 'PUFFER AUFGEBRAUCHT', big: 'Kein Sturm diesmal', sub: 'Nächste Chance kommt zufällig, frühestens in 60 s.' }; }
+    else if (e.kind === 'gw-success') { if (me) { Sfx.success(); const tg = e.data.targets; this.card = tg.length ? { kind: 'good', until: t + 4, ico: '🌪️', t: 'GESCHAFFT', big: 'Sturm ist unterwegs!', sub: 'Trifft: ' + tg.map(q => q.name).join(', ') } : { kind: 'good', until: t + 4, ico: '🏁', t: 'GESCHAFFT', big: 'Niemand mehr vor dir', sub: 'Du hast alle überholt, der Sturm verpufft.' }; } if (e.data.targets.length) Sfx.whoosh(); }
+    else if (e.kind === 'gw-hit' && me) { this.laughAt = t; this.flash = 1; Sfx.laugh(); Sfx.thunder(0.9); }
+  }
+  // Pro Bild vor dem Zeichnen (nach Kamera): Effekte setzen, Fahrzeuge im Sturm zurückdrücken
+  frame(dt, renderer) {
+    if (!this.on) return; const R = this.race, P = this.player, t = R.t, cam = this.camera;
+    const lvOf = r => (R.inStorm(r) ? stormLevel(t - r.stormStart) : 0), k = lvOf(P), stT = t - P.stormStart;
+    // Fahrzeuge im Sturm: in Böen zurück und leicht seitlich, Nase hoch; Regenwolke über den anderen
+    for (const r of R.R) {
+      const rig = this.rigs[r.id], lv = lvOf(r), m = this.minis[r.id]; if (!rig) continue;
+      if (m) { m.visible = lv > 0 && r !== P; if (m.visible) { m.position.y = 4.8 + Math.sin(t * 3 + r.num) * 0.15; const a = m.userData.rain.geometry.attributes.position; for (let i = 0; i < a.count; i += 2) { let y = a.getY(i) - dt * 6; if (y < -3.2) y = -0.6; a.setY(i, y); a.setY(i + 1, y - 0.6); } a.needsUpdate = true; } }
+      if (lv > 0) { const yaw = rig.root.rotation.y, back = lv * (1.0 + 0.5 * Math.sin(t * 2.3 + r.num) + 0.25 * Math.sin(t * 7.1)), side = lv * 0.25 * Math.sin(t * 3.3 + r.num);
+        rig.root.position.x += Math.sin(yaw) * back + Math.cos(yaw) * side; rig.root.position.z += Math.cos(yaw) * back - Math.sin(yaw) * side; rig.root.rotation.x += 0.06 * lv * (0.7 + 0.3 * Math.sin(t * 6)); }
+    }
+    // fliegende Sturmwolken
+    while (this.shotG.children.length < R.gwShots.length) { const g = miniCloud(); g.userData.rain.visible = false; const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xb04aff, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending, fog: false })); s.scale.setScalar(5); g.add(s); this.shotG.add(g); }
+    this.shotG.children.forEach((g, i) => { const s = R.gwShots[i]; g.visible = !!s; if (!s) return; const a = this.rigs[s.from.id].root.position, b = this.rigs[s.to.id].root.position, u = Math.min(1, s.t / s.dur); g.position.lerpVectors(a, b, u); g.position.y += 2.5 + Math.sin(Math.PI * u) * 7; g.rotation.y = t * 8; g.scale.setScalar(0.7 + u * 0.6); });
+    // eigener Sturm: Wolke vor dir, Wind, Regen, Licht
+    const rp = this.rigs[P.id].root, yaw = rp.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), show = k > 0.01;
+    this.evil.g.visible = this.rain.visible = this.debris.visible = show; this.d.tint.style.opacity = k;
+    let mx = 0.5, my = 0.25, gk = 0;
+    if (show || this.warm) {
+      const laugh = Math.max(0, 1 - (t - this.laughAt) / 3.2), bob = Math.sin(t * 24) * 0.35 * laugh, blowing = t - this.laughAt > 2.6, kk = this.warm ? 1 : k;
+      this.evil.g.position.set(rp.position.x + fx * 30, rp.position.y + 8.8 + bob + (1 - kk) * 8, rp.position.z + fz * 30); this.evil.g.scale.setScalar(0.45 + 0.6 * kk); this.evil.g.lookAt(cam.position);
+      this.evil.mouth.visible = !blowing; this.evil.blowM.visible = blowing; this.evil.mouth.scale.set(1, 0.35 + 0.65 * laugh * (0.5 + 0.5 * Math.abs(Math.sin(t * 24))), 1);
+      const puff = blowing ? 1 + 0.06 * Math.sin(t * 5) : 1; this.evil.face.scale.set(puff, 1 / Math.sqrt(puff), puff); this.evil.blowM.scale.setScalar(0.9 + 0.25 * Math.abs(Math.sin(t * 5))); this.evil.glow.intensity = 0.35 + 0.25 * Math.sin(t * 6);
+      gk = kk * (blowing ? 1 : 0.35);
+      // Regen (nur angedeutet) um die Kamera
+      for (let i = 0; i < this.drops.length; i++) { const d = this.drops[i]; d[1] -= dt * 26; if (d[1] < 0) { d[1] = 20; d[0] = Math.random() * 50 - 25; d[2] = Math.random() * 50 - 25; } this.rp.set([d[0], d[1], d[2], d[0], d[1] + 1.4, d[2]], i * 6); }
+      this.rain.geometry.attributes.position.needsUpdate = true; this.rain.position.set(cam.position.x, rp.position.y, cam.position.z); this.rain.material.opacity = 0.22 * kk;
+      // Papierfetzen fliegen vom Mund auf dich zu
+      const mouth = this.evil.blowM.localToWorld(new T.Vector3()), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      for (const q of this.bits) { q.u += dt * q.spd * 0.9; if (q.u > 1) { q.u = 0; const a = Math.random() * Math.PI * 2, rr = 1 + Math.random() * 6; q.ex = Math.cos(a) * rr; q.ey = Math.abs(Math.sin(a)) * rr * 0.6 - 0.5; }
+        const bx = cam.position.x + rx * q.ex + fx * 2.5, by = cam.position.y + q.ey, bz = cam.position.z + rz * q.ex + fz * 2.5; q.m.position.set(mouth.x + (bx - mouth.x) * q.u, mouth.y + (by - mouth.y) * q.u, mouth.z + (bz - mouth.z) * q.u);
+        q.m.rotation.set(t * 7 + q.sp, t * 5 + q.sp, 0); q.m.scale.setScalar(0.3 + q.u * 0.9); q.m.visible = gk > 0.05 && q.u > 0.3; }
+      const p = mouth.clone().project(cam); mx = (p.x + 1) / 2; my = (1 - p.y) / 2;
+      if (this.warm && renderer) { this.evil.g.visible = this.rain.visible = this.debris.visible = this.bolt.visible = true; renderer.compile(this.scene, cam); this.warm = false; this.evil.g.visible = this.rain.visible = this.debris.visible = this.bolt.visible = false; gk = 0; }
+    }
+    // Licht und Nebel im Sturm
+    const b = this.base;
+    if (b) { if (b.fog && this.scene.fog) { const sc = new T.Color(0x0b0716); this.scene.fog.color.copy(b.fog.c).lerp(sc, k * 0.85); this.scene.fog.near = b.fog.n * (1 - 0.6 * k); this.scene.fog.far = b.fog.f * (1 - 0.7 * k); } if (b.hemi) b.hemi.o.intensity = b.hemi.i * (1 - 0.45 * k) + this.flash * 2; }
+    // Blitze
+    if (show && Math.random() < dt * 0.6 * k) { this.flash = 1; Sfx.thunder(0.3 + Math.random() * 0.5); }
+    this.bolt.visible = show && this.flash > 0.7;
+    if (this.bolt.visible) { let x = this.evil.g.position.x + (Math.random() - 0.5) * 14, y = this.evil.g.position.y, z = this.evil.g.position.z; for (let i = 0; i < 16; i++) { this.bp.set([x, y, z], i * 3); y -= 0.6; x += (Math.random() - 0.5) * 1.4; } this.bolt.geometry.attributes.position.needsUpdate = true; }
+    this.d.flashD.style.opacity = this.flash * 0.5; this.flash = Math.max(0, this.flash - dt * 2.5);
+    drawWind(this.d.cv, mx, my, show ? gk : 0, t);
+    // Wind hörbar
+    if (k > 0) { Sfx.windStart(); Sfx.setWind(k); } else if (Sfx.windNode) Sfx.windStop();
+    // Trainer: Steigung alle 0,5 s nachführen, danach zurück auf flach
+    const tr = this.trainer;
+    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = R.inStorm(P) ? Math.round(stormGrade(stT) * 10) / 10 : 0; if (this.simT <= 0 && g !== this.simLast && !(g === 0 && this.simLast == null)) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
+    this.hud(k, stT, show);
+  }
+  hud(k, stT, show) {
+    const R = this.race, P = this.player, gw = P.gw, ty = gw.type, d = this.d, t = R.t, ftp = P.ftp || 250, pctS = Math.round(gw.relS * 100), sprint = ty.hi === Infinity;
+    if (gw.phase === 'offer') { d.card.className = 'card on'; const big = sprint ? Math.round(ty.lo * 100) + ' %' : Math.round(ty.lo * 100) + '–' + Math.round(ty.hi * 100) + ' %', watt = sprint ? 'ab ' + Math.round(ty.lo * ftp) + ' W' : Math.round(ty.lo * ftp) + ' bis ' + Math.round(ty.hi * ftp) + ' W';
+      d.card.innerHTML = `<div class="t">${ICO[ty.id]} GEGENWIND-CHALLENGE · ${ty.name.toUpperCase()}</div><div class="cw">${ring(gw.wait / GW.acceptS, '#ffd21f', Math.ceil(gw.wait))}<div><div class="pct">${big}</div><div class="big">deiner FTP · ${ty.holdS} s halten</div><div class="sub">= ${watt} · ${HINT[ty.id]} · jetzt ${pctS} %</div></div></div>`; }
+    const kr = this.keyR ? this.keyR() : null, keyHint = kr != null ? `<div class="sub" style="color:#48e8ff">Pfeiltasten ↑/↓: ±5 % · eingestellt ${Math.round(kr * 100)} %</div>` : '';
+    if (gw.phase === 'offer') d.card.innerHTML += keyHint;
+    else if (gw.phase === 'hold') { const ok = inBand(gw.relS, ty), hi = gw.relS > ty.hi; d.card.className = 'card on ' + (ok ? 'good' : 'bad');
+      d.card.innerHTML = `<div class="t">${ok ? (sprint ? '🔥 HALTEN!' : '✅ IM BAND, WEITER SO') : hi ? '⚠️ ZU VIEL, RAUS AUS DEM DRUCK!' : '⚠️ MEHR DRUCK!'}</div><div class="cw">${ring(gw.hold / ty.holdS, ok ? '#c6ff3d' : '#ff4a4a', Math.ceil(ty.holdS - gw.hold))}<div style="flex:1"><div class="pct" style="color:${ok ? '#c6ff3d' : '#ff4a4a'}">${pctS} %</div><div class="sub">Ziel ${bandText(ty)} · Puffer ${fmt(Math.max(0, ty.graceS - gw.below))} s</div><div class="bar"><i style="width:${Math.max(0, 1 - gw.below / ty.graceS) * 100}%"></i></div></div></div>` + keyHint; }
+    else if (this.card && t < this.card.until) { const c = this.card; d.card.className = 'card on ' + c.kind; d.card.innerHTML = `<div class="t">${c.t}</div><div class="cw"><div class="ico">${c.ico}</div><div><div class="big">${esc(c.big)}</div><div class="sub">${esc(c.sub)}</div></div></div>`; }
+    else d.card.className = 'card';
+    const on = R.inStorm(P);
+    d.storm.classList.toggle('on', on && stT < 2.6); if (on) d.stormS.textContent = 'von ' + (P.stormFrom ? P.stormFrom.name : '?') + '! Dein Widerstand steigt';
+    d.res.classList.toggle('on', on);
+    if (on) { const gr = stormGrade(stT); d.resT.textContent = `Gegenwind +${fmt(gr)} % · noch ${Math.ceil(GW.stormS - stT)} s`; d.resB.style.width = (gr / GW.peakGrade) * 100 + '%'; d.resS.textContent = this.trainer && this.trainer.connected && this.trainer.cp ? 'am Trainer spürbar' : 'nur im Spiel (Trainer ohne Steuerung)'; }
+    const bOn = show && t - this.laughAt > 0.25 && t - this.laughAt < 3.4; d.bub.classList.toggle('on', bOn);
+    if (bOn) { const p = this.evil.face.localToWorld(new T.Vector3(-6.5, 3.4, 0)).project(this.camera); d.bub.style.left = ((p.x + 1) / 2 * 100) + '%'; d.bub.style.top = ((1 - p.y) / 2 * 100) + '%'; }
+  }
+}
