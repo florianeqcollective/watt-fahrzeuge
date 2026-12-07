@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHATZZZ UP? · Gegenwind (Entwurf, Labor)</title>
+<style>
+  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --cy: #48e8ff; --pk: #ff2e9a; --lime: #c6ff3d; --yel: #ffe14a; --red: #ff4a4a; }
+  @font-face { font-family: "Faster One"; src: url(../party/fonts/faster-one-latin.woff2) format("woff2"); font-display: swap; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #2a0f4a 0%, transparent 60%), radial-gradient(900px 500px at 100% 0%, #062a40 0%, transparent 55%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+  header { padding: 24px 24px 8px; max-width: 1500px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; text-shadow: 0 0 18px rgba(255, 46, 154, .55), 3px 3px 0 #000; }
+  h1 span { color: var(--cy); text-shadow: 0 0 18px rgba(72, 232, 255, .6), 3px 3px 0 #000; }
+  .note { max-width: 1000px; color: var(--dim); margin: 6px 0 0; }
+  .warn { display: inline-block; margin-top: 10px; padding: 6px 12px; border: 2px solid var(--yel); border-radius: 10px; color: var(--yel); font-weight: 700; background: rgba(255, 225, 74, .07); box-shadow: 3px 3px 0 #000; font-size: 13px; }
+  main { max-width: 1500px; margin: 0 auto; padding: 12px 20px 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .panel { position: relative; background: var(--card); border: 2.5px solid #000; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line) inset, 5px 5px 0 #000; overflow: hidden; }
+  .panel h2 { margin: 0; padding: 9px 14px; font-size: 15px; letter-spacing: .4px; background: #0d0a22; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .panel h2 small { color: var(--dim); font-weight: 600; }
+  .stage { position: relative; aspect-ratio: 16 / 9; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .shake { animation: shake .12s infinite; }
+  @keyframes shake { 0% { transform: translate(0, 0); } 25% { transform: translate(-3px, 2px) rotate(-.3deg); } 50% { transform: translate(3px, -1px); } 75% { transform: translate(-2px, -2px) rotate(.3deg); } 100% { transform: translate(0, 0); } }
+
+  /* HUD-Karten im Bild */
+  .hud { position: absolute; pointer-events: none; font-weight: 800; }
+  .rank { top: 10px; right: 10px; background: rgba(5, 3, 18, .78); border: 2px solid #000; border-radius: 10px; padding: 6px 9px; font-size: 12px; min-width: 150px; box-shadow: 3px 3px 0 #000; }
+  .rank div { display: flex; justify-content: space-between; gap: 10px; }
+  .rank .me { color: var(--yel); }
+  .meter { left: 10px; bottom: 10px; width: 210px; background: rgba(5, 3, 18, .78); border: 2px solid #000; border-radius: 10px; padding: 6px 9px; font-size: 12px; box-shadow: 3px 3px 0 #000; }
+  .bar { position: relative; height: 10px; background: #1d1740; border: 1.5px solid #000; border-radius: 6px; margin-top: 4px; overflow: hidden; }
+  .bar i { z-index: 1; position: absolute; left: 0; top: 0; bottom: 0; background: var(--cy); }
+  .bar b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--yel); }
+  .card { left: 10px; top: 10px; transform: scale(0); transform-origin: 20% 0; width: min(420px, calc(100% - 190px)); background: linear-gradient(180deg, #2a0d4a, #140a2c); border: 3px solid #000; border-radius: 14px; padding: 10px 14px 12px; box-shadow: 0 0 0 2px var(--yel) inset, 5px 5px 0 #000, 0 0 30px rgba(255, 225, 74, .35); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); text-align: center; }
+  .card.on { transform: scale(1); }
+  .card .t { color: var(--yel); font-size: 13px; letter-spacing: 1px; }
+  .card .cw { display: flex; gap: 12px; align-items: center; text-align: left; }
+  .card .ring { flex: none; position: relative; width: 74px; height: 74px; }
+  .card .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .card .ring .n { position: absolute; inset: 0; display: grid; place-items: center; font: italic 900 26px system-ui, sans-serif; color: #fff; text-shadow: 2px 2px 0 #000; }
+  .card .ico { font-size: 40px; filter: drop-shadow(2px 2px 0 #000); }
+  .card .pct { font: 400 30px/1 "Faster One", Impact, sans-serif; color: var(--yel); text-shadow: 3px 3px 0 #000; }
+  .card .big { font-size: clamp(16px, 2vw, 21px); margin: 2px 0; text-shadow: 2px 2px 0 #000; }
+  .card .sub { color: var(--dim); font-size: 12px; font-weight: 600; }
+  .card .bar { height: 14px; margin-top: 7px; }
+  .card .bar.grace i { background: var(--pk); }
+  .card.good { box-shadow: 0 0 0 2px var(--lime) inset, 5px 5px 0 #000, 0 0 30px rgba(198, 255, 61, .4); }
+  .card.bad { box-shadow: 0 0 0 2px var(--red) inset, 5px 5px 0 #000, 0 0 30px rgba(255, 74, 74, .4); }
+  .storm { left: 50%; top: 66%; transform: translate(-50%, -50%) scale(0); text-align: center; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .storm.on { transform: translate(-50%, -50%) scale(1); }
+  .storm .big { font-family: "Faster One", Impact, sans-serif; font-weight: 400; font-size: clamp(30px, 5.4vw, 64px); color: #fff; text-shadow: 0 0 20px #b04aff, 4px 4px 0 #000; letter-spacing: 1px; }
+  .storm .sub { font-size: clamp(13px, 1.5vw, 17px); color: var(--yel); text-shadow: 2px 2px 0 #000; }
+  .res { right: 10px; bottom: 10px; width: 200px; background: rgba(5, 3, 18, .82); border: 2px solid #000; border-radius: 10px; padding: 6px 9px; font-size: 12px; box-shadow: 3px 3px 0 #000; display: none; }
+  .res.on { display: block; }
+  .bubble { left: 0; top: 0; transform: translate(-90%, -100%) scale(0); background: #fff; color: #12061f; border: 3px solid #000; border-radius: 18px; padding: 4px 14px; font: 400 clamp(18px, 2.6vw, 30px) "Faster One", Impact, sans-serif; box-shadow: 4px 4px 0 #000; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); white-space: nowrap; }
+  .bubble.on { transform: translate(-90%, -100%) scale(1) rotate(-4deg); }
+  .bubble::after { content: ""; position: absolute; left: 82%; bottom: -14px; border: 9px solid transparent; border-top: 12px solid #000; }
+  .vig { inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(70, 0, 120, .55) 100%); opacity: 0; transition: opacity .4s; }
+  .vig.on { opacity: 1; }
+  .nogl { inset: 0; display: none; place-items: center; text-align: center; padding: 20px; color: var(--yel); }
+  .res .bar i { background: linear-gradient(90deg, #8a4aff, var(--pk)); }
+
+  .ctrl { padding: 12px 14px 14px; display: grid; gap: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select { font: inherit; font-weight: 700; font-size: 13px; color: var(--ink); background: #1b1540; border: 2px solid #000; border-radius: 10px; padding: 6px 11px; box-shadow: 3px 3px 0 #000; cursor: pointer; }
+  button:hover { background: #2a2060; }
+  button.on { background: var(--cy); color: #000; }
+  button.hot { background: var(--pk); color: #fff; }
+  input[type=range] { flex: 1; min-width: 160px; accent-color: var(--cy); }
+  input[type=number] { width: 72px; font: inherit; background: #0d0a22; color: var(--ink); border: 2px solid #000; border-radius: 8px; padding: 4px 6px; }
+  label { color: var(--dim); font-size: 13px; font-weight: 600; }
+  #dbg { color: var(--dim); font-size: 12px; }
+  #log { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--dim); max-height: 160px; overflow: auto; background: #0a0820; border: 2px solid #000; border-radius: 10px; padding: 6px 9px; }
+  #log b { color: var(--ink); }
+  .full { grid-column: 1 / -1; }
+  .rules { padding: 12px 16px 16px; color: var(--dim); font-size: 14px; }
+  .rules h3 { color: var(--ink); margin: 12px 0 4px; font-size: 15px; }
+  .rules table { border-collapse: collapse; font-size: 13px; }
+  .rules td { padding: 2px 12px 2px 0; border-bottom: 1px solid var(--line); }
+  .rules td:first-child { color: var(--ink); }
+  kbd { background: #000; color: var(--yel); border-radius: 5px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gegen<span>wind</span> · Entwurf</h1>
+  <p class="note">Party-Modus, Idee I-08: Wer hinten liegt, bekommt zufällig eine Challenge eingeblendet. Das Spiel zieht zufällig eine von drei Challenges: <b>Sprint</b> (mindestens 150 % der FTP für 30 s), <b>Gleichmäßig</b> (70 bis 85 % für 60 s) oder <b>Locker</b> (50 bis 65 % für 45 s), damit nicht alles auf Kraft ausgelegt ist. Schafft er sie, zieht über alle vor ihm ein Sturm mit fiesem Lachen auf, und ihr Trainer-Widerstand steigt 15 Sekunden lang deutlich. Links fährst du als Letzter, rechts siehst du dasselbe Rennen aus der Sicht eines Mitspielers vor dir.</p>
+  <div class="warn">Labor-Entwurf mit Fahrzeugen, Fahrern und Neon-Stadt aus dem Party-Spiel. Alle Zahlen sind Vorschläge von Claude, nichts ist entschieden oder ausbalanciert. Ton erst nach dem ersten Klick (Browser-Regel).</div>
+</header>
+<main>
+  <section class="panel">
+    <h2>Deine Sicht <small id="meTitle">Platz 4 von 4</small></h2>
+    <div class="stage" id="stageA">
+      <canvas id="cvA"></canvas>
+      <canvas class="wind" id="windA" style="pointer-events:none"></canvas>
+      <div class="hud vig" id="vigA"></div>
+      <div class="hud bubble" id="bubA">MUAHAHA!</div>
+      <div class="hud rank" id="rank"></div>
+      <div class="hud meter"><div id="pw">0 % FTP</div><div class="bar"><span id="pwBand" style="position:absolute;top:0;bottom:0;background:rgba(198,255,61,.28);display:none"></span><i id="pwBar"></i></div></div>
+      <div class="hud card" id="card"></div>
+      <div class="hud storm" id="stormA"><div class="big">STURM!</div><div class="sub" id="stormASub"></div></div>
+      <div class="hud res" id="resA"><div id="resAT">Widerstand</div><div class="bar"><i id="resABar"></i></div></div>
+    </div>
+    <div class="ctrl">
+      <div class="row"><label for="pwr">Leistung</label><input type="range" id="pwr" min="0" max="250" value="95"><span id="pwrV" style="min-width:64px">95 %</span><label>FTP <input type="number" id="ftp" value="250" min="80" max="500"> W</label></div>
+      <div class="row">
+        <label>Auto-Fahrer:</label>
+        <button data-auto="off" class="on">aus (Regler, <kbd>↑</kbd><kbd>↓</kbd>)</button>
+        <button data-auto="win">schafft die Challenge</button>
+        <button data-auto="lose">schafft sie nicht</button>
+      </div>
+      <div class="row">
+        <button id="force" class="hot">Challenge jetzt einblenden <kbd>C</kbd></button><select id="kind"><option value="zufall">zufällige Art</option><option value="sprint">Sprint 150 %</option><option value="steady">Gleichmäßig 70–85 %</option><option value="easy">Locker 50–65 %</option></select>
+        <button id="snd" class="on">Ton an</button>
+        <button id="reset">Neu starten</button>
+      </div>
+      <div class="row"><button id="trainer">Trainer koppeln (FTMS mit Steuerung)</button><button id="selfStorm" title="Nur zum Testen: so fühlt sich der Sturm als Getroffener an">Trainer-Test: Sturm selbst spüren <kbd>S</kbd></button><span id="trSt" style="color:var(--dim);font-size:12px">Nicht verbunden. Ohne Trainer fährst du mit Regler oder Auto-Fahrer.</span></div>
+      <div id="dbg"></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Sicht eines Mitspielers vor dir <select id="who"></select></h2>
+    <div class="stage" id="stageB">
+      <canvas id="cvB"></canvas>
+      <canvas class="wind" id="windB" style="pointer-events:none"></canvas>
+      <div class="hud vig" id="vigB"></div>
+      <div class="hud bubble" id="bubB">MUAHAHA!</div>
+      <div class="hud rank" id="rankB"></div>
+      <div class="hud storm" id="stormB"><div class="big">STURM!</div><div class="sub" id="stormBSub"></div></div>
+      <div class="hud res" id="resB"><div id="resBT">Widerstand</div><div class="bar"><i id="resBBar"></i></div></div>
+    </div>
+    <div class="ctrl"><div id="log"></div></div>
+  </section>
+  <section class="panel full rules">
+    <h3>Ablauf im Entwurf</h3>
+    <ol>
+      <li><b>Zufall:</b> Alle 15 bis 35 Sekunden (zufällig) würfelt das Spiel, ob eine Challenge kommt. Der Letzte hat pro Wurf 35 %, die Mitte deutlich weniger, der Erste nie. So weiß niemand, wann es kommt.</li>
+      <li><b>Challenge:</b> zufällig eine von drei Arten. <b>Sprint:</b> mindestens 150 % der FTP für 30 s (4 s Puffer). <b>Gleichmäßig:</b> 70 bis 85 % für 60 s. <b>Locker:</b> 50 bis 65 % für 45 s (je 5 s Puffer). Bei den ruhigen zählt Gefühl statt Kraft: Wer zu stark tritt, fällt genauso raus wie wer nachlässt. Man hat 12 Sekunden, um ins Band zu kommen. Die Leistung wird leicht geglättet, einzelne Spitzen zählen nicht.</li>
+      <li><b>Sturm:</b> Trifft alle, die beim Erfolg vor dir liegen. Fieses Lachen, Gewitterwolke mit Gesicht, Blitze, Regen, Wind. Am Trainer +6 % Steigung (FTMS-Simulation), weich in 2 Sekunden hoch und wieder runter, 15 Sekunden lang. Im Spiel fährt man bei gleicher Leistung auf dem Höhepunkt 20 % langsamer, sonst würde mehr Widerstand im Spiel sogar schneller machen.</li>
+      <li><b>Kein Vorteil für den Auslöser:</b> Wer die Challenge schafft, bekommt keinen Rückenwind und keinen Boost. Getroffen werden nur die, die vor ihm liegen.</li>
+      <li><b>Schutz:</b> Wer getroffen wurde, ist danach 45 Sekunden geschützt. Wer eine Challenge hatte, wartet 60 Sekunden auf die nächste.</li>
+    </ol>
+    <h3>Werte (Vorschläge Claude)</h3>
+    <table id="vals"></table>
+    <h3>Steuerung</h3>
+    <p><kbd>↑</kbd><kbd>↓</kbd> Leistung ±5 % · <kbd>C</kbd> Challenge sofort · <kbd>S</kbd> Trainer-Test: Sturm auf dich selbst, um den Widerstand zu spüren (im Spiel trifft der Sturm nie den, der ihn auslöst) · Testzugriff: <code>window.__gw</code></p>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

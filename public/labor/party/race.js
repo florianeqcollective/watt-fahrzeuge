@@ -6,6 +6,7 @@ import { pickKind } from './account/plan.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN } from './duel.js';
+import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const STEP = 1 / 60;
@@ -28,8 +29,10 @@ export class Race {
   constructor(track, opts) {
     this.track = track; this.laps = opts.laps; this.total = opts.laps * track.LEN; this.R = []; this.t = -opts.countdown; this.countdown = opts.countdown; this.events = []; this.done = false; this.finishOrder = [];
     this.go = false; this.after = 0; this.afterMax = opts.afterMax || 6; this.listeners = [];
+    this.gwOn = !!opts.gegenwind; this.gwShots = []; // Gegenwind (Idee I-08): nur, wenn die Strecke es vorsieht und nicht online
   }
-  add(r) { this.R.push(r); return r; }
+  add(r) { this.R.push(r); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
+  inStorm(r) { return this.t >= r.stormStart && this.t < r.stormEnd; }
   grid() {
     // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
     const n = this.R.length; this.R.forEach((r, i) => { r.p01 = n > 1 ? i / (n - 1) : 0; r.s = -(8 + Math.floor(i / 2) * 12 + (i % 2) * 5); r.lat = (i % 2 ? 1 : -1) * 2.3; r.latT = r.lat; r.v = 0; r.tr = 0; });
@@ -60,7 +63,8 @@ export class Race {
       // Antrieb
       const kA = tr.kmaxAhead(r.s, Math.max(30, r.v * 2.6));
       const startPhase = this.t < 4.5;
-      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: r.goal, rank01: r.p01, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
+      const gwG = r.gw && (r.gw.phase === 'offer' || r.gw.phase === 'hold') ? { kind: 'gw', aim: r.gw.type.hi === Infinity ? r.gw.type.lo + 0.15 : (r.gw.type.lo + r.gw.type.hi) / 2 } : null;
+      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || r.goal, rank01: r.p01, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
       r.last = o;
       let rr = o.r;
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
@@ -75,6 +79,8 @@ export class Race {
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
       if (r.fx.calm > 0) vt *= 1 + 0.06 * r.fx.calmK;   // Gelassenheit: Belohnung der ruhigen Aufgaben (Vorschlag von Claude)
+      // Gegenwind-Sturm: bei gleicher Leistung langsamer (am Trainer steigt zugleich der Widerstand)
+      if (r.gw && this.inStorm(r)) vt *= stormSpeed(this.t - r.stormStart);
       const aa = tr.at(r.s + r.v * 0.25, tmpAt);
       // Steigung: bergauf langsamer, bergab schneller; Schwere leiden bergauf mehr, der Gipfelstürmer weniger
       const gk = 3.4 * (1 + (veh.mass - 1) * 0.3) * (veh.id === 'gipfel' ? 0.75 : 1); vt *= clamp(1 - gk * aa.g, 0.5, 1.4); r.grade = aa.g;
@@ -88,12 +94,14 @@ export class Race {
       r.s += r.v * dt;
       if (J) this.flight(r, dt, lp0, lapPos(r.s));
       if (tr.sprint && r.isPlayer) this.duelStep(r, dt, lp0, lapPos(r.s), topE);
+      if (r.gw) this.gegenwind(r, dt, o, rk);
       // Spur-Zeit alle 10 m
       const k = Math.floor(r.s / 10); while (r.trace.length <= k) r.trace.push(this.t);
       // Effekt-Timer
       for (const key of ['boost', 'shield', 'sog', 'calm']) if (r.fx[key] > 0) r.fx[key] = Math.max(0, r.fx[key] - dt);
       this.progress(r);
     }
+    if (this.gwOn) this.gwFly(dt);
     this.lanes(dt, rk);
     // Rangwechsel melden (Überholen)
     const rk2 = this.ranking(); rk2.forEach((r, i) => { const nr = i + 1; if (r.rank !== nr && !r.finished) { if (nr < r.lastRank && this.t - (r.gT || -9) > 2) { r.stats.overtakes++; r.gT = this.t; if (r.isPlayer) this.emit('Überholt! Platz ' + nr, 'pass', r); } } r.lastRank = nr; r.rank = nr; });
@@ -136,6 +144,30 @@ export class Race {
     const n = r.net; if (!n) { r.v = 0; return; }
     n.age += dt; const tgt = n.s + n.v * Math.min(n.age, 0.5), a = Math.min(1, dt * 8);
     const old = r.lat; r.s += (tgt - r.s) * a; r.lat += (n.lat - r.lat) * a; r.v = n.v; r.latT = r.lat; r.steer = clamp((r.lat - old) / dt / 3, -1, 1) * 0.5;
+  }
+
+  // Gegenwind (Idee I-08): zufällige Challenge nach Platz; wer sie schafft, schickt einen Sturm zu allen vor ihm. Kein Vorteil für den Auslöser.
+  gegenwind(r, dt, o, rk) {
+    const ev = stepGW(r.gw, dt, { rank: r.rank, n: rk.length, rel: o.r }, Math.random);
+    if (ev.includes('start')) r.gw.startIds = this.R.filter(q => q !== r && !q.finished && !q.remote && q.s > r.s).map(q => q.id);
+    for (const e of ev) {
+      const ty = r.gw.type;
+      if (!r.isPlayer && e !== 'success') continue; // von Bots nur den Erfolg melden, sonst wird die Meldungsleiste voll
+      if (e === 'offer') this.emit(r.isPlayer ? 'Gegenwind-Challenge: ' + ty.name : r.name + ' hat eine Gegenwind-Challenge', 'gw-offer', r, { type: ty });
+      else if (e === 'start') this.emit(r.isPlayer ? 'Challenge läuft: ' + ty.holdS + ' s halten' : r.name + ' kämpft um den Sturm', 'gw-start', r, { type: ty });
+      else if (e === 'expire') this.emit(r.isPlayer ? 'Challenge verfallen' : r.name + ' lässt die Challenge verfallen', 'gw-expire', r, { type: ty });
+      else if (e === 'fail') this.emit(r.isPlayer ? 'Challenge verpasst, kein Sturm' : r.name + ' schafft die Challenge nicht', 'gw-fail', r, { type: ty });
+      else if (e === 'success') {
+        const ids = pickTargetsWithStart(this.R.filter(q => !q.finished && !q.remote).map(q => ({ id: q.id, pos: q.s, immuneUntil: q.immuneUntil })), r.id, this.t, r.gw.startIds), tg = ids.map(id => this.R.find(q => q.id === id));
+        tg.forEach((q, i) => this.gwShots.push({ from: r, to: q, t: 0, dur: 1.1 + i * 0.2 }));
+        this.emit(tg.length ? (r.isPlayer ? 'Sturm ist unterwegs zu ' + tg.map(q => q.name).join(', ') : r.name + ' schickt einen Sturm!') : (r.isPlayer ? 'Geschafft, aber niemand mehr vor dir' : r.name + ' schafft die Challenge'), 'gw-success', r, { type: ty, targets: tg });
+      }
+    }
+  }
+  // Der Sturm fliegt sichtbar vom Auslöser zu den Zielen; bei Ankunft beginnt er (15 s)
+  gwFly(dt) {
+    for (const s of this.gwShots) { s.t += dt; if (s.t >= s.dur && !s.hit) { s.hit = true; if (!s.to.finished && !(s.to.immuneUntil > this.t)) { applyStorm(s.to, this.t); s.to.stormFrom = s.from; this.emit(s.to.isPlayer ? 'STURM von ' + s.from.name + '! Dein Widerstand steigt' : s.to.name + ' steckt im Sturm', 'gw-hit', s.to, { from: s.from }); } } }
+    this.gwShots = this.gwShots.filter(s => !s.hit);
   }
 
   // Wer beim Abpfiff noch fährt, bekommt Platz und Punkte nach aktuellem Stand

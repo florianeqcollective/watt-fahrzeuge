@@ -76,12 +76,15 @@ export class Hud {
     const mc = $('mapC').getContext('2d'); mc.clearRect(0, 0, 360, 340); mc.drawImage(this.mapBase, 0, 0);
     race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => {
       const a = T.at(r.s); const q = T.mini(a.x + a.lx * r.lat, a.z + a.lz * r.lat, 360, 270, 22);
+      // Gegenwind (I-08): Wer im Sturm steckt, wackelt auf der Karte, dazu ein lila Ring
+      const gws = race.inStorm && r.gw && race.inStorm(r); if (gws) { const tt = race.t * 22 + r.num; q[0] += Math.sin(tt) * 4 + Math.sin(tt * 1.7) * 2; q[1] += Math.cos(tt * 1.3) * 3; }
       mc.beginPath(); mc.arc(q[0], q[1], r.isPlayer ? 11 : 8, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 4; mc.strokeStyle = '#07030f'; mc.stroke();
       if (r.isPlayer) { mc.beginPath(); mc.arc(q[0], q[1], 16, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#fff'; mc.stroke(); }
+      if (gws) { mc.beginPath(); mc.arc(q[0], q[1], 17 + Math.sin(race.t * 9) * 2, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#b04aff'; mc.stroke(); }
       if (r.fx.boost > 0 || r.fx.shield > 0 || r.fx.sog > 0 || r.fx.calm > 0) { mc.beginPath(); mc.arc(q[0], q[1], 14, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#ffd21f'; mc.stroke(); }
     });
     // Punkte im Höhenprofil
-    if (this.prof) { const P = this.prof; race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => { const f = ((r.s / T.LEN) % 1 + 1) % 1, i = Math.floor(f * P.n); mc.beginPath(); mc.arc(P.X(f * P.n), P.Y(P.H[i]), r.isPlayer ? 8 : 5, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#07030f'; mc.stroke(); }); }
+    if (this.prof) { const P = this.prof; race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => { const f = ((r.s / T.LEN) % 1 + 1) % 1, i = Math.floor(f * P.n), wb = race.inStorm && r.gw && race.inStorm(r) ? Math.sin(race.t * 22 + r.num) * 3 : 0; mc.beginPath(); mc.arc(P.X(f * P.n) + wb, P.Y(P.H[i]) + wb * 0.6, r.isPlayer ? 8 : 5, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#07030f'; mc.stroke(); }); }
     // Leistung
     const o = p.last, z = zoneOf(o.r);
     this.set('pW', 'innerHTML', Math.round(o.watts) + '<small>W</small>'); const pz = $('pZ'); this.setT(pz, 'Z' + z); pz.style.background = ZCOL[z];

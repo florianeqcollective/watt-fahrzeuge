@@ -39,13 +39,14 @@ export class Brain {
       // Aufgaben: gezielt erfüllen
       const g = ctx.goal;
       if (g) {
-        if (g.kind === 'sprint') rT = 1.75 + 0.35 * T.sprint;
+        if (g.kind === 'gw') rT = g.aim; // Gegenwind-Challenge (I-08): Mitte des Bands bzw. etwas über der Sprintschwelle
+        else if (g.kind === 'sprint') rT = 1.75 + 0.35 * T.sprint;
         else if (g.kind === 'interval') rT = 0.985;
         else if (g.kind === 'cadence') this.cadPref = g.cadT;
       } else this.cadPref = T.cad;
       // Spontane kurze Antritte, wenn hinten oder sprintfreudig
       this.sprintCd -= dt; if (this.sprintCd <= 0) { this.sprintCd = 14 + Math.random() * 30 - T.sprint * 8; if (!g && Math.random() < 0.25 + T.sprint * 0.5 + ctx.rank01 * 0.2) { this.burst = 3 + Math.random() * 6; this.burstR = 1.25 + T.sprint * 0.55; } }
-      if (this.burst > 0) { this.burst -= dt; rT = Math.max(rT, this.burstR); }
+      if (this.burst > 0 && !(g && g.kind === 'gw')) { this.burst -= dt; rT = Math.max(rT, this.burstR); }
       if (ctx.start) rT = Math.max(rT, 1.5);
     }
     // 2) W'-Haushalt (Anaerobe Reserve): über FTP leert, darunter füllt

@@ -99,3 +99,53 @@ Quelle: Flo, 07.12.2026, 10:41 (Frage) und 10:52 („mir gefallen alle, nicht al
 - Warmfahren 🔧: unter 62 % bei mindestens 60 rpm, nur zu Rennbeginn. Garten 🌱: Zone 2 (55 bis 75 %), Pausen schaden nicht. Erkundung 🧭: 700 m ruhig fahren (unter 85 %).
 - Konvoi 🚐: höchstens 30 m neben einem anderen Fahrer (mindestens drei im Rennen). Gruppenpuls 💓: im Gleichschritt (±7 %) mit dem Mittel der anderen.
 - Belohnung: Gelassenheit 🍃 (kurzer Tempobonus, stärker für Zurückliegende) oder Sog. Nicht gleichzeitig: ein aktives Ziel, Abklingzeit, und das Zielmodell wählt das Band (Grundverteilung ruhig 60 %, mittel 28 %, hart 12 %; mit Verlauf nach Wochenlast).
+
+## I-08 Gegenwind gegen Mitspieler (Party-Modus)
+Quelle: Kevin, 07.12.2026 („gegenwind gegen andere mitspieler einsetzen, der den widerstand des trainers erhöht. der letzte bekommt häufiger die möglichkeit es gegen andere spieler einzusetzen“). Gehört zu I-01 (Party-Modus).
+
+**Idee:** Ein Gegenstand „Gegenwind“, den man gegen andere Mitspielende einsetzt. Er erhöht bei ihnen den echten Widerstand am Trainer. Wer hinten liegt, bekommt ihn häufiger.
+
+**Nachtrag Kevin, 07.12.2026, wie man ihn bekommt:** Über eine Challenge, die eingeblendet wird, „aber das sollte etwas random bleiben“, zum Beispiel „halte 150 % deiner FTP für 30 Sekunden“. Dann wird den anderen ein Sturm mit fiesem Lachen eingeblendet (Bild und Ton), und ihr Widerstand steigt für 15 Sekunden recht stark.
+
+**Stand: auf der Stage auf Yas Marina eingebaut (Kevin, 07.12.2026: „bau den gegenwind bitte in yas marina ein“), jetzt FR-25 im [Backlog](03-backlog.md).** Die offenen Fragen unten gelten weiter.
+
+**Entwurf (Claude, 07.12.2026):** Spielbare Vorschau in [`public/labor/gegenwind/`](../../public/labor/gegenwind/) (nicht auf der Stage verlinkt), Regeln in `gegenwind.js`, Tests in `tests/gegenwind.test.js`. Ablauf im Entwurf, **alle Zahlen außer 150 %, 30 s und 15 s sind Vorschläge von Claude:**
+- Zufall: alle 15 bis 35 s (zufällig) ein Wurf; der Letzte hat pro Wurf 35 %, die Mitte bis 12 % (abgestuft), der Erste nie.
+- **Drei Arten, zufällig gezogen** (Kevin, 07.12.2026: „auch … wenn man über einen bestimmten zeitraum nur 75% seiner ftp hält oder 50%. dann ist nicht alles nur auf power ausgelegt“): Sprint mindestens 150 % für 30 s (4 s Puffer), Gleichmäßig 70 bis 85 % für 60 s, Locker 50 bis 65 % für 45 s (je 5 s Puffer). Die Räume 50 bis 65 % und 70 bis 85 % hat Kevin festgelegt (07.12.2026: „nicht genau mit den prozentzahlen sondern in räumen also 50-65 70-85“), die Dauer ist ein Vorschlag von Claude. Wer zu stark tritt, fällt genauso raus wie wer nachlässt. 12 s Zeit zum Einsteigen, Leistung leicht geglättet.
+- **Kein Vorteil für den Auslöser** (Kevin, 07.12.2026: „derjenige der die challenge schafft soll keinen rückenwind bekommen. nur die die vor ihm sind“): kein Rückenwind, kein Boost, getroffen werden nur die vor ihm.
+- Sturm: trifft alle, die beim Erfolg vor dem Auslöser liegen und fliegt sichtbar zu ihnen. Gewitterwolke mit Gesicht lacht fies („MUAHAHA!“) und pustet dann; Comic-Windlinien und Papierfetzen fliegen auf den Fahrer zu, das Fahrzeug wird sichtbar ein Stück zurückgedrückt und fährt dabei weiter; Regen nur angedeutet, Blitze (Kevin, 07.12.2026: „regen nur angedeutet dafür mehr wind. die wolke soll einen zurückblasen“). Über getroffenen Fahrern hängt für die anderen eine kleine Regenwolke. Am Trainer +6 % Steigung (FTMS-Simulation 0x11), in 2 s weich hoch und runter. Im Spiel auf dem Höhepunkt 20 % langsamer bei gleicher Leistung (sonst würde mehr Widerstand im Spiel schneller machen, weil das Tempo aus der Leistung kommt).
+- Schutz: 45 s nach einem Treffer, 60 s Pause nach einer Challenge.
+- Mit gekoppeltem Trainer lässt sich der Sturm auf sich selbst auslösen und spüren. **Nicht mit echtem Trainer getestet.**
+
+**Einordnung (Vorschlag Claude, nicht entschieden):**
+- Beantwortet für diesen Gegenstand die offene Frage aus I-01, ob Gegenstände auf echte Beine wirken: hier ja, über die Trainer-Steuerung (FTMS-Simulation, FR-17). Der Testmodus „FTMS mit Steuerung“ zeigt, dass der Kickr Simulationsbefehle annimmt; mehr Steigung oder Windwiderstand per Befehl wäre der Weg.
+- Die häufigere Vergabe an den Letzten ist die Aufholmechanik aus I-01 (Gummiband), passt also nur in den Party-Modus, nicht in den Race-Modus.
+- Belastung (ADR-0008, QR-07): Fremde erhöhen den Widerstand. Es braucht Obergrenzen (Stärke, Dauer, wie oft hintereinander dieselbe Person getroffen werden darf) und einen Weg, das abzuschalten.
+- Fairness: Bei gleichem Gegenwind trifft es schwache Fahrende in Watt gleich, relativ zur FTP aber stärker. Vorschlag: Stärke relativ zur FTP oder als Steigung statt in festen Watt.
+- Ohne steuerbaren Trainer (Tasten, Auto-Fahrer, nur Cycling Power) bräuchte es eine Ersatzwirkung im Spiel (z. B. weniger Tempo).
+
+**Offene Fragen:**
+- Wie stark wirkt der Gegenwind (Entwurf: +6 % Steigung für 15 s)? Fühlt sich das „recht stark“ an, ohne zu überfordern?
+- Wer 30 s mit 150 % sprintet, überholt dabei oft jemanden. Zählen die Ziele beim Erfolg (Entwurf) oder beim Einblenden?
+- Ist 150 % FTP für 30 s für alle machbar, oder braucht es eine leichtere Stufe (z. B. abhängig vom Rückstand)?
+- Trifft er einen gezielt gewählten Mitspieler, den Führenden oder alle vor einem?
+- Wie häufig bekommt ihn der Letzte im Vergleich zu den anderen (Entwurf: 35 % pro Wurf gegen bis 12 %, der Führende nie)?
+- Gibt es eine Abwehr (Schild, Windschatten)?
+- Wie sieht man ihn im Spiel (Windlinien, Anzeige beim Getroffenen)?
+
+## I-09 Temporäre Baustellen mit Umleitung (Party-Modus)
+Quelle: Kevin, 07.12.2026 („temporäre baustellen. sodass z.B. ein Fahrer der zu stark führt die strecke gesperrt dargestellt bekommt und eine umleitung fahren muss (die einen anstieg beinhaltet), sodass die anderen wieder aufholen können“). Gehört zu I-01 (Aufholmechanik).
+
+**Idee:** Wer zu weit vorn liegt, sieht vor sich eine gesperrte Strecke (Baustelle) und muss eine Umleitung fahren. Die Umleitung hat einen Anstieg, die anderen holen dadurch auf.
+
+**Einordnung (Vorschlag Claude, nicht entschieden):**
+- Gegenstück zu I-08: Gegenwind gibt den Hinteren ein Werkzeug, die Baustelle bremst den Führenden ohne Zutun der anderen. Beides ist Gummiband aus I-01 und gehört nur in den Party-Modus.
+- Der Anstieg wirkt über die Trainer-Steuerung (FTMS-Simulation) und über die Steigung im Spiel, genauso wie die Höhenprofile der Strecken heute.
+- Darstellung: Absperrung, Bagger, Warnbaken, Pfeil auf die Umleitung; die Umleitung ist ein eigenes Streckenstück, das von der Hauptstrecke abzweigt und wieder einmündet. Das ist in der 3D-Strecke (`party/tracks.js`) der größere Aufwand.
+- Damit es sich nicht wie Strafe für gutes Fahren anfühlt: nur ab einem deutlichen Vorsprung, kurz, und angekündigt.
+
+**Offene Fragen:**
+- Ab welchem Vorsprung (Sekunden oder Meter) kommt eine Baustelle, und wie oft?
+- Wie lang und wie steil ist die Umleitung? Fester Umweg oder nur Anstieg auf gleicher Länge?
+- Sehen die anderen die Baustelle auch (für sie offen), oder nur der Führende?
+- Wie verträgt sich das mit den Belastungsgrenzen (ADR-0008), wenn der Führende schon am Limit fährt?

@@ -43,7 +43,7 @@ export class Trainer {
   // Testmodus wie Zwift/MyWhoosh: Control Point abonnieren (Indications) und "Request Control" (0x00) senden; senkt danach den Widerstand (Zielwiderstand 0, Gefälle -3 %)
   async requestControl(s) {
     try {
-      const cp = await s.getCharacteristic(FTMS_CONTROL);
+      const cp = await s.getCharacteristic(FTMS_CONTROL); this.cp = cp;
       cp.addEventListener('characteristicvaluechanged', e => { const v = new Uint8Array(e.target.value.buffer); this.log('Control Point Antwort: ' + Array.from(v).map(b => b.toString(16).padStart(2, '0')).join(' ') + (v[0] === 0x80 ? (v[2] === 1 ? ' (Erfolg)' : ' (Ergebnis ' + v[2] + ')') : '')); });
       await cp.startNotifications(); this.log('Control Point abonniert');
       const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -113,6 +113,14 @@ export class Trainer {
     try { const devs = await navigator.bluetooth.getDevices(), dev = devs.find(d => d.id === id); if (!dev) return false;
       this.gen++; this.set('Verbinde automatisch mit ' + (dev.name || 'Trainer') + ' …'); return await this.attach(dev, 10000);
     } catch (e) { this.log('Automatisch verbinden nicht möglich: ' + String((e && e.message) || e)); return false; }
+  }
+  // Simulation wie draußen (FTMS Op 0x11): Steigung in %, Gegenwind in m/s (positiv = Gegenwind), Rollwiderstand, Luftwiderstandsbeiwert·Fläche.
+  // Nur mit Steuerung (Verbindung mit prefer 'ctl'). Werte werden auf vernünftige Grenzen begrenzt.
+  async setSim(gradePct, windMs, crr = 0.004, cw = 0.51) {
+    if (!this.cp || !this.connected || this.simBusy) return false; this.simBusy = true;
+    const g = Math.round(Math.max(-15, Math.min(20, gradePct)) * 100), w = Math.round(Math.max(-30, Math.min(30, windMs)) * 1000), b = new DataView(new ArrayBuffer(7));
+    b.setUint8(0, 0x11); b.setInt16(1, w, true); b.setInt16(3, g, true); b.setUint8(5, Math.round(crr * 10000)); b.setUint8(6, Math.round(cw * 100));
+    try { await this.cp.writeValueWithResponse(new Uint8Array(b.buffer)); return true; } catch (e) { this.log('Simulation senden fehlgeschlagen: ' + String((e && e.message) || e)); return false; } finally { this.simBusy = false; }
   }
   disconnect() { this.manual = true; this.gen++; this.busy = false; this.log('Trennen durch Nutzer'); try { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); } catch (e) { /* egal */ } this.connected = false; this.set('Getrennt'); }
 }
