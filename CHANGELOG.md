@@ -75,7 +75,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Z1-Pflicht im Menü: Das Menü wird nur beim lockeren Treten aktiv.
 - Cyberpunk-Comic-Optik mit Konturen, Neon, Stadt und Bloom.
 - Dokumentation nach req42 und arc42, ADRs, AGENTS.md.
-- Entwicklungsprozess der Prototypphase (`docs/prozess.md`, ADR-0007: kein Review-Zwang, CI als Tor), Zusammenarbeit über Claude als Bbedienoberfläche mit Regel, welche Eingabe wohin gehört (`docs/zusammenarbeit.md`), `SECURITY.md`.
+- Entwicklungsprozess der Prototypphase (`docs/prozess.md`, ADR-0007: kein Review-Zwang, CI als Tor), Zusammenarbeit über Claude als Bedienoberfläche mit Regel, welche Eingabe wohin gehört (`docs/zusammenarbeit.md`), `SECURITY.md`.
 - Ideenkiste (`docs/req42/05-ideenkiste.md`), erster Eintrag: Party-Modus und Race-Modus.
 - Backlog mit Spalte „Code“ und Liste der Lücken im Nachweis. Damit ist die Kette Anforderung → Test → Code für alle umgesetzten Anforderungen dokumentiert.
 - Dependabot sperrt Major-Updates.
