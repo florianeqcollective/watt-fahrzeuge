@@ -86,7 +86,7 @@
 <body>
 <header>
   <h1>Gegen<span>wind</span> · Entwurf</h1>
-  <p class="note">Party-Modus, Idee I-08: Wer hinten liegt, bekommt zufällig eine Challenge eingeblendet. Das Spiel zieht zufällig eine von drei Challenges: <b>Sprint</b> (mindestens 150 % der FTP für 30 s), <b>Gleichmäßig</b> (70 bis 85 % für 60 s) oder <b>Locker</b> (50 bis 65 % für 45 s), damit nicht alles auf Kraft ausgelegt ist. Schafft er sie, zieht über alle vor ihm ein Sturm mit fiesem Lachen auf, und ihr Trainer-Widerstand steigt 15 Sekunden lang deutlich. Links fährst du als Letzter, rechts siehst du dasselbe Rennen aus der Sicht eines Mitspielers vor dir.</p>
+  <p class="note">Party-Modus, Idee I-08: Wer hinten liegt, bekommt zufällig eine Challenge eingeblendet. Das Spiel zieht zufällig eine von drei Challenges: <b>Sprint</b> (ab 125 % der FTP), <b>Gleichmäßig</b> (60 bis 90 %) oder <b>Locker</b> (40 bis 70 %); im Bereich lädt sich der Sturm auf, damit nicht alles auf Kraft ausgelegt ist. Schafft er sie, zieht über alle vor ihm ein Sturm mit fiesem Lachen auf, und ihr Trainer-Widerstand steigt 15 Sekunden lang deutlich. Links fährst du als Letzter, rechts siehst du dasselbe Rennen aus der Sicht eines Mitspielers vor dir.</p>
   <div class="warn">Labor-Entwurf mit Fahrzeugen, Fahrern und Neon-Stadt aus dem Party-Spiel. Alle Zahlen sind Vorschläge von Claude, nichts ist entschieden oder ausbalanciert. Ton erst nach dem ersten Klick (Browser-Regel).</div>
 </header>
 <main>
@@ -112,7 +112,7 @@
         <button data-auto="lose">schafft sie nicht</button>
       </div>
       <div class="row">
-        <button id="force" class="hot">Challenge jetzt einblenden <kbd>C</kbd></button><select id="kind"><option value="zufall">zufällige Art</option><option value="sprint">Sprint 150 %</option><option value="steady">Gleichmäßig 70–85 %</option><option value="easy">Locker 50–65 %</option></select>
+        <button id="force" class="hot">Challenge jetzt einblenden <kbd>C</kbd></button><select id="kind"><option value="zufall">zufällige Art</option><option value="sprint">Sprint ab 125 %</option><option value="steady">Gleichmäßig 60–90 %</option><option value="easy">Locker 40–70 %</option></select>
         <button id="snd" class="on">Ton an</button>
         <button id="reset">Neu starten</button>
       </div>
@@ -137,7 +137,7 @@
     <h3>Ablauf im Entwurf</h3>
     <ol>
       <li><b>Zufall:</b> Alle 15 bis 35 Sekunden (zufällig) würfelt das Spiel, ob eine Challenge kommt. Der Letzte hat pro Wurf 35 %, die Mitte deutlich weniger, der Erste nie. So weiß niemand, wann es kommt.</li>
-      <li><b>Challenge:</b> zufällig eine von drei Arten. <b>Sprint:</b> mindestens 150 % der FTP für 30 s (4 s Puffer). <b>Gleichmäßig:</b> 70 bis 85 % für 60 s. <b>Locker:</b> 50 bis 65 % für 45 s (je 5 s Puffer). Bei den ruhigen zählt Gefühl statt Kraft: Wer zu stark tritt, fällt genauso raus wie wer nachlässt. Man hat 12 Sekunden, um ins Band zu kommen. Die Leistung wird leicht geglättet, einzelne Spitzen zählen nicht.</li>
+      <li><b>Challenge:</b> zufällig eine von drei Arten: <b>Sprint</b> ab 125 % der FTP (20 s aufladen), <b>Gleichmäßig</b> 60 bis 90 % und <b>Locker</b> 40 bis 70 % (je 30 s aufladen). Im Bereich füllt sich die Sturm-Anzeige, außerhalb läuft sie halb so schnell leer; Zeitfenster 1,92 × Ladezeit, schaffbar bei etwa 68 % der Zeit im Bereich. 12 s Zeit, um in den Bereich zu kommen.</li>
       <li><b>Sturm:</b> Trifft alle, die beim Erfolg vor dir liegen. Fieses Lachen, Gewitterwolke mit Gesicht, Blitze, Regen, Wind. Am Trainer +6 % Steigung (FTMS-Simulation), weich in 2 Sekunden hoch und wieder runter, 15 Sekunden lang. Im Spiel fährt man bei gleicher Leistung auf dem Höhepunkt 20 % langsamer, sonst würde mehr Widerstand im Spiel sogar schneller machen.</li>
       <li><b>Kein Vorteil für den Auslöser:</b> Wer die Challenge schafft, bekommt keinen Rückenwind und keinen Boost. Getroffen werden nur die, die vor ihm liegen.</li>
       <li><b>Schutz:</b> Wer getroffen wurde, ist danach 45 Sekunden geschützt. Wer eine Challenge hatte, wartet 60 Sekunden auf die nächste.</li>

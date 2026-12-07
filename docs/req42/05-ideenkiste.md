@@ -109,6 +109,8 @@ Quelle: Kevin, 07.12.2026 („gegenwind gegen andere mitspieler einsetzen, der d
 
 **Aufladen statt Durchhalten (Stage 0.14.0, Kevin, 07.12.2026):** „es ist zu schwer den gegenwind auszulösen“, „aufladen aber man kann auch rausfallen. man sollte es so in 70-80% schaffen können“. Im Bereich füllt sich die Sturm-Anzeige, außerhalb läuft sie halb so schnell leer, Zeitfenster 1,6 × Ladezeit; gelingt bei etwa 75 % der Zeit im Bereich. Die Angaben zu „halten“ und „Puffer“ weiter unten sind damit überholt.
 
+**Leichter (Stage 0.14.1, Kevin, 07.12.2026: „mach den grünen bereich doppelt so groß und gib 20% mehr zeit es zu schaffen“):** Gleichmäßig 60 bis 90 %, Locker 40 bis 70 %, Sprint ab 125 %, Zeitfenster 1,92 × Ladezeit (schaffbar bei etwa 68 % der Zeit im Bereich). Ältere Zahlen weiter unten sind überholt.
+
 **Stand: auf der Stage auf Yas Marina eingebaut (Kevin, 07.12.2026: „bau den gegenwind bitte in yas marina ein“), jetzt FR-25 im [Backlog](03-backlog.md).** Die offenen Fragen unten gelten weiter.
 
 **Entwurf (Claude, 07.12.2026):** Spielbare Vorschau in [`public/labor/gegenwind/`](../../public/labor/gegenwind/) (nicht auf der Stage verlinkt), Regeln in `gegenwind.js`, Tests in `tests/gegenwind.test.js`. Ablauf im Entwurf, **alle Zahlen außer 150 %, 30 s und 15 s sind Vorschläge von Claude:**

@@ -35,8 +35,8 @@ describe('Gegenwind: Aufladen (Sprint ab 150 %)', () => {
     const ev = ride(fresh('sprint'), 30, 1.6);
     expect(ev).toContain('start'); expect(ev).toContain('success'); expect(ev).not.toContain('fail');
   });
-  it('wer nur 140 % fährt, kommt nie in den Bereich, das Angebot verfällt', () => {
-    const s = fresh('sprint'); const ev = ride(s, GW.acceptS + 1, 1.4);
+  it('wer nur 115 % fährt, kommt nie in den Bereich, das Angebot verfällt', () => {
+    const s = fresh('sprint'); const ev = ride(s, GW.acceptS + 1, 1.15);
     expect(ev).toEqual(['expire']); expect(s.cooldown).toBeGreaterThan(0);
   });
   it('rausfallen kostet Ladung, beendet aber nichts', () => {
@@ -58,8 +58,8 @@ describe('Gegenwind: Aufladen (Sprint ab 150 %)', () => {
   });
 });
 
-describe('Gegenwind: schaffbar bei etwa 75 % der Zeit im Bereich (Kevin: „in 70-80% schaffen“)', () => {
-  const tryIt = (id, p) => { const t = typeById(id), mid = t.hi === Infinity ? 1.65 : (t.lo + t.hi) / 2, out = t.hi === Infinity ? 1.2 : t.hi + 0.15;
+describe('Gegenwind: schaffbar bei etwa 68 % der Zeit im Bereich (Kevin: „in 70-80% schaffen“, dann 20 % mehr Zeit)', () => {
+  const tryIt = (id, p) => { const t = typeById(id), mid = t.hi === Infinity ? 1.65 : (t.lo + t.hi) / 2, out = t.hi === Infinity ? 0.85 : t.hi + 0.15;
     const s = forceOffer(createGW(makeRng(1), GW, 999), GW, id); s.relS = mid; return ride(s, t.chargeS * GW.windowK + 5, pattern(p, mid, out)); };
   for (const id of ['sprint', 'steady', 'easy']) {
     it(id + ': 85 % der Zeit im Bereich reicht, 60 % nicht', () => {
@@ -82,7 +82,7 @@ describe('Gegenwind: ruhige Challenges (Räume 70 bis 85 % und 50 bis 65 %)', ()
   it('Locker: im Bereich 50 bis 65 %; aufhören zu treten zählt nicht', () => {
     const t = typeById('easy');
     expect(ride(fresh('easy'), t.chargeS + 8, 0.57)).toContain('success');
-    expect(ride(fresh('easy'), t.chargeS * GW.windowK + 5, x => (x < 10 ? 0.57 : 0.3))).toContain('fail');
+    expect(ride(fresh('easy'), t.chargeS * GW.windowK + 5, x => (x < 10 ? 0.57 : 0.25))).toContain('fail');
   });
   it('vom normalen Tempo kommend gelingt der Einstieg rechtzeitig', () => {
     const s = fresh('easy'); s.relS = 0.95;
@@ -93,7 +93,7 @@ describe('Gegenwind: ruhige Challenges (Räume 70 bis 85 % und 50 bis 65 %)', ()
     expect([...seen].sort()).toEqual(['easy', 'sprint', 'steady']);
   });
   it('Bandtext für die Anzeige', () => {
-    expect(bandText(typeById('sprint'))).toBe('mindestens 150 %'); expect(bandText(typeById('steady'))).toBe('70 bis 85 %');
+    expect(bandText(typeById('steady'))).toBe('60 bis 90 %'); expect(bandText(typeById('easy'))).toBe('40 bis 70 %'); expect(bandText(typeById('sprint'))).toBe('mindestens 125 %');
   });
 });
 
