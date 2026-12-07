@@ -143,7 +143,7 @@ export function setupKino(ctx) {
     const pole = new T.Mesh(new T.CylinderGeometry(0.07, 0.09, 6, 8), poleMat); pole.position.y = 3; g.add(pole);
     const arm = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 1.2), poleMat); arm.position.set(0, 6, -0.5); g.add(arm);
     const bulb = new T.Mesh(new T.SphereGeometry(0.25, 10, 8), bulbMat); bulb.position.set(0, 5.9, -1.05); g.add(bulb);
-    const pool = new T.Mesh(new T.PlaneGeometry(13, 13), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.12, -2.5); g.add(pool);
+    const pool = new T.Mesh(new T.PlaneGeometry(9, 9), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.12, -2.2); g.add(pool);
     g.visible = false; lampG.add(g); return g;
   });
 
@@ -257,7 +257,7 @@ export function setupKino(ctx) {
     // Lichter der Nacht
     const glow = sm(0.2, 0.8, s.night) * 1.6;
     glowMats.forEach(m => m.emissive.setRGB(glow * 0.9, glow * 0.62, glow * 0.3));
-    bulbMat.color.setRGB(6 * glow, 5 * glow, 3.2 * glow); poolMat.opacity = glow * 0.55;
+    bulbMat.color.setRGB(2.6 * glow, 2.2 * glow, 1.4 * glow); poolMat.opacity = glow * 0.22;
     lamps.forEach((g, j) => { const L = f.lamps[j]; g.visible = !!L && glow > 0.01; if (L) { g.position.set(L.x, L.y, L.z); g.rotation.y = L.ry; } });
     spot.intensity = sm(0.15, 0.6, s.night) * 3 + s.rain * 0.8;
     flies.userData.update(K.t, sm(0.5, 0.95, s.night) * (1 - s.rain), f.riderPos, f.ground);

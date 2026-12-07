@@ -12,7 +12,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + 
 
 // ---------- Reise und Etappe aus der Adresse: ?reise=de&etappe=3 (Deutschlandreise), sonst Weltreise Etappe 1 ----------
 const QS = new URLSearchParams(location.search), TRIP = QS.get('reise') === 'de' ? 'de' : 'welt';
-useSaveKey(TRIP === 'de' ? 'wf_deutschland_v1' : 'wf_weltreise_v1');
+useSaveKey((TRIP === 'de' ? 'wf_deutschland_v1' : 'wf_weltreise_v1') + (QS.get('autostart') ? '_labortest' : '')); // Testfahrten mit autostart verändern den echten Stand nicht
 const save = loadSave();
 let DEIDX = null, STG;
 if (TRIP === 'de') { DEIDX = await import('./de/index.js'); const n = clamp(parseInt(QS.get('etappe') || String((save.cur || 0) + 1), 10) || 1, 1, DEIDX.DE_STAGES.length); STG = await import(`./de/etappe-${String(n).padStart(2, '0')}.js`); }
@@ -1032,7 +1032,7 @@ function loop(ts) {
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
   sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(KINO.sunDir || SUN_DIR, 300);
   { // Kino: Laternen in Orten, Tageszeit, Wetter, Lichter
-    const lamps = []; if (town || townAt((st.s + 250) / 1000) || townAt((st.s - 120) / 1000)) for (let q = Math.floor((st.s - 120) / 36) * 36; q < st.s + 320 && lamps.length < 18; q += 36) { if (!townAt(q / 1000)) continue; const side = (Math.round(q / 36) % 2) ? 1 : -1, cc = at(q), dd = dirAt(q, 3), lo = side * 6, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); lamps.push({ x: x - O.x, y: gy == null ? cc.y : gy, z: z - O.z, ry: side > 0 ? Math.atan2(-dd.z, dd.x) : Math.atan2(dd.z, -dd.x) }); }
+    const lamps = []; if (town || townAt((st.s + 250) / 1000) || townAt((st.s - 120) / 1000)) for (let q = Math.max(36, Math.floor((st.s - 120) / 36) * 36); q < Math.min(LEN - 36, st.s + 320) && lamps.length < 18; q += 36) { if (!townAt(q / 1000)) continue; const side = (Math.round(q / 36) % 2) ? 1 : -1, cc = at(q), dd = dirAt(q, 3), lo = side * 5.8, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); lamps.push({ x: x - O.x, y: gy == null ? cc.y : gy, z: z - O.z, ry: side > 0 ? Math.atan2(-dd.z, dd.x) : Math.atan2(dd.z, -dd.x) }); }
     const nt = TOWNS.find(t => t.a * 1000 > st.s);
     KINO.update(st.paused ? dt * 0.25 : dt, { WX, riderPos: rig.root.position, ground: (x, z) => { const gy = groundAt(x + O.x, z + O.z); return gy == null ? c.y : gy; }, lamps, inTown: !!town, townName: town ? town.name : null, nextTown: nt ? nt.name : null, baseSun: HIGH ? 2.7 : 1.6, baseHemi: HIGH ? 0.22 : 0.6, bloom: bloomPass });
   }
