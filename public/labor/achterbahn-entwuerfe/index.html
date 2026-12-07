@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WHATZZZ UP? · 10 Achterbahn-Entwürfe mit F1-Frontwagen (Labor)</title>
+<title>WHATZZZ UP? · 10 Schwebe-Achterbahnen mit F1-Frontwagen (Labor)</title>
 <style>
   :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --yel: #ffe14a; --red: #e3192b; }
   * { box-sizing: border-box; }
@@ -20,8 +20,8 @@
 </head>
 <body>
 <header>
-  <h1>10 <span>Achterbahnen</span> mit Formel-1-Frontwagen</h1>
-  <p class="note">Eine echte Achterbahn neben der langen Geraden auf Yas Marina: Abschussgerade parallel zur Strecke, Lifthügel, Looping, Kurve zurück. Die hinteren Wagen sind normale Achterbahnwagen mit Fahrgästen, nur der vorderste Wagen sieht aus wie ein Formel-1-Bolide, in zehn futuristischen Ausführungen. Bewusst ohne Logo, Schriftzug oder Wappen eines Herstellers. 3D im Look des Spiels, dein Fahrzeug fährt auf der Strecke mit.</p>
+  <h1>10 <span>Schwebe-Achterbahnen</span> mit Formel-1-Frontwagen</h1>
+  <p class="note">Futuristisch und ohne Rollen: Der Zug schwebt, nur die Führung unterscheidet sich (Ringe, Leuchtband, Glasröhre, Magnetbalken, Lichtspur …). Die hinteren Wagen sind schwebende Glaskapseln mit Fahrgästen, der vorderste Wagen ist ein schwebender Formel-1-Bolide ohne Räder. Im Look des Spiels, dein Fahrzeug fährt auf der Strecke mit. Ohne Herstellerlogos.</p>
 </header>
 <main id="grid"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -45,24 +45,36 @@ function makeCurve() {
 function frames(curve, n) { const T0 = [], N0 = [], B0 = []; let up = V(0, 1, 0);
   for (let i = 0; i <= n; i++) { const t = curve.getTangentAt(i / n).normalize(); if (i === 0) up = up.sub(t.clone().multiplyScalar(t.dot(up))).normalize(); else { up = up.sub(t.clone().multiplyScalar(t.dot(up))).normalize(); } T0.push(t); N0.push(up.clone()); B0.push(t.clone().cross(up).normalize()); }
   return { T: T0, N: N0, B: B0, n }; }
+// Schwebebahn: keine Schienen mit Rollen, der Zug gleitet über/entlang einer Führung. o.kind wählt die Art der Führung.
 function buildTrack(scene, curve, F, o) {
-  const n = F.n, P = i => curve.getPointAt(i / n);
-  const rail = off => new T.CatmullRomCurve3(Array.from({ length: n }, (_, i) => P(i).add(F.B[i].clone().multiplyScalar(off))), true);
-  const railM = toon(o.rail || RED), spineM = toon(o.spine || 0x2a2a38), supM = toon(o.support || 0xf0f0f8);
-  for (const off of [-0.75, 0.75]) { const m = new T.Mesh(new T.TubeGeometry(rail(off), n, 0.13, 6, true), railM); scene.add(m); }
-  const spine = new T.CatmullRomCurve3(Array.from({ length: n }, (_, i) => P(i).add(F.N[i].clone().multiplyScalar(-0.5))), true); scene.add(new T.Mesh(new T.TubeGeometry(spine, n, 0.32, 8, true), spineM));
-  if (o.railGlow) for (const off of [-0.75, 0.75]) scene.add(new T.Mesh(new T.TubeGeometry(rail(off), n, 0.05, 4, true), glowM(o.railGlow)));
-  const tieG = new T.BoxGeometry(0.22, 0.14, 1.9), tieM = toon(o.tie || 0x1a1a24), mtx = new T.Matrix4();
-  const ties = new T.InstancedMesh(tieG, tieM, n); for (let i = 0; i < n; i++) { mtx.makeBasis(F.T[i], F.N[i], F.B[i]); mtx.setPosition(P(i).add(F.N[i].clone().multiplyScalar(-0.2))); ties.setMatrixAt(i, mtx); } scene.add(ties);
-  for (let i = 0; i < n; i += 6) { const p = P(i), nn = F.N[i]; if (nn.y < 0.6 || p.y < 1.5) continue; const top = p.clone().add(nn.clone().multiplyScalar(-0.7)), h = top.y; const c = mesh(new T.CylinderGeometry(o.supR || 0.28, (o.supR || 0.28) * 1.3, h, 8), supM, top.x, h / 2, top.z); scene.add(c);
-    if (o.supGlow) scene.add(mesh(new T.CylinderGeometry(0.06, 0.06, h, 4), glowM(o.supGlow), top.x + 0.3, h / 2, top.z)); }
+  const n = F.n, P = i => curve.getPointAt(i / n), at = (i, off = 0, up = 0) => P(i).add(F.B[i].clone().multiplyScalar(off)).add(F.N[i].clone().multiplyScalar(up));
+  const tube = (pts, r, mat, seg = n) => { const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), seg, r, 8, true), mat); scene.add(m); return m; };
+  const line = (off, up) => Array.from({ length: n }, (_, i) => at(i, off, up)), mtx = new T.Matrix4(), col = o.col || 0x48e8ff;
+  const pylon = (i, h0, mat, r = 0.25) => { const p = at(i, 0, h0), h = p.y; if (h < 1.5 || F.N[i].y < 0.6) return; scene.add(mesh(new T.CylinderGeometry(r, r * 1.4, h, 8), mat, p.x, h / 2, p.z)); };
+  const k = o.kind;
+  if (k === 'rings') { const ringM = toon(o.frame || 0xf0f0f8), glow = glowM(col); for (let i = 0; i < n; i += 10) { mtx.makeBasis(F.T[i], F.N[i], F.B[i]); const g = new T.Group(); g.quaternion.setFromRotationMatrix(mtx); g.position.copy(P(i)); const r = new T.Mesh(new T.TorusGeometry(2.1, 0.16, 8, 28), ringM); r.rotation.y = Math.PI / 2; inked(g, r, 0.06); const gl = new T.Mesh(new T.TorusGeometry(2.1, 0.06, 6, 28), glow); gl.rotation.y = Math.PI / 2; g.add(gl); scene.add(g); if (i % 30 === 0) pylon(i, -2.1, ringM, 0.2); } }
+  if (k === 'band') { const pts = line(0, -0.9); const shape = new T.Shape(); shape.moveTo(-1.1, -0.06); shape.lineTo(1.1, -0.06); shape.lineTo(1.1, 0.06); shape.lineTo(-1.1, 0.06);
+    const geo = new T.ExtrudeGeometry(shape, { steps: n, extrudePath: new T.CatmullRomCurve3(pts, true), bevelEnabled: false }); scene.add(new T.Mesh(geo, toon(o.frame || 0xf0f0f8))); tube(line(0.95, -0.9), 0.05, glowM(col)); tube(line(-0.95, -0.9), 0.05, glowM(col)); for (let i = 0; i < n; i += 14) pylon(i, -0.95, toon(o.frame || 0xf0f0f8), 0.2); }
+  if (k === 'glass') { const m = tube(line(0, 0.2), 1.9, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide, fog: false })); tube(line(0, -1.7), 0.08, glowM(col)); for (let i = 0; i < n; i += 12) { mtx.makeBasis(F.T[i], F.N[i], F.B[i]); const g = new T.Group(); g.quaternion.setFromRotationMatrix(mtx); g.position.copy(at(i, 0, 0.2)); const r = new T.Mesh(new T.TorusGeometry(1.95, 0.07, 6, 28), glowM(col)); r.rotation.y = Math.PI / 2; g.add(r); scene.add(g); if (i % 36 === 0) pylon(i, -1.9, toon(0x2a2a38), 0.18); } }
+  if (k === 'beam') { tube(line(0, -1.3), 0.32, toon(o.frame || 0x2a2a38)); tube(line(0, -1.0), 0.07, glowM(col)); for (let i = 0; i < n; i += 18) { const p = at(i, 0, -1.3); if (F.N[i].y < 0.6 || p.y < 1.5) continue; scene.add(mesh(new T.CylinderGeometry(0.35, 0.5, p.y, 8), toon(o.frame || 0x2a2a38), p.x, p.y / 2, p.z)); scene.add(mesh(new T.CylinderGeometry(0.05, 0.05, p.y, 4), glowM(col), p.x + 0.45, p.y / 2, p.z)); } }
+  if (k === 'trail') { const tr = tube(line(0, -0.5), 0.35, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending, fog: false })); tube(line(0, -0.5), 0.08, glowM(0xffffff)); for (let i = 0; i < n; i += 40) { const p = at(i, 0, -0.5); if (p.y < 2 || F.N[i].y < 0.6) continue; const b = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: col, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); b.position.set(p.x, 0.3, p.z); b.scale.set(3, 1.2, 1); scene.add(b); } }
+  if (k === 'twin') { for (const s2 of [-1.7, 1.7]) { tube(line(s2, -0.2), 0.22, toon(o.frame || 0xf0f0f8)); tube(line(s2, -0.2), 0.07, glowM(col)); } for (let i = 0; i < n; i += 16) for (const s2 of [-1.7, 1.7]) pylon(i, -0.2 + 0, toon(o.frame || 0xf0f0f8), 0.15); }
+  if (k === 'pipe') { const geo = new T.TubeGeometry(new T.CatmullRomCurve3(line(0, 0.4), true), n, 2.0, 12, true); const pos = geo.attributes.position, tmp = V(); const m = new T.Mesh(geo, toon(o.frame || 0xe8e8f4, { side: T.DoubleSide })); m.material.clippingPlanes = null; scene.add(m);
+    // obere Hälfte ausblenden: Rinne statt Röhre (über Vertex-Farben ginge es feiner; hier halbe Kugelsegmente reichen)
+    m.geometry = new T.TubeGeometry(new T.CatmullRomCurve3(line(0, 0.4), true), n, 2.0, 12, true); m.material.transparent = true; m.material.opacity = 0.28; m.material.depthWrite = false; tube(line(0, -1.6), 0.06, glowM(col)); for (let i = 0; i < n; i += 16) pylon(i, -1.6, toon(0x2a2a38), 0.2); }
+  if (k === 'arches') { tube(line(0, -1.2), 0.12, glowM(col)); for (let i = 0; i < n; i += 9) { mtx.makeBasis(F.T[i], F.N[i], F.B[i]); const g = new T.Group(); g.quaternion.setFromRotationMatrix(mtx); g.position.copy(P(i)); const a = new T.Mesh(new T.TorusGeometry(2.0, 0.13, 8, 20, Math.PI), toon(o.frame || 0xf0f0f8)); a.rotation.y = Math.PI / 2; a.position.y = -1.2; inked(g, a, 0.06); scene.add(g); if (i % 27 === 0) pylon(i, -1.2, toon(o.frame || 0xf0f0f8), 0.2); } }
+  if (k === 'holo') { const mat = new T.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.55, fog: false }); scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(line(0, -0.9), true), n, 0.9, 5, true), mat)); for (let i = 0; i < n; i += 22) pylon(i, -0.9, new T.MeshBasicMaterial({ color: col, wireframe: true, fog: false }), 0.25); }
+  if (k === 'wave') { for (let i = 0; i < n; i += 3) { const p = at(i, 0, -1.0), s2 = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending, fog: false })); s2.position.copy(p); s2.scale.set(2.4, 1.0, 1); scene.add(s2); } tube(line(0, -1.0), 0.06, glowM(0xffffff)); for (let i = 0; i < n; i += 20) pylon(i, -1.0, toon(0x2a2a38), 0.14); }
 }
 
 // ---------- Wagen (Fahrtrichtung +x, oben +y) ----------
 function rider(g, x, z, col, t0) { const head = add(g, new T.SphereGeometry(0.26, 12, 10), toon(col), x, 1.15, z, 0.08); const arms = [];
   for (const s of [-1, 1]) { const a = mesh(new T.BoxGeometry(0.1, 0.6, 0.1), toon(0x2b2a6e), x, 1.4, z + s * 0.3); g.add(a); arms.push(a); } return { head, arms, t0 }; }
-function wagon(col, seatCol) { const g = new T.Group(); add(g, new T.BoxGeometry(2.6, 0.65, 1.8), toon(col), 0, 0.35, 0); add(g, new T.BoxGeometry(0.3, 0.9, 1.7), toon(seatCol), -0.9, 0.85, 0); add(g, new T.BoxGeometry(0.3, 0.9, 1.7), toon(seatCol), 0.4, 0.85, 0);
-  const rs = [rider(g, -0.4, -0.4, 0xffd21f, 0), rider(g, -0.4, 0.4, 0x48e8ff, 1), rider(g, 0.9, -0.4, 0xff2e9a, 2), rider(g, 0.9, 0.4, 0xc6ff3d, 3)]; g.userData.riders = rs; return g; }
+function wagon(col, glow) { const g = new T.Group(); const body = new T.Mesh(new T.SphereGeometry(1, 20, 14), toon(col)); body.scale.set(1.5, 0.45, 0.95); body.position.y = 0.45; inked(g, body, 0.04);
+  add(g, new T.BoxGeometry(2.4, 0.06, 0.06), glowM(glow), 0, 0.35, 0.95, 0); add(g, new T.BoxGeometry(2.4, 0.06, 0.06), glowM(glow), 0, 0.35, -0.95, 0);
+  const rs = [rider(g, -0.5, -0.4, 0xffd21f, 0), rider(g, -0.5, 0.4, 0x48e8ff, 1), rider(g, 0.6, -0.4, 0xff2e9a, 2), rider(g, 0.6, 0.4, 0xc6ff3d, 3)]; rs.forEach(r => { r.head.position.y -= 0.25; r.arms.forEach(x => (x.position.y -= 0.25)); });
+  const dome = new T.Mesh(new T.SphereGeometry(1, 18, 10, 0, TAU, 0, Math.PI / 2), new T.MeshToonMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.28 })); dome.scale.set(1.35, 0.75, 0.85); dome.position.y = 0.62; g.add(dome);
+  const s = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); s.scale.set(4.5, 1.4, 1); s.position.y = -0.1; g.add(s); g.userData.hoverSprite = s; g.userData.riders = rs; return g; }
 
 // Formel-1-Frontwagen, Varianten über o
 function f1Car(o) {
@@ -101,21 +113,21 @@ function f1Car(o) {
 
 // ---------- Szene je Entwurf ----------
 const SPEC = [
-  { n: 'Rosso Classico', d: 'Klassischer Bolide in Rot mit weißem Streifen, offene Räder mit Felgen, Halo-Bügel, Startnummer. Rote Schienen, weiße Stützen: sauber und klar wie ein Rennwagen auf Schienen.', car: { stripe: true, num: '1' }, track: { rail: RED, support: 0xf0f0f8 }, wag: [RED, 0xffffff] },
-  { n: 'Nadelnase Carbon', d: 'Schwarzes Carbon mit roten Leuchtlinien an den Flanken, extrem schlanke Nadelnase und Flügel aus rotem Licht. Schwarze Bahn mit roter Neonschiene.', car: { col: 0x1a1820, nose: 'needle', neon: 0xff2a3a, blade: 0xff2a3a, rim: 0xff2a3a, rimGlow: true, helm: 0xe3192b }, track: { rail: 0x1a1820, railGlow: 0xff2a3a, support: 0x2a2a38, supGlow: 0xff2a3a }, wag: [0x1a1820, RED], env: { sky0: 0x05030f, sky1: 0x3a0a2a, sky2: 0xa0304a, fog: 0x2a0a20 } },
-  { n: 'Lichtklingen', d: 'Rot mit extrabreitem Frontflügel aus weißem Licht und leuchtenden Felgen. Modern und auffällig, gerade nachts auf der Geraden.', car: { stripe: true, wideWing: true, blade: 0xffffff, rim: 0xffffff, rimGlow: true }, track: { rail: 0xf0f0f8, railGlow: 0xffffff, support: 0x9aa3b8 }, wag: [RED, 0x2a2a38] },
-  { n: 'Glaskanzel', d: 'Statt Fahrer und Halo eine dunkle Glaskuppel wie beim Jet, Räder in Wagenfarbe verkleidet, glänzendes Rot. Futuristisch und edel.', car: { canopy: true, covered: true, stripe: true, acc: 0xffd0d0, rim: 0xe0e0f0 }, track: { rail: 0xd0d0e0, support: 0xd0d0e0, spine: 0xa0a0b0 }, wag: [0xd0182a, 0xe0e0f0] },
-  { n: 'Sechziger-Zigarre', d: 'Retro-Futur: die runde Zigarrenform früher Rennwagen ohne Flügel, große Speichenräder, weiße Startnummer. Charmant und einzigartig zwischen den Hochhäusern.', car: { cigar: true, wings: false, halo: false, num: '7', rim: 0xd8d8e0, helm: 0xffffff }, track: { rail: 0xc8a050, support: 0xf0e0c0, spine: 0x7a2a2a }, wag: [RED, 0xf0e0c0] },
-  { n: 'Haifischflosse', d: 'Hohe Rückenflosse wie bei Langstrecken-Prototypen, gelber Akzentstreifen, schwarze Flügel. Wirkt schnell auch im Stand.', car: { fin: true, stripe: true, acc: 0xffe14a, rim: 0xffe14a }, track: { rail: 0xffe14a, support: 0x2a2a38, spine: 0x2a2a38 }, wag: [RED, 0xffe14a] },
-  { n: 'Doppelturbo', d: 'Zwei glühende Düsen am Heck, die beim Abschuss aufleuchten, gelb-roter Look. Passt zum Sprint-Duell: der Frontwagen „startet durch“.', car: { stripe: true, acc: 0xffe14a, jets: 0xff8a2a, rim: 0xffe14a }, track: { rail: RED, support: 0x2a2a38 }, wag: [RED, 0xff8a2a] },
-  { n: 'Gold-Akzente', d: 'Tiefes Rot mit goldenen Streifen, goldenen Felgen und goldener Schiene. Edel und festlich, passt zum Luxus von Yas Marina.', car: { col: 0xb0101e, stripe: true, acc: 0xe8b830, rim: 0xe8b830, helm: 0xe8b830 }, track: { rail: 0xe8b830, support: 0x2a1a1a, spine: 0xb0101e }, wag: [0xb0101e, 0xe8b830] },
-  { n: 'Hologramm-Bolide', d: 'Der Frontwagen besteht aus rot leuchtenden Gitterlinien wie ein Hologramm, die übrigen Wagen sind dunkel. Digital und geheimnisvoll.', car: { holo: 0xff3a4a, wheels: false, hover: 0xff3a4a }, track: { rail: 0x1a1a24, railGlow: 0xff3a4a, support: 0x2a2a38 }, wag: [0x1a1a24, 0xff3a4a], env: { sky0: 0x05030f, sky1: 0x2a0a20, sky2: 0x6a1a3a, fog: 0x1a0a1a } },
-  { n: 'Schwebe-F1', d: 'Keine Räder mehr: der Bolide schwebt auf rotem Licht, Flügel aus Lichtklingen, Glaskanzel. Am stärksten futuristisch, die Formel-1-Form bleibt erkennbar.', car: { hover: 0xff2a3a, blade: 0xff4a5a, canopy: true, neon: 0xff4a5a, stripe: true }, track: { rail: 0xf0f0f8, railGlow: 0xff4a5a, support: 0x9aa3b8 }, wag: [RED, 0xf0f0f8] },
+  { n: 'Magnetringe', d: 'Keine Schiene: der Zug schwebt durch leuchtende Ringe, die in Abständen in der Luft stehen. Der F1-Frontwagen in Rot mit weißen Lichtflügeln.', car: { hover: 0xff3a4a, blade: 0xffffff, stripe: true, canopy: true }, track: { kind: 'rings', col: 0x48e8ff, frame: 0xf0f0f8 }, wag: [RED, 0x48e8ff] },
+  { n: 'Leuchtband', d: 'Ein schmales weißes Band mit cyanfarbenen Leuchtkanten führt den Zug, der eine Handbreit darüber gleitet. Ruhig, sauber, sehr futuristisch.', car: { hover: 0x48e8ff, blade: 0x48e8ff, stripe: true }, track: { kind: 'band', col: 0x48e8ff, frame: 0xf0f0f8 }, wag: [0xf0f0f8, 0x48e8ff] },
+  { n: 'Glasröhre', d: 'Der Zug rast in einer durchsichtigen Röhre mit Lichtringen. Wirkt wie ein Hochgeschwindigkeits-Kanal, man sieht trotzdem alles.', car: { hover: 0xff2e9a, blade: 0xff2e9a, canopy: true, neon: 0xff2e9a }, track: { kind: 'glass', col: 0xff2e9a }, wag: [RED, 0xff2e9a] },
+  { n: 'Magnetbalken', d: 'Ein einzelner dunkler Balken mit Leuchtlinie, der Zug schwebt darüber wie eine Magnetbahn. Klar und technisch.', car: { hover: 0xffe14a, blade: 0xffe14a, stripe: true, acc: 0xffe14a }, track: { kind: 'beam', col: 0xffe14a, frame: 0x2a2a38 }, wag: [RED, 0xffe14a] },
+  { n: 'Lichtspur', d: 'Der Zug fährt auf einer leuchtenden Energiespur ohne Bauteile, fast wie ein Lichtstrahl in der Luft. Am stärksten „schwebend“.', car: { hover: 0xff3a4a, blade: 0xff8a9a, neon: 0xff8a9a, canopy: true }, track: { kind: 'trail', col: 0xff3a4a }, wag: [0x1a1820, 0xff3a4a], env: { sky0: 0x05030f, sky1: 0x3a0a2a, sky2: 0xa0304a, fog: 0x2a0a20 } },
+  { n: 'Doppelführung', d: 'Zwei schlanke Leuchtschienen links und rechts, der Zug schwebt dazwischen, unten ist alles frei. Sportlich und offen.', car: { hover: 0x48e8ff, blade: 0xffffff, stripe: true, num: '1' }, track: { kind: 'twin', col: 0x48e8ff, frame: 0xf0f0f8 }, wag: [RED, 0xffffff] },
+  { n: 'Halbrinne', d: 'Eine glatte weiße Rinne wie eine Bobbahn, der Zug gleitet schwebend darin und legt sich in die Kurven. Weich und dynamisch.', car: { hover: 0xff3a4a, blade: 0xff3a4a, stripe: true }, track: { kind: 'pipe', col: 0xff3a4a, frame: 0xe8e8f4 }, wag: [RED, 0xff3a4a] },
+  { n: 'Bogengalerie', d: 'Eine Reihe weißer Bögen über einer Leuchtlinie, der Zug schwebt hindurch. Elegant wie eine Architektur-Skulptur am Hafen.', car: { hover: 0xe8b830, blade: 0xe8b830, stripe: true, acc: 0xe8b830 }, track: { kind: 'arches', col: 0xe8b830, frame: 0xf0f0f8 }, wag: [0xb0101e, 0xe8b830] },
+  { n: 'Hologramm-Bahn', d: 'Die Bahn ist nur ein leuchtendes Gitter wie ein Hologramm, der Zug darüber ist echt und schwebt. Digital und geheimnisvoll.', car: { hover: 0x48e8ff, blade: 0x48e8ff, canopy: true, neon: 0x48e8ff }, track: { kind: 'holo', col: 0x48e8ff }, wag: [RED, 0x48e8ff], env: { sky0: 0x05030f, sky1: 0x1a1a3a, sky2: 0x5a3a6a, fog: 0x1a1a2a } },
+  { n: 'Energiewelle', d: 'Unter dem Zug pulsiert eine Kette aus Lichtkissen, auf denen er reitet. Lebendig und verspielt, passt zur Party.', car: { hover: 0xff2e9a, blade: 0xffffff, stripe: true, num: '7' }, track: { kind: 'wave', col: 0xff2e9a }, wag: [RED, 0xff2e9a] },
 ];
 
 const entries = SPEC.map((sp, idx) => ({ n: sp.n, d: sp.d, build(scene, camera) {
   makeEnv(scene, sp.env); const curve = makeCurve(), F = frames(curve, 700); buildTrack(scene, curve, F, sp.track); const L = curve.getLength();
-  const cars = [f1Car(sp.car)]; for (let i = 0; i < 4; i++) cars.push(wagon(i % 2 ? sp.wag[1] : sp.wag[0], 0x1a1a24)); cars.forEach(c => scene.add(c));
+  const cars = [f1Car(Object.assign({ wheels: false }, sp.car))]; for (let i = 0; i < 4; i++) cars.push(wagon(sp.wag[0], sp.wag[1])); cars.forEach(c => scene.add(c));
   const racer = new Rig(2, { color: 0xff2e9a, soft: 0.3 }); scene.add(racer.root);
   let s = idx * 37 % L; const mtx = new T.Matrix4(), cam = V(0, 6, 30);
   return (t, dt) => {
