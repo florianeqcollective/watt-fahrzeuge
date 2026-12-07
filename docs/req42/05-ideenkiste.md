@@ -92,3 +92,24 @@ Quelle: Flo, 06.12.2026, 14:18 und 14:19. Aus der Anforderung wurden FR-22 und F
 - Sind die Schwellen fest oder relativ zur FTP (Vorschlag: relativ, wie bei den Bonus-Toren)? Welche Zonen-Einteilung?
 - Wirken Belohnungen nur im Spiel oder auch auf den Trainer-Widerstand (FR-17)?
 - Wer erstellt die endgültigen Modelle (siehe I-05)?
+
+## I-07 Around-the-World-Modus (Einzelspieler)
+Quelle: Kevin, 07.12.2026, 10:31 („around the world-modus sozusagen. pack das mal in die ideenkiste“). Gehört zu FR-13 (Einzelspielermodus für Z2, geplant).
+
+**Idee:** Ein Einzelspielermodus, in dem man einmal um die Welt fährt oder durch Länder, Landschaften, Gebirge und Kontinente. Der Fortschritt sammelt sich über viele Fahrten.
+
+**Einordnung (Vorschlag Claude, nicht entschieden):**
+- Passt zu Z2-Training: lange, gleichmäßige Fahrten bekommen ein Ziel („heute über die Alpen“). Das wäre die Rahmenhandlung für FR-13 (Etappen, Fortschritt, Freischaltungen); neue Landschaften wären die Freischaltungen.
+- Fairness (ADR-0002, ADR-0003) spielt allein keine Rolle, es gibt keinen Gegner.
+- **Maßstab nötig:** Der Äquator misst rund 40.075 km, bei 30 km/h wären das etwa 1.300 Stunden. Also entweder ein Maßstab (z. B. 1 gefahrener km = 10 bis 50 km Reise) oder Etappen mit festen Längen.
+- **Größter Aufwand ist die Grafik:** Heute gibt es Neon-Stadt, Märchenwald, Yas Marina und Shanghai. Gebirge, Wüste, Küste oder Eis wären neue Landschaften. Klein anfangen mit 2 bis 3 Gebieten.
+- **Steigungen spürbar machen:** Mit Trainer-Steuerung (FTMS-Simulation, siehe Testmodus „FTMS mit Steuerung“ und FR-17) fühlt sich ein Gebirge wie ein Gebirge an.
+- **Fortschritt speichern:** zuerst lokal im Browser, mit Konten (FR-14) später auf dem Server.
+- **Möglicher erster Schritt:** Weltkarte mit Fortschrittslinie, 3 Etappen mit festen Längen (z. B. Stadt → Küste → Pass), Fortschritt lokal gespeichert, hinter einem Schalter.
+
+**Offene Fragen:**
+- Echte Route (reale Länder und Orte) oder erfundene Welt?
+- Welcher Maßstab, oder lieber feste Etappen?
+- Fährt man allein, oder mit Geistern (FR-15) bzw. Freunden auf derselben Etappe?
+- Welche Freischaltungen gibt es (Landschaften, Fahrzeuge, Abzeichen)?
+- Wie verträgt sich das mit den Belastungsgrenzen (ADR-0008, QR-07)?
