@@ -541,19 +541,19 @@ function groundColor(x, z, s, off, h) {
 }
 function disposeGroup(g) { g.traverse(o => { if (o.geometry && o.geometry !== G.box && o.geometry !== G.roof && o.geometry !== G.cone && o.geometry !== G.ico && o.geometry !== G.cylX && !Object.values(TREE).includes(o.geometry) && !Object.values(TPL).some(t => t.geo === o.geometry)) o.geometry.dispose(); }); }
 
-function buildChunk(s) {
-  if (chunk) { world.remove(chunk); disposeGroup(chunk); }
-  chunk = new T.Group(); chunkS = s; const c0 = at(s); O = { x: c0.x, z: c0.z }; world.position.set(-O.x, 0, -O.z);
+// Abschnitt als Generator: baut in kleinen Schritten (yield), damit er im Hintergrund über viele Bilder verteilt entstehen kann
+function* chunkGen(s) {
+  const chunk = new T.Group(), c0 = at(s);
   const s0 = Math.max(0, s - 700), s1 = Math.min(LEN, s + 3400), RS = 12;
   // ferner Boden: an Seen auf Seehöhe, sonst etwas unter der Straße
-  const lakeClose = LK.filter(L => polyDist(L.p, c0.x, c0.z) < 7000); let minY = 1e9; for (let si = Math.max(0, s - 800); si <= Math.min(LEN, s + 3600); si += 50) minY = Math.min(minY, at(si).y); farY = Math.min(minY - 30, ...lakeClose.map(L => L.level - 2.5));
-  LK.forEach(L => { const v = polyDist(L.p, c0.x, c0.z) < 4000 || c0.y > L.level + 10; if (L.mesh) L.mesh.visible = v; if (L.extra) L.extra.visible = v; });
-  const far = staticG.getObjectByName('far'); far.position.set(c0.x, farY, c0.z);
+  const lakeClose = LK.filter(L => polyDist(L.p, c0.x, c0.z) < 7000); let minY = 1e9; for (let si = Math.max(0, s - 800); si <= Math.min(LEN, s + 3600); si += 50) minY = Math.min(minY, at(si).y); const farY = Math.min(minY - 30, ...lakeClose.map(L => L.level - 2.5)), lakeVis = LK.map(L => polyDist(L.p, c0.x, c0.z) < 4000 || c0.y > L.level + 10);
+  yield;
   // Gelände
   const rows = Math.floor((s1 - s0) / RS) + 1, cols = OFF.length, pos = new Float32Array(rows * cols * 3), clr = new Float32Array(rows * cols * 3), idx = [];
   // Gegen Falten in engen Kurven: jede Spalte muss vorwärts laufen und darf nicht über einen anderen Teil der Straße geraten
   const pvx = new Float64Array(cols), pvz = new Float64Array(cols);
   for (let r = 0; r < rows; r++) {
+    if ((r & 15) === 15) yield;
     const si = s0 + r * RS, c = at(si);
     for (let k = 0; k < cols; k++) {
       const off = OFF[k], d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)); let x = c.x - d.z * off, z = c.z + d.x * off;
@@ -572,6 +572,7 @@ function buildChunk(s) {
   const uv = new Float32Array(rows * cols * 2); for (let i = 0; i < rows * cols; i++) { uv[i * 2] = pos[i * 3] / 7; uv[i * 2 + 1] = pos[i * 3 + 2] / 7; }
   TM.s0 = s0; TM.rows = rows; TM.RS = RS; TM.H = new Float32Array(rows * cols); for (let i = 0; i < rows * cols; i++) TM.H[i] = pos[i * 3 + 1];
   buildGroundGrid(pos, idx);
+  yield;
   // Liegt ein Geländedreieck einer anderen Reihe über der Straße (Route kommt sich selbst nahe), wird es unter die Fahrbahn gezogen
   for (let pass = 0; pass < 2; pass++) { let changed = false;
     for (let si = s0; si <= s1; si += 4) { const c = at(si), d = dirAt(si), rowE = (si - s0) / RS;
@@ -580,9 +581,10 @@ function buildChunk(s) {
           const x1 = pos[a], z1 = pos[a + 2], x2 = pos[b], z2 = pos[b + 2], x3 = pos[e], z3 = pos[e + 2], dn = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3); if (Math.abs(dn) < 1e-9) continue;
           const l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / dn, l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / dn; if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
           for (const v of [a, b, e]) if (pos[v + 1] > c.y - 1.5) { pos[v + 1] = c.y - 1.5; changed = true; } } } }
-    if (!changed) break; }
+    if (!changed) break; yield; }
   const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(clr, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
   const tm = new T.Mesh(tg, MAT.terrain); tm.receiveShadow = true; chunk.add(tm);
+  yield;
   // Straße mit Randlinien und Mittelstreifen, Brücken über Flüsse
   const strip = (w0, w1, dy, step, keep) => { const p = [], ix = [], uv = []; let n = 0; for (let si = s0; si <= s1; si += step) { const c = at(si), d = dirAt(si); if (keep && !keep(si)) { n = 0; continue; }
       p.push(c.x - d.z * w0, c.y + dy, c.z + d.x * w0, c.x - d.z * w1, c.y + dy, c.z + d.x * w1); uv.push(0, si / 5, (w1 - w0) / 5, si / 5); const m = p.length / 3; if (n > 0) ix.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); n++; }
@@ -590,6 +592,7 @@ function buildChunk(s) {
   const rd = new T.Mesh(strip(-3.4, 3.4, 0.28, 4, si => !RBS.some(r => Math.abs(si - r.s) < r.R + 3)), MAT.road); rd.receiveShadow = true; chunk.add(rd);
   for (const [a, b] of [[-4.4, -3.4], [3.4, 4.4]]) { const sh = new T.Mesh(strip(a, b, 0.2, 4, si => !townAt(si / 1000) && !onBridge(si) && !RBS.some(r => Math.abs(si - r.s) < r.R + 6)), MAT.shoulder); sh.receiveShadow = true; chunk.add(sh); }
   for (const [a, b] of [[-6.2, -3.4], [3.4, 6.2]]) { const sw = new T.Mesh(strip(a, b, 0.42, 4, si => !!townAt(si / 1000) && !onBridge(si) && !RBS.some(r => Math.abs(si - r.s) < r.R + 6)), lam(0xb9b5ac, { map: TEX.gravel })); sw.receiveShadow = true; chunk.add(sw); }
+  yield;
   const lampP = [], lampH = [], poles = [], wires = [];
   for (let si = Math.ceil(s0 / 32) * 32; si < s1; si += 32) { if (!townAt(si / 1000)) continue; const c = at(si), d = dirAt(si), sd = (Math.round(si / 32) % 2 ? 1 : -1) * 5.8, x = c.x - d.z * sd, z = c.z + d.x * sd;
     lampP.push({ x, y: c.y, z, sx: 0.14, sy: 6, sz: 0.14, c: 0x3a3f46 }); lampH.push({ x: x + d.z * Math.sign(sd) * 0.9, y: c.y + 5.9, z: z - d.x * Math.sign(sd) * 0.9, r: Math.atan2(d.x, d.z), sx: 0.4, sy: 0.18, sz: 1.6, c: 0x3a3f46 }); }
@@ -606,6 +609,7 @@ function buildChunk(s) {
   chunk.add(new T.Mesh(strip(-3.15, -3.0, 0.31, 4, si => noRb(si) && (noJ(si) || !JUNCS.some(j => Math.abs(si - j.s) < j.w / 2 + 1.5 && j.sg < 0))), MAT.line));
   chunk.add(new T.Mesh(strip(3.0, 3.15, 0.31, 4, si => noRb(si) && (noJ(si) || !JUNCS.some(j => Math.abs(si - j.s) < j.w / 2 + 1.5 && j.sg > 0))), MAT.line));
   chunk.add(new T.Mesh(strip(-0.07, 0.07, 0.31, 2, si => (si % 12) < 5.5 && noRb(si)), MAT.line));
+  yield;
   // Kreisverkehre: Ring, Mittelinsel mit Baum und Blumen, Randlinien, zwei Seitenarme
   RBS.forEach(r => { if (r.s < s0 - 60 || r.s > s1 + 60) return; const y = r.c.y + 0.29, R = r.R;
     const ring = new T.Mesh(new T.RingGeometry(R - 4.4, R + 4.4, 56, 1).rotateX(-Math.PI / 2), MAT.road); ring.position.set(r.c.x, y, r.c.z); ring.receiveShadow = true; chunk.add(ring);
@@ -619,6 +623,7 @@ function buildChunk(s) {
   JUNCS.forEach(j => { if (j.s < s0 - 40 || j.s > s1 + 40) return; sideRoad(chunk, j.p0[0], j.p0[1], j.ex, j.ez, j.len - 3.4, j.w, j.s, j.town);
     const lx = j.c.x + j.ex * 6.5, lz = j.c.z + j.ez * 6.5, ln = new T.Mesh(G.box, MAT.line); ln.scale.set(j.w * 0.5, 0.05, 0.4); ln.rotation.y = Math.atan2(j.ex, j.ez) + Math.PI / 2; ln.position.set(lx - j.ez * j.w * 0.25 * j.sg, j.c.y + 0.33, lz + j.ex * j.w * 0.25 * j.sg); chunk.add(ln);
     const sx = j.c.x + j.ex * 8 + j.ez * (j.w / 2 + 1.2) * j.sg, sz = j.c.z + j.ez * 8 - j.ex * (j.w / 2 + 1.2) * j.sg; chunk.add(yieldSign(sx, TH(sx, sz, j.s, 8 * j.sg, j.c.y), sz, Math.atan2(-j.ex, -j.ez))); });
+  yield;
   const rails = [], piers = [];
   const deck = [];
   for (let si = s0; si <= s1; si += 3) { const B = bridgeAt(si); if (!B) continue; const c = at(si), d = dirAt(si), ry = Math.atan2(d.x, d.z);
@@ -630,9 +635,11 @@ function buildChunk(s) {
   RV.forEach(R => { if (lineDist(R.l, c0.x, c0.z) > 4500) return; const p = [], ix = []; for (let i = 0; i < R.l.length; i++) { const a = R.l[Math.max(0, i - 1)], b = R.l[Math.min(R.l.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
       const nx = -dz / l * R.w / 2, nz = dx / l * R.w / 2; p.push(R.l[i][0] + nx, R.level, R.l[i][1] + nz, R.l[i][0] - nx, R.level, R.l[i][1] - nz); if (i) { const m = p.length / 3; ix.push(m - 4, m - 3, m - 2, m - 3, m - 1, m - 2); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new T.Mesh(g, MAT.water); m.material.side = T.DoubleSide; chunk.add(m); });
+  yield;
   // Bäume
   const spruce = [], leaf = [], trunk = [], trees2 = []; seed = Math.floor(s0 / 9) + 7;
-  for (let si = s0; si <= s1; si += 9) {
+  for (let si = s0, it = 0; si <= s1; si += 9, it++) {
+    if (it % 40 === 39) yield;
     const c = at(si), km = si / 1000, zn = zoneAt(km), tw = townAt(km);
     for (let k = 0; k < 14; k++) {
       const u = rnd() * 2 - 1, off = Math.sign(u) * (16 + Math.pow(Math.abs(u), 1.6) * 900), d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)), x = c.x - d.z * off + (rnd() - 0.5) * 9, z = c.z + d.x * off + (rnd() - 0.5) * 9;
@@ -646,12 +653,14 @@ function buildChunk(s) {
   for (let si = s0; si <= s1; si += 7) { const c = at(si), km = si / 1000; if (townAt(km)) continue; if (fbm(c.x / 260 + 3, c.z / 260) < 0.52) continue; seed = Math.floor(si) * 3 + 1;
     for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3) || roadDist(x, z, si, 60) < 6) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
   addTrees(chunk, spruce, 'spruce'); addTrees(chunk, trees2, 'leaf'); addTrees(chunk, leaf.map(b => ({ ...b, c: 0xffffff })), 'bush');
+  yield;
   // Grasbüschel am Straßenrand (nah am Fahrer, keine Schatten)
   const tufts = []; seed = Math.floor(s0) * 5 + 3;
-  for (let si = s0; si <= Math.min(s1, s0 + 3200); si += 1.7) { const c = at(si), d = dirAt(si), tw = townAt(si / 1000); if (onBridge(si) || rbAt(si)) continue;
+  for (let si = s0, it = 0; si <= Math.min(s1, s0 + 3200); si += 1.7, it++) { if (it % 300 === 299) yield; const c = at(si), d = dirAt(si), tw = townAt(si / 1000); if (onBridge(si) || rbAt(si)) continue;
     for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0) || roadDist(x, z, si, 50) < 4.5) continue;
       const w = 0.7 + rnd() * 0.9; tufts.push({ x, y: TH(x, z, si, off, c.y) - 0.05, z, r: rnd() * 3.14, sx: w, sy: 0.6 + rnd() * 0.8, sz: w, c: [0xffffff, 0xeaf3d8, 0xf6f0c8, 0xdfe9c9][Math.floor(rnd() * 4)] }); } }
   if (tufts.length) chunk.add(instanced(TREE.tuft, MAT.tuft, tufts, false));
+  yield;
   // Häuser: Orte an der Straße, verstreute Höfe dazwischen
   const houses = [], city = [], roofs = [], balc = [], flowers = [], barns = [], cows = [], cowHeads = [], cowLegs = [], bales = [], fences = [];
   const cars = { items: [] }; let shopK = Math.floor(s0 / 97);
@@ -673,16 +682,17 @@ function buildChunk(s) {
           if (horses) { beast(ani, 'pferd', cx, ch, cz, cr); continue; }
           cows.push({ x: cx, y: ch + 0.7, z: cz, r: cr, sx: 0.65, sy: 0.75, sz: 1.7, c: colr }); cowHeads.push({ x: cx + sn * 1.0, y: ch + 1.05, z: cz + cs2 * 1.0, r: cr, sx: 0.45, sy: 0.45, sz: 0.55, c: 0xf1ece0 });
           for (const lz of [-0.6, 0.6]) cowLegs.push({ x: cx + sn * lz, y: ch - 0.05, z: cz + cs2 * lz, r: cr, sx: 0.55, sy: 0.8, sz: 0.14, c: 0x3a2a1c }); } } } };
-  TOWNS.forEach(tw => { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000, LEN - 30); if (a >= b) return; seed = Math.floor(tw.a * 100);
+  for (const tw of TOWNS) { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000, LEN - 30); if (a >= b) continue; yield; seed = Math.floor(tw.a * 100);
     const step = tw.type === 'stadt' ? 15 : tw.type === 'ort' ? 19 : 24, depth = tw.type === 'stadt' ? 5 : tw.type === 'ort' ? 3 : 2, kind = tw.type === 'stadt' ? 'stadt' : 'dorf';
     for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? (tw.type === 'dorf' ? 18 + rnd() * 4 : 13.5) : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); }
     const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, TH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1));
       if (tw.type !== 'stadt') { const mx = c.x + d.z * 16, mz = c.z - d.x * 16; maypole(chunk, mx, TH(mx, mz, ck, -16, c.y), mz); } }
     // Tankstelle vor dem Ort (rechts), Supermarkt am Ortsrand gegenüber (nur größere Orte)
     if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 18)) gasStation(chunk, x, lotH(x, z, 18) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
-      const sm = Math.min(tw.b * 1000, LEN) - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 30)) supermarket(chunk, x, lotH(x, z, 30) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } });
+      const sm = Math.min(tw.b * 1000, LEN) - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z) && flatEnough(x, z, 30)) supermarket(chunk, x, lotH(x, z, 30) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } }
   TOWNS.forEach(tw => { const a = tw.a * 1000 - 40, b = tw.b * 1000 + 40; if (tw.a > 0 && a > s0 && a < s1) chunk.add(townSign(tw, a, false)); if (b > s0 && b < s1 && b < LEN) chunk.add(townSign(tw, b, true)); });
   for (let si = Math.ceil(s0 / 280) * 280; si < s1; si += 280) { seed = si; if (townAt(si / 1000) || rnd() > 0.45) continue; const off = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 380); place(si, off, 'hof'); if (rnd() < 0.4) place(si + 30, off + 26 * Math.sign(off), 'dorf'); }
+  yield;
   // Siloballen auf den Feldern (weiß in Folie oder Stroh)
   for (let si = Math.ceil(s0 / 120) * 120; si < s1; si += 120) { seed = si * 7 + 3; if (townAt(si / 1000) || rnd() > 0.5) continue; const off = (rnd() < 0.5 ? -1 : 1) * (25 + rnd() * 180), c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off;
     const f = hash(Math.floor((x + z * 0.35) / 170), Math.floor((z - x * 0.35) / 120)); if (f < 0.74 || inWater(x, z) || fbm(x / 700, z / 700) > 0.6) continue; const white = rnd() < 0.6, n = 3 + Math.floor(rnd() * 5);
@@ -693,6 +703,7 @@ function buildChunk(s) {
   if (flowers.length) chunk.add(instanced(G.box, lam(0xffffff), flowers, false)); if (barns.length) chunk.add(instanced(G.box, lam(0xffffff, { map: TEX.gravel }), barns));
   if (cows.length) { chunk.add(instanced(G.box, lam(0xffffff), cows)); chunk.add(instanced(G.box, lam(0xffffff), cowHeads)); chunk.add(instanced(G.box, lam(0xffffff), cowLegs, false)); }
   if (bales.length) chunk.add(instanced(G.cylX, lam(0xffffff), bales));
+  yield;
   // Menschen auf den Gehwegen (selten), manche mit Hund
   for (let si = Math.ceil(s0 / 23) * 23; si < s1; si += 23) { const tw = townAt(si / 1000); if (!tw || nearBridge(si)) continue; seed = Math.floor(si) * 11 + 5; if (rnd() > (tw.type === 'stadt' ? 0.33 : 0.18)) continue;
     const c = at(si), d = dirAt(si), sd = (rnd() < 0.5 ? -1 : 1) * (4.4 + rnd() * 1.4), x = c.x - d.z * sd, z = c.z + d.x * sd, r = Math.atan2(d.x, d.z) + (rnd() < 0.5 ? 0 : Math.PI);
@@ -707,7 +718,27 @@ function buildChunk(s) {
   if (ani.box.length) chunk.add(instanced(G.box, lam(0xffffff), ani.box)); if (ani.ico.length) chunk.add(instanced(G.ico, lam(0xffffff), ani.ico));
   if (fences.length) chunk.add(instanced(G.box, lam(0xffffff), fences, false));
   addCars(chunk, cars);
-  world.add(chunk);
+  return { g: chunk, s, O: { x: c0.x, z: c0.z }, farY, lakeVis, c0 };
+}
+// Fertigen Abschnitt einsetzen: alten entfernen, Ursprung verschieben, Kamera mitverschieben (kein Wegrutschen)
+function swapChunk(res) {
+  if (chunk) { world.remove(chunk); disposeGroup(chunk); }
+  const dx = O.x - res.O.x, dz = O.z - res.O.z; camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz;
+  chunk = res.g; chunkS = res.s; O = res.O; world.position.set(-O.x, 0, -O.z); farY = res.farY;
+  LK.forEach((L, i) => { if (L.mesh) L.mesh.visible = res.lakeVis[i]; if (L.extra) L.extra.visible = res.lakeVis[i]; });
+  staticG.getObjectByName('far').position.set(res.c0.x, farY, res.c0.z); world.add(chunk);
+}
+// Sofort bauen (Start, Sprung): laufenden Hintergrundbau verwerfen
+let job = null, ready = null; const CS = { swaps: 0, sync: 0 }; // Zähler für Tests
+function buildChunk(s) { CS.sync++; job = null; ready = null; const g = chunkGen(s); let r; do { r = g.next(); } while (!r.done); swapChunk(r.value); }
+// Im Hintergrund: nächsten Abschnitt vorbereiten, pro Bild höchstens ein paar Millisekunden
+function streamChunks(budgetMs) {
+  const dir = st.test && st.testKmh < 0 ? -1 : 1, next = dir > 0 ? chunkS + 1300 : chunkS - 550; // rückwärts kürzere Schritte (Abschnitt reicht nur 700 m nach hinten)
+  if (!job && !ready && next >= -600 && next <= LEN + 1300 && (dir > 0 ? st.s > chunkS + 150 : st.s < chunkS - 40)) job = { dir, s: Math.max(0, Math.min(LEN, next)), g: chunkGen(Math.max(0, Math.min(LEN, next))) };
+  if (job && job.dir !== dir) job = null; if (ready && ready.dir !== dir) ready = null; // Richtung gewechselt: Vorbereitetes verwerfen
+  if (job) { const t0 = performance.now(); while (performance.now() - t0 < budgetMs) { const r = job.g.next(); if (r.done) { ready = r.value; ready.dir = job.dir; job = null; break; } } }
+  if (ready && (dir > 0 ? st.s >= ready.s - 20 : st.s <= ready.s + 20)) { swapChunk(ready); ready = null; CS.swaps++; }
+  else if (ready && Math.abs(st.s - ready.s) > 2000) ready = null; // Plan hat sich geändert (Richtung, Sprung)
 }
 
 // ---------- Spielzustand ----------
@@ -845,7 +876,8 @@ function loop(ts) {
   let dt = Math.min(0.1, (ts - last) / 1000); last = ts;
   for (let k = 0; k < st.ff; k++) step(dt);
   if (st.test) $('#testSpeed').textContent = (st.testKmh < -0.5 ? 'R ' : '') + Math.abs(Math.round(st.testKmh)) + ' km/h';
-  if (st.s > chunkS + 1300 || st.s < chunkS - 400) buildChunk(st.s);
+  streamChunks(6);
+  if (st.s > chunkS + 2600 || st.s < chunkS - 600) buildChunk(st.s); // Notfall: schneller als der Hintergrundbau
   if (st.card) { st.cardT -= dt; const bar = $('#card .ctime i'); if (bar) bar.style.width = clamp(st.cardT / 26 * 100, 0, 100) + '%'; if (st.cardT <= 0) { st.card = null; $('#card').classList.remove('on'); } }
   // Fahrzeug und Kamera
   const c = vehPos(st.s), d = vehDir(st.s), dAhead = vehDir(st.s + 12), g = gradeAt(st.s), vis = st.v * st.scale;
@@ -935,4 +967,4 @@ buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { CS, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
