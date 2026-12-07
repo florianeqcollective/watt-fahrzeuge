@@ -4,6 +4,7 @@
 // Filmlook, Kamerafahrten mit Einblendungen und die neue Fahrerin aus den Stil-Entwürfen.
 // Die Engine der Weltreise bleibt unverändert; main.js ruft nur setup, update und camera auf.
 import { makeRider } from '../stil-mockups/v2/props.js';
+import { riderOpts } from '../stil-mockups/v3/kit.js';
 
 const T = window.THREE;
 const lin = c => new T.Color(c).convertSRGBToLinear();
@@ -196,7 +197,9 @@ export function setupKino(ctx) {
   });
 
   // ---- Fahrerin ----
-  const rider = makeRider(riderKit(settings && settings.color ? new T.Color(settings.color).getHex() : undefined), { number: 1 });
+  // Eigene Figur aus dem Editor der Stil-Entwürfe (wf_figur_v1), sonst Trikotfarbe aus den Einstellungen
+  const av = (() => { try { return JSON.parse(localStorage.getItem('wf_figur_v1') || 'null'); } catch (e) { return null; } })();
+  const rider = makeRider(riderKit(settings && settings.color ? new T.Color(settings.color).getHex() : undefined), av ? riderOpts(av) : { number: 1 });
   rider.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const spot = new T.SpotLight(0xfff0d8, 0, 70, 0.42, 0.55, 1.2); spot.position.set(0, 1.0, -0.6); spot.target.position.set(0, -1, -14); rider.add(spot, spot.target);
 

@@ -45,6 +45,9 @@ function helmetTex(K, base, accent) {
     for (let k = 0; k < 7; k++) { const x = 6 + k * 17; g.beginPath(); g.ellipse(x + 6, 82, 4, 16, 0, 0, 7); g.fill(); }
   }, K);
 }
+function nameTex(K, name, accent) {
+  return canvasTex(256, 96, (g, w, h) => { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, w, h); g.fillStyle = css(accent ?? 0xffffff); g.font = 'bold 64px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(name).toUpperCase().slice(0, 10), w / 2, h / 2 + 3, w - 10); }, K);
+}
 function numberTex(K, n) {
   return canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = 'bold 64px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 4); }, K);
 }
@@ -106,7 +109,7 @@ export function makeRider(K, o = {}) {
   const pelvis = ball(mShorts, 0.16, 0.12, 0.15);
   const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mJersey); torso.castShadow = true; g.add(torso);
   const shoulders = ball(mSleeve, 0.2, 0.09, 0.12);
-  const num = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.11), K.mat('sign', 0xffffff, { map: numberTex(K, o.number ?? 27) })); g.add(num);
+  const num = o.name ? new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.1), K.mat('sign', 0xffffff, { map: nameTex(K, o.name, o.nameColor ?? 0xffffff), transparent: true })) : new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.11), K.mat('sign', 0xffffff, { map: numberTex(K, o.number ?? 27) })); g.add(num);
   const neck = part(cyl, mSkin, 0.042);
   const headG = new THREE.Group(); g.add(headG); parent = headG;
   const head = ball(mSkin, 0.092, 0.1, 0.098);
@@ -114,8 +117,11 @@ export function makeRider(K, o = {}) {
   const helGeo = new THREE.LatheGeometry([[0.001, 0], [0.07, 0.02], [0.112, 0.08], [0.126, 0.15], [0.118, 0.22], [0.082, 0.29], [0.026, 0.335]].map(([r, y]) => new THREE.Vector2(r, y)), 18, 0, Math.PI);
   helGeo.rotateX(Math.PI / 2); helGeo.rotateZ(Math.PI / 2); helGeo.translate(0, 0, -0.14);
   const helmet = new THREE.Mesh(helGeo, mHelmet); helmet.castShadow = true; helmet.position.set(0, 0.02, 0); helmet.rotation.x = -0.12; headG.add(helmet);
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 4, -Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.18, 0.26), mVisor); visor.position.set(0, 0.005, -0.003); headG.add(visor);
-  const tail = new THREE.Group(); const tb = new THREE.Mesh(ballGeo, K.mat('hair')); tb.scale.set(0.035, 0.035, 0.07); tb.position.z = 0.04; tail.add(tb); tail.position.set(0, -0.03, 0.1); headG.add(tail);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 6, -Math.PI / 2 - 1.0, 2.0, Math.PI / 2 - 0.2, 0.3), mVisor); visor.position.set(0, 0.008, -0.004); headG.add(visor);
+  const mouth = new THREE.Mesh(ballGeo, K.mat('mouth', 0x7a3a32)); mouth.scale.set(0.026, 0.007, 0.012); mouth.position.set(0, -0.052, -0.09); headG.add(mouth);
+  const tail = new THREE.Group(); const mHair = K.mat('hair', o.hairColor); const tb = new THREE.Mesh(ballGeo, mHair); tb.scale.set(0.035, 0.035, o.hair === 'lang' ? 0.12 : 0.07); tb.position.z = o.hair === 'lang' ? 0.08 : 0.04; tail.add(tb); tail.visible = o.hair !== 'kurz';
+  if (o.hair === 'kurz') { const nape = new THREE.Mesh(ballGeo, mHair); nape.scale.set(0.085, 0.05, 0.06); nape.position.set(0, -0.035, 0.055); headG.add(nape); }
+  if (o.beard) { const b = new THREE.Mesh(ballGeo, mHair); b.scale.set(0.07, 0.045, 0.06); b.position.set(0, -0.06, -0.06); headG.add(b); } tail.position.set(0, -0.03, 0.1); headG.add(tail);
   parent = g;
   const upper = [part(upperG, mSleeve), part(upperG, mSleeve)], cuff = [part(cuffG, mAcc), part(cuffG, mAcc)], fore = [part(foreG, mSkin), part(foreG, mSkin)];
   const elbow = [ball(mSkin, 0.04), ball(mSkin, 0.04)], hand = [ball(K.mat('glove'), 0.036, 0.03, 0.045), ball(K.mat('glove'), 0.036, 0.03, 0.045)];
