@@ -3,7 +3,7 @@ import { VEH } from './vehicles.js';
 import { Brain } from './bots.js';
 import { STEADY_GOALS, stepSteady, startSteady, steadyOffers, hooks } from './steady.js';
 import { pickKind } from './account/plan.js';
-import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
+import { zoneOf, GOALS, strength, OFFER_EVERY, FIRST_OFFER, FAIL_COOLDOWN, REWARD_COOLDOWN, EVENT_GAP, steadyStrength, CALM_SECS, CALM_GAIN, SOG_SECS_STEADY, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
 import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
@@ -18,7 +18,7 @@ export class Racer {
     this.veh = VEH[o.vi]; this.brain = new Brain(o.type, { ftp: o.ftp });
     this.s = 0; this.lat = 0; this.latT = 0; this.v = 0; this.lap = 1; this.finished = false; this.finishT = 0; this.place = 0; this.points = 0;
     this.ax = 0; this.alat = 0; this.steer = 0; this.rank = 1; this.drafting = 0; this.trace = [];
-    this.fx = { boost: 0, shield: 0, sog: 0, calm: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]) * 0.6; this.cool = 0;
+    this.fx = { boost: 0, shield: 0, sog: 0, calm: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(FIRST_OFFER[0], FIRST_OFFER[1]); this.cool = 0;
     this.stats = { overtakes: 0, goals: 0, fails: 0, draftT: 0 }; this.ftp = this.brain.ftp; this.manualR = null; this.last = this.brain.out;
     this.gT = 0; this.lastRank = 1; this.real = null; this.grade = 0; this.remote = !!o.remote; this.net = null;
     this.air = false; this.y = 0; this.vy = 0; this.splash = 0; this.jr = 0; this.jt = 0; this.jumps = []; // Sprung: Flug, Platsch, Leistungs-Schnitt im Anlauf
@@ -78,7 +78,7 @@ export class Race {
       let vt = speedAt(effR, topE) * (o.watts < 5 ? 0.0 : 1);
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
-      if (r.fx.calm > 0) vt *= 1 + 0.06 * r.fx.calmK;   // Gelassenheit: Belohnung der ruhigen Aufgaben (Vorschlag von Claude)
+      if (r.fx.calm > 0) vt *= 1 + CALM_GAIN * r.fx.calmK;   // Gelassenheit: Belohnung der ruhigen Aufgaben (Vorschlag von Claude), seit 0.18.0 deutlicher
       // Gegenwind-Sturm: bei gleicher Leistung langsamer (am Trainer steigt zugleich der Widerstand)
       if (r.gw && this.inStorm(r)) vt *= stormSpeed(this.t - r.stormStart, GW, r.stormLen);
       const aa = tr.at(r.s + r.v * 0.25, tmpAt);
@@ -191,8 +191,8 @@ export class Race {
     const o = r.last; const z = zoneOf(o.r); const p = r.p01 != null ? r.p01 : 0; const st = strength(p);
     if (r.cool > 0) r.cool -= dt;
     if (!r.goal) {
-      r.offerIn -= dt;
-      if (r.offerIn <= 0 && r.cool <= 0) {
+      if (!this.eventBusy(r)) r.offerIn -= dt;   // während eines anderen Ereignisses läuft die Wartezeit nicht weiter
+      if (r.offerIn <= 0 && r.cool <= 0 && !this.eventBusy(r)) {
         const kinds = this.offerKinds(r, p);
         r.offer = { kinds: kinds.map(g => g.id), st, p, born: this.t }; (this.offerLog = this.offerLog || []).push({ p: +p.toFixed(2), k: r.offer.kinds.length, pl: r.isPlayer }); r.offerIn = rnd(OFFER_EVERY[0], OFFER_EVERY[1]);
         if (!r.isPlayer) this.accept(r, kinds[Math.floor(Math.random() * kinds.length)].id);
@@ -215,6 +215,16 @@ export class Race {
     if (g.prog >= g.need) this.reward(r, g);
     else if (g.left <= 0) { r.stats.fails++; if (r.isPlayer) this.emit(def.name + ' verpasst', 'fail', r); r.goal = null; r.cool = FAIL_COOLDOWN; }
   }
+  // Läuft gerade ein anderes Ereignis, das die Aufmerksamkeit braucht? Dann kommt kein Angebot (Entzerren, Stage 0.18.0).
+  // Gegenwind-Challenge oder Sturm, Sprung (Anlauf, Flug, Platsch), Achterbahn-Sprint (nur der Spieler) samt kurzem Vorlauf davor.
+  eventBusy(r) {
+    const tr = this.track, lp = ((r.s % tr.LEN) + tr.LEN) % tr.LEN;
+    if (r.gw && (r.gw.phase !== 'idle' || this.inStorm(r))) return true;
+    if (r.air || r.splash > 0) return true;
+    const J = tr.jump; if (J) { const to = (J.s0 - lp + tr.LEN) % tr.LEN; if (to < APPROACH + EVENT_GAP * Math.max(r.v, 8) || (lp > J.s0 && lp < J.s1 + 40)) return true; }
+    if (r.isPlayer && tr.sprint) { const SP = tr.sprint, to = (SP.s0 - lp + tr.LEN) % tr.LEN; if (to < EVENT_GAP * Math.max(r.v, 8) || (this.duel && !this.duel.done)) return true; }
+    return false;
+  }
   // Umgebung für ruhige Aufgaben: Messwerte des Fahrers und Abstände zu den anderen
   steadyCtx(r, dt) {
     const others = this.R.filter(q => q !== r && !q.finished).map(q => ({ ds: q.s - r.s, r: q.remote ? null : (q.last ? q.last.r : 0) }));
@@ -232,19 +242,21 @@ export class Race {
   }
   accept(r, kind) {
     if (!r.offer || r.goal || r.offer.kinds.indexOf(kind) < 0) return false;
-    const def = GOALS[kind]; const g = { kind, prog: 0, need: 1, left: def.win, st: r.offer.st, ok: false };
+    const def = GOALS[kind]; const g = { kind, prog: 0, need: 1, left: def.win, st: r.offer.st, p: r.offer.p, ok: false };
     if (kind === 'cadence') { g.cadT = Math.round((r.type.cad + rnd(-6, 8)) / 5) * 5; g.band = 8; }
     if (STEADY_GOALS[kind]) startSteady(g, rnd);
     r.lastKind = kind; r.goal = g; r.offer = null; if (r.isPlayer) this.emit(def.name + ' gestartet', 'goal', r); return true;
   }
   reward(r, g) {
-    const def = GOALS[g.kind], st = g.st, v = r.veh; r.stats.goals++; r.stats[g.kind] = (r.stats[g.kind] || 0) + 1;
+    const def = GOALS[g.kind], v = r.veh, steady = !!STEADY_GOALS[g.kind], st = steady ? steadyStrength(g.p || 0) : g.st; r.stats.goals++; r.stats[g.kind] = (r.stats[g.kind] || 0) + 1;
+    let msg = '';
     if (g.kind === 'sprint') { r.fx.boost = 3.2 * v.boostMul * (0.5 + st * 0.6); r.fx.boostK = 0.5 + 0.7 * st; }
     else if (g.kind === 'interval') { r.fx.shield = 8 * v.shieldMul * (0.5 + st * 0.6); r.fx.shieldK = 0.5 + 0.9 * st; }
-    else if (def.reward === 'Gelassenheit') { r.fx.calm = 10 * (0.5 + st * 0.6); r.fx.calmK = 0.5 + 0.9 * st; }
+    else if (def.reward === 'Gelassenheit') { r.fx.calm = CALM_SECS * st; r.fx.calmK = st; msg = ' · +' + Math.round(CALM_GAIN * st * 100) + ' % Tempo für ' + Math.round(r.fx.calm) + ' s'; }
+    else if (steady) { r.fx.sog = SOG_SECS_STEADY * st; msg = ' · Windschatten für ' + Math.round(r.fx.sog) + ' s'; }
     else { r.fx.sog = 8 * (0.5 + st * 0.6); }
-    this.emit(r.name + ': ' + def.reward + (st < 0.6 ? ' (schwach)' : st > 1.1 ? ' (stark)' : ''), 'reward', r);
-    r.goal = null; r.cool = 4;
+    this.emit(r.name + ': ' + def.reward + msg + (!steady && st < 0.6 ? ' (schwach)' : st > 1.1 ? ' (stark)' : ''), 'reward', r);
+    r.goal = null; r.cool = REWARD_COOLDOWN;
   }
 
   // Spurwechsel, Überholen, weiche Trennung

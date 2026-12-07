@@ -29,7 +29,7 @@ export class Telemetry {
     if (dt > 0) this.dts.push(dt);
     if (race.t >= this.nextT && !p.finished) {
       this.nextT = race.t + 1; const o = p.last || {}; const real = this.trainer.connected; const fresh = real ? this.trainer.read().fresh : true; if (real && !fresh) this.noData++;
-      this.samples.push({ t: Math.round(race.t), lap: p.lap, rank: p.rank, w: Math.round(o.watts || 0), cad: Math.round(o.cad || 0), r: o.r || 0, v: p.v, g: p.grade || 0, goal: p.goal ? p.goal.kind + (p.goal.ok ? '+' : '-') : '', fx: (p.fx.boost > 0 ? 'B' : '') + (p.fx.shield > 0 ? 'S' : '') + (p.fx.sog > 0 ? 'G' : ''), fresh, pk: this.trainer.count });
+      this.samples.push({ t: Math.round(race.t), lap: p.lap, rank: p.rank, w: Math.round(o.watts || 0), cad: Math.round(o.cad || 0), r: o.r || 0, v: p.v, g: p.grade || 0, goal: p.goal ? p.goal.kind + (p.goal.ok ? '+' : '-') : '', fx: (p.fx.boost > 0 ? 'B' : '') + (p.fx.shield > 0 ? 'S' : '') + (p.fx.sog > 0 ? 'G' : '') + (p.fx.calm > 0 ? 'C' : ''), fresh, pk: this.trainer.count });
     }
   }
   build(kind) {

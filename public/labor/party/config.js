@@ -29,8 +29,20 @@ export const GOALS = {
 };
 // Stärke der Belohnung: vorn schwach, hinten stark
 export const strength = p => 0.4 + 0.9 * p;
-export const OFFER_EVERY = [13, 17];   // Sekunden zwischen Angeboten
-export const FAIL_COOLDOWN = 7;
+// Entzerrt (Flo, 07.12.2026: „es ist zuviel auf der Strecke passiert … dass es nicht so krass auf einen einprasselt“): Angebote sind seltener,
+// kommen nie während eines anderen Ereignisses (Gegenwind, Sprung, Achterbahn-Sprint, Sturm) und nicht in den ersten Sekunden.
+// Vorher: alle 13 bis 17 s, Pause nach Fehlschlag 7 s, nach Belohnung 4 s. ALLE Zahlen sind Vorschläge von Claude, nicht mit echten Fahrern geprüft.
+export const OFFER_EVERY = [30, 40];   // Sekunden zwischen Angeboten
+export const FIRST_OFFER = [28, 38];   // erstes Angebot nach dem Start
+export const FAIL_COOLDOWN = 14;
+export const REWARD_COOLDOWN = 10;
+export const EVENT_GAP = 12;           // Abstand in Sekunden, den ein Angebot zu anderen Ereignissen (Anlauf, Sprint, Sturm) einhält
+// Ruhige Aufgaben deutlicher belohnen (Flo, 07.12.2026: „kannst du die stetigen, langsamen Boni deutlicher belohnen?“). Vorher: Gelassenheit 10 s mit
+// +3 bis +8 % Tempo, vorn nur 4 s; kaum zu merken. Jetzt: auch vorn eine solide Belohnung (Stärke ab 0,75 statt 0,4), 20 s, +11 bis +20 % Tempo.
+export const steadyStrength = p => 0.75 + 0.6 * p;
+export const CALM_SECS = 20;
+export const CALM_GAIN = 0.15;         // Tempo-Zuschlag = CALM_GAIN × Stärke
+export const SOG_SECS_STEADY = 14;     // Sog nach ruhigen Aufgaben (Takt, Konvoi); sonst 8 s
 export const POINTS = [10, 7, 5, 4, 3, 2, 1, 1];
 export const MINUTES = [5, 7, 10];
 

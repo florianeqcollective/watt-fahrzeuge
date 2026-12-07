@@ -1,1 +1,1 @@
-Stand 07.12.2026, 14:50: Version 0.14.1, Menü in Module aufgeteilt, toter Verbindungscode entfernt.
+Stand 07.12.2026, 22:00: Version 0.18.0, Widerstand folgt der Steigung, Leistung geglättet, weniger gleichzeitig, ruhige Boni stärker.
