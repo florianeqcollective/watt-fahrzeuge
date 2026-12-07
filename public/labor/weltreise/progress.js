@@ -30,6 +30,16 @@ export function speedStep(v, P, g, dt, o) {
   const F = P / vv - crr * m * G * Math.cos(th) - m * G * Math.sin(th) - 0.5 * rho * cda * va * Math.abs(va);
   return Math.max(0, v + F / m * dt);
 }
+// Tempo, das zur Leistung passt: Gleichgewicht aus Leistung, Rollwiderstand, Steigung und Luft (Halbierungssuche, schnell genug für jedes Bild)
+export function targetSpeed(P, g, o) {
+  o = o || {}; const m = o.mass || 85, crr = o.crr || 0.005, cda = o.cda || 0.32, rho = 1.2, G = 9.81, w = o.wind || 0, th = Math.atan(g);
+  const F = v => Math.max(P, 0) / Math.max(v, 0.3) - crr * m * G * Math.cos(th) - m * G * Math.sin(th) - 0.5 * rho * cda * (v + w) * Math.abs(v + w);
+  let lo = 0, hi = 40; if (F(0.05) <= 0) return 0;
+  for (let i = 0; i < 32; i++) { const mid = (lo + hi) / 2; if (F(mid) > 0) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+// Anzeige-Tempo folgt dem passenden Tempo zügig (etwa 2 s), damit Watt und km/h immer zusammenpassen
+export function followSpeed(v, P, g, dt, o) { const t = targetSpeed(P, g, o), tau = t > v ? 2.2 : 1.6; return v + (t - v) * Math.min(1, dt / tau); }
 // Gleichgewichtstempo bei konstanter Leistung (für Tests und Vorschau)
 export function steadySpeed(P, g, o) { let v = 5; for (let i = 0; i < 4000; i++) v = speedStep(v, P, g, 0.05, o); return v; }
 

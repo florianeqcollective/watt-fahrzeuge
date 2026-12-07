@@ -1,7 +1,7 @@
 // All around the World: Einzelspieler-Weltreise, Etappe 1 Rosenheim -> Salzburg (Entwurf von Claude, 07.12.2026).
 // Echte Route und echtes Höhenprofil (OpenStreetMap/BRouter), Landschaft prozedural aus Zonen, Seen, Flüssen und echten Gipfeln.
 import { STAGES as WORLD_STAGES, PLACES, LAND, WATER, REGIONS } from './world.js';
-import { worldProgress, fmtPct, fmtKm, speedStep, dueInfo, nextInfo, loadSave, writeSave, freshSave, rideKm, EQUATOR_KM, useSaveKey } from './progress.js';
+import { worldProgress, fmtPct, fmtKm, followSpeed, dueInfo, nextInfo, loadSave, writeSave, freshSave, rideKm, EQUATOR_KM, useSaveKey } from './progress.js';
 import { setupKino } from './kino.js';
 import { loadSettings, zoneOf, ZCOL } from '../party/config.js';
 import { Trainer } from '../party/trainer.js';
@@ -751,20 +751,20 @@ function* chunkGen(s) {
     for (let k = 0; k < 14; k++) {
       const u = rnd() * 2 - 1, off = Math.sign(u) * (16 + Math.pow(Math.abs(u), 1.6) * 900), d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)), x = c.x - d.z * off + (rnd() - 0.5) * 9, z = c.z + d.x * off + (rnd() - 0.5) * 9;
       if (tw && Math.abs(off) < (tw.type === 'stadt' ? 400 : 140)) continue;
-      const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2) || roadNear(x, z, 10)) continue;
+      const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2) || roadNear(x, z, 12.5)) continue; // Kronen ragen nicht über die Fahrbahn
       const h = TH(x, z, si, off, c.y), sp = rnd() < (zn.kind === 'moor' ? 0.5 : 0.72);
       if (sp) { const ht = 14 + rnd() * 14; spruce.push({ x, y: h - 0.4, z, r: rnd() * 6.3, sx: ht * 0.5, sy: ht, sz: ht * 0.5, c: TINT[Math.floor(rnd() * TINT.length)] }); }
       else { const ht = 9 + rnd() * 7; trees2.push({ x, y: h - 0.3, z, r: rnd() * 6.3, sx: ht * 0.85, sy: ht, sz: ht * 0.85, c: TINT[Math.floor(rnd() * TINT.length)] }); }
     }
   }
   for (let si = s0; si <= s1; si += 7) { const c = at(si), km = si / 1000; if (townAt(km)) continue; if (fbm(c.x / 260 + 3, c.z / 260) < 0.52) continue; seed = Math.floor(si) * 3 + 1;
-    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3) || roadNear(x, z, 6)) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
+    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off, r = 1.1 + rnd() * 1.4; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3) || roadNear(x, z, 5 + r * 2)) continue; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
   addTrees(chunk, spruce, 'spruce'); addTrees(chunk, trees2, 'leaf'); addTrees(chunk, leaf.map(b => ({ ...b, c: 0xffffff })), 'bush');
   yield;
   // Grasbüschel am Straßenrand (nah am Fahrer, keine Schatten)
   const tufts = []; seed = Math.floor(s0) * 5 + 3;
   for (let si = s0, it = 0; si <= Math.min(s1, s0 + 3200); si += 1.7, it++) { if (it % 300 === 299) yield; const c = at(si), d = dirAt(si), tw = townAt(si / 1000); if (onBridge(si) || rbAt(si)) continue;
-    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0) || roadNear(x, z, 4.5)) continue;
+    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0) || roadNear(x, z, 5.4)) continue;
       const w = 0.7 + rnd() * 0.9; tufts.push({ x, y: TH(x, z, si, off, c.y) - 0.05, z, r: rnd() * 3.14, sx: w, sy: 0.6 + rnd() * 0.8, sz: w, c: [0xffffff, 0xeaf3d8, 0xf6f0c8, 0xdfe9c9][Math.floor(rnd() * 4)] }); } }
   if (tufts.length) chunk.add(instanced(TREE.tuft, MAT.tuft, tufts, false));
   yield;
@@ -775,9 +775,11 @@ function* chunkGen(s) {
   const nearBridge = si => BRIDGES.some(b => si > b.a - 45 && si < b.b + 45);
   const place = (si, off, kind, front) => { if (nearBridge(si) || si > LEN - 25 || si < 0) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; if (roadNear(x, z, Math.min(Math.abs(off), 13) - 2)) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
     const id = kind === 'stadt' ? (front ? (rnd() < 0.55 ? 'buerger' : 'buerger2') : (rnd() < 0.25 ? 'block' : rnd() < 0.5 ? 'buerger' : 'buerger2')) : (kind === 'hof' || rnd() < 0.62 ? (rnd() < 0.5 ? 'bauer' : 'bauer2') : 'efh'), ks = kind === 'stadt' ? 1 : 0.92 + rnd() * 0.14, hw = TPL[id].hw * ks;
-    { const hd = TPL[id].d * ks / 2 + (id === 'efh' ? 7 : 0), cr = Math.cos(r), sr = Math.sin(r); for (const [ax, az] of [[hw, hd], [-hw, hd], [hw, -hd], [-hw, -hd], [0, 0]]) { const cx = x + ax * cr + az * sr, cz = z - ax * sr + az * cr; if (roadNear(cx, cz, 7)) return; } }
+    { const hd = TPL[id].d * ks / 2 + (id === 'efh' ? 7 : 0), cr = Math.cos(r), sr = Math.sin(r); const nx = Math.max(1, Math.ceil(hw / 2)), nz = Math.max(1, Math.ceil(hd / 2)); // Raster über die ganze Grundfläche (früher nur Ecken: lange Häuser ragten auf die Straße)
+      for (let i = -nx; i <= nx; i++) for (let j = -nz; j <= nz; j++) { const ax = hw * i / nx, az = hd * j / nz, cx = x + ax * cr + az * sr, cz = z - ax * sr + az * cr; if (roadNear(cx, cz, 7)) return; } }
     if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; rnd(); // keine Läden mehr (Kevin, 07.12.2026: „keine Geschäfte“); Zufallsfolge bleibt gleich
-      if (rnd() < 0.14 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z) + (off < 0 ? Math.PI : 0), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
+      if (rnd() < 0 && !nearBridge(si)) car(cars, // keine parkenden Autos am Straßenrand (Kevin: „entferne alle Objekte auf der Straße“)
+         c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z) + (off < 0 ? Math.PI : 0), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     HT[id].push({ x, y: h - 0.45, z, r, sx: ks, sy: kind === 'stadt' ? 0.9 + rnd() * 0.25 : ks, sz: ks, c: kind === 'stadt' ? PASTEL[Math.floor(rnd() * PASTEL.length)] : WALLW[Math.floor(rnd() * WALLW.length)] });
     if (kind !== 'stadt') { const w = hw * 2;
       if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = TH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
@@ -993,7 +995,7 @@ function step(dt) {
   if (fresh()) { const r = trainer.read(); st.watts = r.watts; st.cad = r.cad; }
   else if (st.mode === 'manual') { st.watts += (st.manualW - st.watts) * Math.min(1, dt * 3); st.cad += ((st.watts > 20 ? 86 + st.watts / FTP * 6 : 0) - st.cad) * Math.min(1, dt * 2); }
   else { st.autoPh += dt; const tgt = FTP * (0.66 + g * 1.2 + Math.sin(st.autoPh * 0.21) * 0.025); st.watts += (clamp(tgt, FTP * 0.56, FTP * 0.75) - st.watts) * Math.min(1, dt * 1.5); st.cad += (88 + Math.sin(st.autoPh * 0.5) * 3 - st.cad) * Math.min(1, dt * 2); }
-  st.v = speedStep(st.v, st.watts, g, dt, { mass: MASS, wind: WX.head });
+  st.v = followSpeed(st.v, st.watts, g, dt, { mass: MASS, wind: WX.head }); // Watt und km/h passen zusammen (Kevin, 07.12.2026)
   st.s = Math.min(LEN, st.s + st.v * dt * st.scale);
   save.rideSec += dt; if (zoneOf(st.watts / FTP) === 2) save.z2Sec += dt; save.km = st.s / 1000;
   st.simT = (st.simT || 0) - dt; if (st.simT <= 0 && trainer.connected && trainer.cp) { st.simT = 2; trainer.setSim(g * 100, WX.head); }
@@ -1025,10 +1027,11 @@ function loop(ts) {
   KINO.updateRider(st.paused ? 0 : dt, { grade: g, vis: Math.abs(vis), cad: fresh() ? st.cad : null, watts: st.watts, ftp: FTP, inTown: !!town, lean: clamp(-Math.atan(vis * vis * turn / 12 / 9.81), -0.4, 0.4) });
   if (lookT > 0) { lookT -= dt; if (lookT <= 0) yawT = 0; }
   yaw += (yawT - yaw) * Math.min(1, dt * (yawT === 0 ? 1.6 : 3)); const cy = Math.cos(yaw), sy = Math.sin(yaw), bx = d.x * cy - d.z * sy, bz = d.z * cy + d.x * sy;
-  const tp = new T.Vector3(c.x - bx * 11 - O.x, c.y + 4.4 + Math.abs(sy) * 2, c.z - bz * 11 - O.z), ah = vehPos(st.s + 30), tl = Math.abs(yaw) > 0.05 ? new T.Vector3(c.x + bx * 60 - O.x, c.y + 6, c.z + bz * 60 - O.z) : new T.Vector3(ah.x - O.x, ah.y + 1.2, ah.z - O.z);
-  // Kino-Kamerafahrten: zwischendurch Seiten-, Front-, Drohnen- und Standkamera (nicht beim Umschauen)
-  const kpos = (s, lat) => { const cc = at(s), dd = dirAt(s, 3), lo = -lat, x = cc.x - dd.z * lo, z = cc.z + dd.x * lo, gy = groundAt(x, z); return new T.Vector3(x - O.x, Math.max(gy == null ? cc.y : gy, cc.y - 3), z - O.z); };
-  const shot = KINO.camera(dt, { s: st.s, pos: kpos, yawActive: Math.abs(yaw) > 0.05 || lookT > 0 });
+  // Folge-Kamera folgt dem Straßenverlauf (Punkt 11 m hinten auf der Strecke), damit sie in Kurven nicht in Häusern landet
+  const bp = vehPos(Math.max(0, st.s - 11)), kb = st.s < 11 ? 1 : Math.min(1, Math.abs(yaw) * 4);
+  const tp = new T.Vector3(bp.x + (c.x - bx * 11 - bp.x) * kb - O.x, c.y + 4.4 + Math.abs(sy) * 2, bp.z + (c.z - bz * 11 - bp.z) * kb - O.z), ah = vehPos(st.s + 30), tl = Math.abs(yaw) > 0.05 ? new T.Vector3(c.x + bx * 60 - O.x, c.y + 6, c.z + bz * 60 - O.z) : new T.Vector3(ah.x - O.x, ah.y + 1.2, ah.z - O.z);
+  // Kamera: immer Folge-Kamera hinter der Fahrerin (Kinofahrten abgeschaltet)
+  const shot = null; // immer Folge-Kamera, keine Kamerafahrten (Kevin, 07.12.2026); früher: KINO.camera(dt, { s: st.s, pos: kpos, yawActive: … })
   KINO.lastShot = shot ? shot.kind : 'follow';
   const ktp = shot && shot.p ? shot.p : tp, ktl = shot && shot.p ? shot.l : tl;
   if (!camInit || ts - (loop.lt || 0) > 500 || (shot && shot.cut)) { camPos.copy(ktp); camLook.copy(ktl); camInit = true; }
@@ -1096,6 +1099,10 @@ $('#musicBtn').onclick = () => { music.toggle(); musicLabel(); };
 function wxBtnLabel() { const b = $('#wxBtn'); if (b) { b.textContent = WX.on ? '🌦 Echtes Wetter' : '🎬 Kino-Tag'; b.classList.toggle('sel', WX.on); } }
 $('#wxBtn').onclick = () => { WX.on = !WX.on; WX.ok = false; WX.t = 0; try { localStorage.setItem('wf_wetter', WX.on ? 'echt' : 'schoen'); } catch (e) { /* privat */ } wxBtnLabel(); wxLabel(); };
 wxBtnLabel();
+// Vollbild (Knopf und Taste F)
+function toggleFull() { const d = document, el = d.documentElement; if (!d.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); else (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+$('#fullBtn').onclick = toggleFull;
+document.addEventListener('fullscreenchange', () => { $('#fullBtn').textContent = document.fullscreenElement ? '⤢ Vollbild aus' : '⛶ Vollbild'; });
 $('#pauseBtn').onclick = () => { st.paused = !st.paused; $('#pauseBtn').textContent = st.paused ? 'Weiter' : 'Pause'; };
 $('#speakBtn').onclick = () => { save.speak = !save.speak; $('#speakBtn').classList.toggle('sel', !!save.speak); };
 $('#againBtn').onclick = () => { st.s = 0; st.finished = false; save.km = 0; save.seen = []; $('#fin').classList.remove('on'); buildChunk(0); };
@@ -1106,6 +1113,7 @@ addEventListener('keydown', e => {
   if (!st.test && ['ArrowUp', 'w', 'ArrowDown', 's'].includes(e.key) && !$('#map').classList.contains('on')) { if (!$('#intro').classList.contains('on') && !st.finished) { save.km = st.s / 1000; writeSave(save); startTest(true); } }
   if (st.test && ['ArrowUp', 'w', 'ArrowDown', 's'].includes(e.key)) { e.preventDefault(); if (e.key === 'ArrowUp' || e.key === 'w') keys.up = true; else keys.down = true; return; }
   if (st.test && e.key === 'Escape' && !$('#map').classList.contains('on')) { endTest(); return; }
+  if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) { toggleFull(); return; }
   if (e.key === '+') { setMode('manual'); st.manualW = Math.min(FTP * 2, st.manualW + 10); }
   else if (e.key === '-') { setMode('manual'); st.manualW = Math.max(0, st.manualW - 10); }
   else if (e.key === 'a') setMode('auto');
@@ -1131,4 +1139,26 @@ if (QS.get('autostart')) { music.want = false; setTimeout(start, 300); } // Labo
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { KINO, CS, traffic, WX, applyWeather, dbg: { chunkGen, at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+// Prüfung: Steht irgendein Objekt eines Abschnitts auf der Fahrbahn? (im Browser: await __welt.dbg.audit())
+function auditRoad(step = 4, roadW = 3.5) {
+  const out = {}, m4 = new T.Matrix4(), v = new T.Vector3(), yb = new T.Box3(), sz = new T.Vector3();
+  for (let km = 0; km * 1000 < LEN; km += step) {
+    buildChunk(km * 1000); world.updateMatrixWorld(true);
+    const s0 = Math.max(0, km * 1000 - 900), s1 = Math.min(LEN, km * 1000 + 3700), cell = new Map(), key = (x, z) => Math.floor(x / 10) + ',' + Math.floor(z / 10);
+    for (let q = s0; q <= s1; q += 1) { const c = at(q), k = key(c.x, c.z); (cell.get(k) || cell.set(k, []).get(k)).push([c.x, c.y, c.z, q]); }
+    const near = (x, z) => { let best = null, bd = 1e9; const cx = Math.floor(x / 10), cz = Math.floor(z / 10); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of cell.get((cx + i) + ',' + (cz + j)) || []) { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < bd) { bd = d; best = p; } } return best && [Math.sqrt(bd), best]; };
+    chunk.traverse(o => {
+      if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const gb = o.geometry.boundingBox; gb.getSize(sz);
+      if (!o.isInstancedMesh && (sz.x > 40 || sz.z > 40)) return;
+      const pts = []; for (const fx of [0, 0.5, 1]) for (const fz of [0, 0.5, 1]) pts.push([gb.min.x + sz.x * fx, gb.min.z + sz.z * fz]);
+      for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
+        if (o.isInstancedMesh) { o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld); } else m4.copy(o.matrixWorld);
+        yb.copy(gb).applyMatrix4(m4);
+        for (const [qx, qz] of pts) { v.set(qx, (gb.min.y + gb.max.y) / 2, qz).applyMatrix4(m4); const r = near(v.x + O.x, v.z + O.z);
+          if (r && r[0] < roadW && yb.max.y > r[1][1] + 0.4 && yb.min.y < r[1][1] + 4) { const id = (o.isInstancedMesh ? 'inst ' : 'mesh ') + o.geometry.type + ' ' + sz.toArray().map(a => a.toFixed(1)).join('x') + (o.material && o.material.color ? ' #' + o.material.color.getHexString() : ''); (out[id] = out[id] || []).push(Math.round(r[1][3]) / 1000); break; } }
+      }
+    });
+  }
+  buildChunk(st.s); return out;
+}
+window.__welt = { KINO, CS, traffic, WX, applyWeather, dbg: { audit: auditRoad, chunkGen, at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
