@@ -1,6 +1,6 @@
 # Zusammenarbeit: Claude als Bedienoberfläche
 
-Stand 06.12.2026. Beide Gründer arbeiten über ihr eigenes Claude (die Bedienoberfläche). Das Claude im Hintergrund ist der Verwalter: Es sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Die Arbeit selbst läuft dadurch für beide gleich.
+Stand 07.12.2026. Beide Gründer arbeiten über ihr eigenes Claude (die Bedienoberfläche). Das Claude im Hintergrund ist der Verwalter: Es sortiert ein, dokumentiert, hält GitHub aktuell und beachtet die Prozesse. Die Arbeit selbst läuft dadurch für beide gleich.
 
 ## Rollen
 | Wer | Aufgabe |
@@ -53,3 +53,5 @@ Für Arbeit an Optik und Bedienung: `src/render/` (Szene, Farben in `theme.js`),
 **Die Stage** ist die einzige veröffentlichte Seite: https://florianeqcollective.github.io/watt-fahrzeuge/ (Beschluss Flo, 06.12.2026, 16:50). Sie ist der Party-Prototyp (`public/index.html` und `public/labor/party/`). Das ältere Spiel 0.3.0 (`spiel.html`, `src/`) wird gebaut und getestet, aber nicht veröffentlicht.
 
 **Zweiter Link für den Branch `version2`** (Kevin, 06.12.2026): https://florianeqcollective.github.io/watt-fahrzeuge/version2/ zeigt den Stand von `version2` (gleicher Aufbau, Startseite `public/index.html`). Der Pages-Bau (`.github/workflows/pages.yml` auf `main`) baut `version2` mit und legt es unter `/version2/` ab; ein Push auf `version2` stößt den Bau über `.github/workflows/stage-version2.yml` (liegt auf `version2`) an. Schlägt der Bau von `version2` fehl, bleibt die Stage von `main` online, nur ohne `/version2/`.
+
+**`version2` in `main` zusammenführen** (Flo, 07.12.2026, 09:53, erste Zusammenführung in PR #18): Kevins Branch `version2` hatte keinen PR und wurde seit dem 06.12. nicht mit `main` abgeglichen; Konflikte entstehen vor allem in `CHANGELOG.md` und `public/labor/party/net/online.js`. Wer zusammenführt, prüft den Merge vorab lokal (`npm run check`, `npm run docs:check`), löst Konflikte so, dass beide Seiten erhalten bleiben (Changelog-Einträge beider Seiten, Versionsanzeige und Namens-Fix in `online.js`), zählt die Versionsnummer in `public/labor/party/version.js` nach der Regel in [prozess.md](prozess.md) hoch (hier Minor, 0.5.0) und trägt das im Changelog ein. Kevin holt danach `main` in `version2`, bevor er weiterbaut, damit es nicht wieder auseinanderläuft; künftig am besten kleine PRs statt eines langen Branches.
