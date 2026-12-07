@@ -385,21 +385,33 @@ const CAR_TYPES = {
   limo: { body: [[-2.25, 0.32], [-2.3, 0.72], [-1.95, 0.88], [-1.15, 0.98], [-0.62, 1.4], [0.62, 1.43], [1.3, 1.02], [2.18, 0.93], [2.28, 0.62], [2.22, 0.32]], glass: [[-1.08, 1.0], [-0.6, 1.37], [0.6, 1.4], [1.22, 1.04]], w: 1.78, wb: 1.38, wr: 0.32 },
   klein: { body: [[-1.95, 0.32], [-2.0, 0.76], [-1.68, 0.9], [-1.0, 0.98], [-0.42, 1.46], [1.45, 1.48], [1.88, 1.18], [1.95, 0.62], [1.9, 0.32]], glass: [[-0.95, 1.0], [-0.4, 1.43], [1.42, 1.45], [1.8, 1.16]], w: 1.7, wb: 1.25, wr: 0.3 },
   suv: { body: [[-2.3, 0.45], [-2.36, 0.98], [-1.95, 1.14], [-1.28, 1.22], [-0.78, 1.72], [1.9, 1.75], [2.3, 1.55], [2.36, 0.62], [2.3, 0.45]], glass: [[-1.2, 1.24], [-0.75, 1.69], [1.86, 1.72], [2.22, 1.5]], w: 1.88, wb: 1.45, wr: 0.38 },
-  bus: { body: [[-2.55, 0.42], [-2.6, 1.05], [-2.25, 1.55], [-1.55, 2.12], [2.55, 2.18], [2.6, 0.42]], glass: [[-2.2, 1.57], [-1.52, 2.08], [-0.2, 2.1], [-0.2, 1.52]], w: 1.95, wb: 1.7, wr: 0.36 }
+  bus: { body: [[-2.55, 0.42], [-2.6, 1.05], [-2.25, 1.55], [-1.55, 2.12], [2.55, 2.18], [2.6, 0.42]], glass: [[-2.2, 1.57], [-1.52, 2.08], [-0.2, 2.1], [-0.2, 1.52]], w: 1.95, wb: 1.7, wr: 0.36 },
+  kombi: { body: [[-2.3, 0.32], [-2.35, 0.72], [-2.0, 0.88], [-1.2, 0.98], [-0.65, 1.45], [1.95, 1.47], [2.25, 1.25], [2.3, 0.62], [2.25, 0.32]], glass: [[-1.12, 1.0], [-0.62, 1.42], [1.92, 1.44], [2.18, 1.22]], w: 1.8, wb: 1.42, wr: 0.32 },
+  sport: { body: [[-2.2, 0.28], [-2.25, 0.62], [-1.8, 0.75], [-0.9, 0.82], [-0.3, 1.18], [0.7, 1.2], [1.6, 0.92], [2.15, 0.85], [2.2, 0.55], [2.15, 0.28]], glass: [[-0.85, 0.84], [-0.28, 1.15], [0.68, 1.17], [1.45, 0.93]], w: 1.88, wb: 1.35, wr: 0.33 },
+  lkw: { body: [[-4.1, 0.55], [-4.15, 2.3], [-3.8, 2.9], [-2.5, 2.95], [-2.5, 3.7], [4.0, 3.7], [4.0, 0.55]], glass: [[-4.05, 1.6], [-3.78, 2.75], [-2.62, 2.8], [-2.62, 1.6]], w: 2.5, axles: [3.2, -1.9, -3.1], wr: 0.52 },
+  traktor: { custom: true }
 };
 function profileGeo(pts, w, bevel) { const sh = new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))); const g = new T.ExtrudeGeometry(sh, { depth: w - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
-  g.translate(0, 0, -(w - 2 * bevel) / 2); g.rotateY(-Math.PI / 2); return g; } // Profil-x (Länge) -> z, Breite -> x
+  g.translate(0, 0, -(w - 2 * bevel) / 2); g.rotateY(Math.PI / 2); return g; } // Profil-x (Länge) -> -z, also Motorhaube (Profil vorn = kleines x) nach +z; Breite -> x
 Object.values(CAR_TYPES).forEach(t => {
+  if (t.custom) { // Traktor: Motorhaube und Kabine (getönt), große Hinterräder, kleine Vorderräder, Auspuff
+    t.geoBody = mergeParts([[bxg(1.0, 0.95, 2.1, 0, 0.75, 0.95), 0xffffff], [bxg(1.5, 0.25, 1.5, 0, 1.0, -0.65), 0xffffff], [bxg(1.55, 0.12, 1.55, 0, 2.75, -0.65), 0xffffff], [bxg(0.45, 0.25, 1.4, 0.95, 1.55, -0.75), 0xffffff], [bxg(0.45, 0.25, 1.4, -0.95, 1.55, -0.75), 0xffffff]]);
+    const P = [[bxg(1.4, 1.5, 1.3, 0, 1.25, -0.65), 0x1b2430]];
+    for (const sx of [-1, 1]) { P.push([new T.CylinderGeometry(0.82, 0.82, 0.48, 18).rotateZ(Math.PI / 2).translate(sx * 0.98, 0.82, -0.75), 0x161616]); P.push([new T.CylinderGeometry(0.42, 0.42, 0.5, 12).rotateZ(Math.PI / 2).translate(sx * 0.98, 0.82, -0.75), 0xd9b23a]);
+      P.push([new T.CylinderGeometry(0.46, 0.46, 0.3, 14).rotateZ(Math.PI / 2).translate(sx * 0.72, 0.46, 1.55), 0x161616]); P.push([new T.CylinderGeometry(0.24, 0.24, 0.32, 10).rotateZ(Math.PI / 2).translate(sx * 0.72, 0.46, 1.55), 0xd9b23a]);
+      P.push([bxg(0.18, 0.14, 0.06, sx * 0.3, 1.45, 2.01), 0xfdf8e2]); }
+    P.push([new T.CylinderGeometry(0.05, 0.05, 1.2, 8).translate(0.35, 2.1, 1.6), 0x222222]); t.geoParts = mergeParts(P); return; }
   t.geoBody = mergeParts([[profileGeo(t.body, t.w, 0.07), 0xffffff]]);
   const P = [[profileGeo(t.glass.map(p => [p[0] * 1.012, p[1] + 0.005]), t.w + 0.04, 0.02), 0x1b2430]];
-  const fz = Math.max(...t.body.map(p => p[0])), bz = Math.min(...t.body.map(p => p[0]));
-  for (const sx of [-1, 1]) for (const wz of [-t.wb, t.wb]) { P.push([new T.CylinderGeometry(t.wr, t.wr, 0.24, 16).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.1), t.wr, wz), 0x161616]); P.push([new T.CylinderGeometry(t.wr * 0.6, t.wr * 0.6, 0.26, 10).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.08), t.wr, wz), 0xb9bec4]); }
-  for (const sx of [-1, 1]) { P.push([bxg(0.36, 0.14, 0.06, sx * (t.w / 2 - 0.3), 0.62, fz + 0.01), 0xfdf8e2]); P.push([bxg(0.32, 0.14, 0.06, sx * (t.w / 2 - 0.28), 0.68, bz - 0.04), 0xc4161c]); P.push([bxg(0.12, 0.1, 0.2, sx * (t.w / 2 + 0.06), t.glass[0][1] + 0.05, t.glass[0][0] + 0.25), 0x222222]); }
+  const fz = -Math.min(...t.body.map(p => p[0])), bz = -Math.max(...t.body.map(p => p[0])); // Front bei +z
+  for (const sx of [-1, 1]) for (const wz of (t.axles || [-t.wb, t.wb])) { P.push([new T.CylinderGeometry(t.wr, t.wr, 0.24, 16).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.1), t.wr, wz), 0x161616]); P.push([new T.CylinderGeometry(t.wr * 0.6, t.wr * 0.6, 0.26, 10).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.08), t.wr, wz), 0xb9bec4]); }
+  for (const sx of [-1, 1]) { P.push([bxg(0.36, 0.14, 0.06, sx * (t.w / 2 - 0.3), 0.62, fz + 0.01), 0xfdf8e2]); P.push([bxg(0.32, 0.14, 0.06, sx * (t.w / 2 - 0.28), 0.68, bz - 0.04), 0xc4161c]); P.push([bxg(0.12, 0.1, 0.2, sx * (t.w / 2 + 0.06), t.glass[0][1] + 0.05, -t.glass[0][0] - 0.25), 0x222222]); }
   P.push([bxg(t.w * 0.96, 0.2, 0.14, 0, 0.3, fz + 0.02), 0x2a2a2a]); P.push([bxg(t.w * 0.96, 0.2, 0.14, 0, 0.3, bz - 0.06), 0x2a2a2a]); P.push([bxg(0.5, 0.12, 0.02, 0, 0.42, bz - 0.13), 0xf4f4f4]);
   t.geoParts = mergeParts(P);
 });
 const CAR_KEYS = Object.keys(CAR_TYPES), MAT_PAINT = new T.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 });
-function car(list, x, y, z, r, c, type) { (list.items || (list.items = [])).push({ x, y, z, r, sx: 1, sy: 1, sz: 1, c, type: type || CAR_KEYS[Math.floor(rnd() * 3.3)] }); }
+const PKW = ['limo', 'klein', 'suv', 'kombi', 'kombi', 'klein', 'limo', 'sport', 'suv', 'bus'];
+function car(list, x, y, z, r, c, type) { (list.items || (list.items = [])).push({ x, y, z, r, sx: 1, sy: 1, sz: 1, c, type: type || PKW[Math.floor(rnd() * PKW.length)] }); }
 function addCars(g, list) { const items = list.items || []; CAR_KEYS.forEach(k => { const L = items.filter(i => i.type === k); if (!L.length) return; g.add(instanced(CAR_TYPES[k].geoBody, MAT_PAINT, L)); g.add(instanced(CAR_TYPES[k].geoParts, MAT.treeV, L.map(i => ({ ...i, c: 0xffffff })))); }); }
 const CAR_COLS = [0xd8d8d8, 0x1f1f1f, 0x2c4a8a, 0xb3261e, 0x7d8a93, 0xf2f2f2, 0x3d6b45, 0xc9a227, 0x5a6a7a, 0x8a1f2c, 0xe6e2d8];
 // Tankstelle (freie Gestaltung): Platz, Dach auf Stützen, Zapfsäulen, Shop, Preismast
@@ -457,12 +469,13 @@ function beast(L, kind, x, y, z, r) { const sn = Math.sin(r), cs = Math.cos(r);
   for (const lz of [-0.75, 0.75]) L.box.push({ x: x + sn * lz * k, y, z: z + cs * lz * k, r, sx: 0.5 * k, sy: 1.1 * k, sz: 0.14 * k, c: kind === 'pferd' ? 0x2b1d14 : c }); }
 // Gegenverkehr: einige Autos kommen auf der linken Spur entgegen (50 km/h im Ort, sonst 70 bis 100)
 const traffic = []; const trafficG = new T.Group(); scene.add(trafficG);
-function initTraffic() { for (let i = 0; i < 9; i++) { const k = CAR_KEYS[i % CAR_KEYS.length], grp = new T.Group(); const b = new T.Mesh(CAR_TYPES[k].geoBody, new T.MeshPhysicalMaterial({ color: lin(CAR_COLS[(i * 5) % CAR_COLS.length]), vertexColors: true, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 })); const pp = new T.Mesh(CAR_TYPES[k].geoParts, MAT.treeV);
-  b.castShadow = pp.castShadow = true; grp.add(b); grp.add(pp); trafficG.add(grp); traffic.push({ g: grp, s: -1, v: 20 }); } }
+const TRAFFIC_TYPES = ['limo', 'kombi', 'klein', 'lkw', 'suv', 'sport', 'bus', 'kombi', 'traktor', 'klein', 'limo', 'lkw'], TRACTOR_COLS = [0x2e7d32, 0xb71c1c, 0x1b5e20, 0xc62828];
+function initTraffic() { for (let i = 0; i < TRAFFIC_TYPES.length; i++) { const k = TRAFFIC_TYPES[i], grp = new T.Group(); const b = new T.Mesh(CAR_TYPES[k].geoBody, new T.MeshPhysicalMaterial({ color: lin(k === 'traktor' ? TRACTOR_COLS[i % 4] : k === 'lkw' ? [0xf2f2f2, 0x1565c0, 0xd84315][i % 3] : CAR_COLS[(i * 5) % CAR_COLS.length]), vertexColors: true, roughness: 0.35, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 })); const pp = new T.Mesh(CAR_TYPES[k].geoParts, MAT.treeV);
+  b.castShadow = pp.castShadow = true; grp.add(b); grp.add(pp); trafficG.add(grp); traffic.push({ g: grp, s: -1, v: 20, k }); } }
 function updateTraffic(dt, sp) { traffic.forEach((t, i) => {
-  if (t.s < 0 || t.s < sp - 300 || t.s > sp + 2600) { t.s = sp + 400 + i * 260 + Math.random() * 200; if (t.s > LEN - 20) t.s = -1; }
-  if (t.s < 0) { t.g.visible = false; return; } const tw = townAt(t.s / 1000), vt = tw ? 13.9 : 20 + (i % 4) * 2.5; t.v += (vt - t.v) * Math.min(1, dt * 0.5); t.s -= t.v * dt;
-  const p = vehPos(t.s, -1), q = vehPos(t.s - 3, -1); t.g.visible = true; t.g.position.set(p.x - O.x, p.y + 0.3, p.z - O.z); t.g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+  if (t.s < 0 || t.s < sp - 300 || t.s > sp + 2600) { t.s = sp + 400 + i * 200 + Math.random() * 200; if (t.s > LEN - 20) t.s = -1; }
+  if (t.s < 0) { t.g.visible = false; return; } const tw = townAt(t.s / 1000), vt = t.k === 'traktor' ? 7.5 : t.k === 'lkw' ? (tw ? 12.5 : 19) : tw ? 13.9 : 20 + (i % 4) * 2.5; t.v += (vt - t.v) * Math.min(1, dt * 0.5); t.s -= t.v * dt;
+  const p = vehPos(t.s, -1), q = vehPos(t.s - 3, -1); t.g.visible = true; t.g.position.set(p.x - O.x, p.y + 0.3, p.z - O.z); t.g.rotation.order = 'YXZ'; t.g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z); t.g.rotation.x = Math.atan(gradeAt(t.s));
 }); }
 initTraffic();
 
@@ -669,7 +682,7 @@ function* chunkGen(s) {
   const place = (si, off, kind, front) => { if (nearBridge(si) || si > LEN - 25 || si < 0) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; if (roadDist(x, z, si, 260) < Math.min(Math.abs(off), 13) - 2) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
     const id = kind === 'stadt' ? (front ? (rnd() < 0.55 ? 'buerger' : 'buerger2') : (rnd() < 0.25 ? 'block' : rnd() < 0.5 ? 'buerger' : 'buerger2')) : (kind === 'hof' || rnd() < 0.62 ? (rnd() < 0.5 ? 'bauer' : 'bauer2') : 'efh'), ks = kind === 'stadt' ? 1 : 0.92 + rnd() * 0.14, hw = TPL[id].hw * ks;
     if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; if (rnd() < (kind === 'stadt' ? 0.75 : 0.45)) shopFront(chunk, x + tx * (hw + 0.05), h - 0.2, z + tz * (hw + 0.05), tx, tz, dp, shopK++);
-      if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
+      if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z) + (off < 0 ? Math.PI : 0), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     HT[id].push({ x, y: h - 0.45, z, r, sx: ks, sy: kind === 'stadt' ? 0.9 + rnd() * 0.25 : ks, sz: ks, c: kind === 'stadt' ? PASTEL[Math.floor(rnd() * PASTEL.length)] : WALLW[Math.floor(rnd() * WALLW.length)] });
     if (kind !== 'stadt') { const w = hw * 2;
       if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = TH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
@@ -730,7 +743,7 @@ function swapChunk(res) {
 }
 // Sofort bauen (Start, Sprung): laufenden Hintergrundbau verwerfen
 let job = null, ready = null; const CS = { swaps: 0, sync: 0 }; // Zähler für Tests
-function buildChunk(s) { CS.sync++; job = null; ready = null; const g = chunkGen(s); let r; do { r = g.next(); } while (!r.done); swapChunk(r.value); }
+function buildChunk(s) { CS.sync++; job = null; ready = null; const g = chunkGen(s); let r; do { r = g.next(); } while (!r.done); swapChunk(r.value); camInit = false; } // Sprung: Kamera springt mit
 // Im Hintergrund: nächsten Abschnitt vorbereiten, pro Bild höchstens ein paar Millisekunden
 function streamChunks(budgetMs) {
   const dir = st.test && st.testKmh < 0 ? -1 : 1, next = dir > 0 ? chunkS + 1300 : chunkS - 550; // rückwärts kürzere Schritte (Abschnitt reicht nur 700 m nach hinten)
@@ -967,4 +980,4 @@ buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { CS, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { CS, traffic, dbg: { at, dirAt, hMesh, groundAt, TPL, TREE, CAR_TYPES, TM, terrainH, JUNCS, RBS, LEN, OFF, BRIDGES, townAt, vehPos, get chunk() { return chunk; }, get O() { return O; }, get farY() { return farY; } }, st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
