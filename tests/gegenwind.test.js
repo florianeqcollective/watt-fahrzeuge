@@ -98,6 +98,9 @@ describe('Gegenwind: Sturm', () => {
     expect(pickTargetsWithStart(riders, 'du', 60, ['a', 'b', 'c']).sort()).toEqual(['a', 'b']); // c ist geschützt
     expect(pickTargetsWithStart(riders, 'du', 60, []).sort()).toEqual(['b']);
   });
+  it('Grundlast am Trainer: spürbar, aber deutlich unter dem Sturm', () => {
+    expect(GW.baseGrade).toBeGreaterThan(0); expect(GW.baseGrade).toBeLessThan(GW.peakGrade);
+  });
   it('Schutzzeit nach einem Treffer', () => {
     const r = applyStorm({ id: 'a', pos: 1 }, 100);
     expect(r.stormEnd).toBe(100 + GW.stormS); expect(r.immuneUntil).toBe(100 + GW.stormS + GW.immuneS);

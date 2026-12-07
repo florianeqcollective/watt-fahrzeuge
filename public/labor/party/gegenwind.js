@@ -24,6 +24,8 @@ export const GW = {
   expireCooldownS: 20, // Pause, wenn man das Angebot verfallen lässt
   stormS: 15,        // Dauer des Sturms (Wunsch Kevin: 15 s)
   rampS: 2,          // Widerstand steigt und fällt weich, kein Schlag ins Knie
+  baseGrade: 1,      // Grundlast am Trainer auf Gegenwind-Strecken: +1 % Steigung (FTMS-Simulation), ab Rennstart und nach dem Sturm.
+                     // Ein „Mittelmaß“, damit der Sturm spürbar mehr ist (Kevin, 07.12.2026); der Wert ist ein Vorschlag von Claude.
   peakGrade: 6,      // zusätzliche Steigung in % am Trainer (FTMS-Simulation) auf dem Höhepunkt
   gameSlow: 0.8,     // im Spiel: Tempo bei gleicher Leistung auf dem Höhepunkt (sonst würde mehr Widerstand im Spiel schneller machen)
   immuneS: 45,       // wer getroffen wurde, ist so lange danach geschützt (nach Ende des Sturms)

@@ -76,7 +76,7 @@ export class GwRace {
     const sc = this.scene; this.base = { fog: sc.fog ? { c: sc.fog.color.clone(), n: sc.fog.near, f: sc.fog.far } : null, hemi: null };
     sc.traverse(o => { if (o.isHemisphereLight && !this.base.hemi) this.base.hemi = { o, i: o.intensity }; });
     if (trainer.connected && !trainer.cp) toast && toast('Gegenwind auf Yas Marina: Den Widerstand spürst du nur, wenn der Trainer mit Steuerung gekoppelt ist (Trainer-Bildschirm, „FTMS mit Steuerung“).');
-    else if (trainer.connected && trainer.cp) trainer.setSim(0, 0);
+    else if (trainer.connected && trainer.cp) trainer.setSim(GW.baseGrade, 0).then(ok => { if (ok) this.simLast = GW.baseGrade; }); // Grundlast ab Rennstart, nicht leicht wie nach dem Koppeln (Zielwiderstand 0, −3 %)
     // Shader schon jetzt übersetzen, sonst stockt das Bild beim ersten Sturm
     this.warm = true;
   }
@@ -84,7 +84,7 @@ export class GwRace {
     if (!this.on) return; this.on = false; this.el.style.display = 'none'; this.bg.style.display = 'none';
     for (const id in this.minis) { const m = this.minis[id]; if (m.parent) m.parent.remove(m); } this.minis = {};
     this.evil.g.visible = this.rain.visible = this.debris.visible = this.bolt.visible = false; this.shotG.children.forEach(c => (c.visible = false));
-    this.restoreLook(); Sfx.windStop(); if (this.trainer && this.trainer.connected && this.trainer.cp && this.simLast) this.trainer.setSim(0, 0); this.simLast = null; this.race = null;
+    this.restoreLook(); Sfx.windStop(); if (this.trainer && this.trainer.connected && this.trainer.cp && this.simLast != null) this.trainer.setSim(0, 0); this.simLast = null; this.race = null;
   }
   restoreLook() { const b = this.base; if (!b) return; if (b.fog && this.scene.fog) { this.scene.fog.color.copy(b.fog.c); this.scene.fog.near = b.fog.n; this.scene.fog.far = b.fog.f; } if (b.hemi) b.hemi.o.intensity = b.hemi.i; }
   // Ereignisse aus race.js: Ton und Karten
@@ -142,9 +142,9 @@ export class GwRace {
     drawWind(this.d.cv, mx, my, show ? gk : 0, t);
     // Wind hörbar
     if (k > 0) { Sfx.windStart(); Sfx.setWind(k); } else if (Sfx.windNode) Sfx.windStop();
-    // Trainer: Steigung alle 0,5 s nachführen, danach zurück auf flach
+    // Trainer: Grundlast plus Sturm, alle 0,5 s nachführen (auch wenn erst im Rennen mit Steuerung gekoppelt wird)
     const tr = this.trainer;
-    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = R.inStorm(P) ? Math.round(stormGrade(stT) * 10) / 10 : 0; if (this.simT <= 0 && g !== this.simLast && !(g === 0 && this.simLast == null)) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
+    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = Math.round((GW.baseGrade + (R.inStorm(P) ? stormGrade(stT) : 0)) * 10) / 10; if (this.simT <= 0 && g !== this.simLast) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
     this.hud(k, stT, show);
   }
   hud(k, stT, show) {
