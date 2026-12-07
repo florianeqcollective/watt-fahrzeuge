@@ -7,6 +7,7 @@
 //  - Entfernungstafeln „noch 300 m“ bis 100 m vor dem Ziel am rechten Streckenrand
 // Maße sind Schätzungen von Claude, rein optisch, keine Änderung an Fahrbahn und Physik.
 import { toon } from './vehicles.js';
+import { addWorldDetail } from './worlddetail.js';
 const T = THREE;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -110,4 +111,6 @@ export function addTrackDetail(env) {
     const pole = new T.Mesh(poleGeo, poleMat); pole.position.set(x, y + 1.05, z); group.add(pole);
     const plate = new T.Mesh(new T.BoxGeometry(1.5, 0.75, 0.06), new T.MeshBasicMaterial({ map: boardTex(rem + ' m') })); plate.position.set(x, y + 2.15, z); plate.rotation.y = Math.atan2(-t.x, -t.z); group.add(plate);
   }
+  // Welt-Details (Hochhäuser, Gehweg, Unterholz): eigene Datei
+  addWorldDetail({ group, PTS, TAN, LEFT, HS, N, DS, ROAD, def, basic, ribbon });
 }
