@@ -68,7 +68,7 @@ addEventListener('keydown', e => { if (!live) return; if (e.key === 'Escape') cl
 
 const PAUSE = Number(qs.get('pause')) || 0; let PAUSE_N = 0;
 // Prüfansicht: ?pause=30&camat=x,y,z,blickhöhe,fov (Kamera relativ zur Fahrerin)
-if (qs.get('camat')) { const [x, y, z, ly = 1.15, fov = 30] = qs.get('camat').split(',').map(Number); window.__camHold = L => { const r = L.W.rider, c = L.camera; r.updateMatrixWorld(); c.position.copy(r.localToWorld(new THREE.Vector3(x, y, z))); c.lookAt(r.localToWorld(new THREE.Vector3(0, ly, -0.1))); c.fov = fov; c.updateProjectionMatrix(); }; }
+if (qs.get('camat')) { const [x, y, z, ly = 1.15, fov = 30, lx = 0, lz = -0.1] = qs.get('camat').split(',').map(Number); window.__camHold = L => { const r = L.W.rider, c = L.camera; r.updateMatrixWorld(); c.position.copy(r.localToWorld(new THREE.Vector3(x, y, z))); c.lookAt(r.localToWorld(new THREE.Vector3(lx, ly, lz))); c.fov = fov; c.updateProjectionMatrix(); }; }
 function frame(ms) {
   requestAnimationFrame(frame);
   if (!live) return;

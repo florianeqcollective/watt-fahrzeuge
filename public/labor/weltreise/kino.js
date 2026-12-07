@@ -12,7 +12,9 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sm = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// Tageslauf. fogN/fogF in Metern (die Weltreise hat Sichtweiten bis 40 km).
+// Nebelwald (Stil-Entwurf v4 Nr. 01, Wunsch Kevin 07.12.2026: „mach bitte wie 01“): gedämpfte Grüntöne, Dunst in der Tiefe, tiefe, milde Sonne
+export const NEBEL = { at: 0, name: 'Nebelwald', clock: '', elev: 14, az: 5, fogN: 4, fogF: 290, cover: 0.4, rain: 0, wet: 0, night: 0, exp: 1.08, sunI: 0.62, sunC: 0xfff0d0, zen: 0x9aa8a8, hor: 0xd8dcd0, hemi: 0.95, bow: 0, wind: 0.2 };
+// Tageslauf (nur noch bei echtem Wetter für die Tageszeit). fogN/fogF in Metern (die Weltreise hat Sichtweiten bis 40 km).
 export const KEYS = [
   { at: 0.00, name: 'Morgennebel', clock: '06:40', elev: 3, az: -70, fogN: 15, fogF: 1300, cover: 0.25, rain: 0, wet: 0.3, night: 0, exp: 1.2, sunI: 0.75, sunC: 0xffb070, zen: 0x6a8ab8, hor: 0xf0c8a0, hemi: 0.9, bow: 0, wind: 0.15 },
   { at: 0.15, name: 'Klarer Vormittag', clock: '10:15', elev: 38, az: -30, fogN: 900, fogF: 42000, cover: 0.3, rain: 0, wet: 0, night: 0, exp: 1.0, sunI: 1.0, sunC: 0xfff2e0, zen: 0x3f74c0, hor: 0xbcd6ee, hemi: 1.0, bow: 0, wind: 0.35 },
@@ -216,15 +218,15 @@ export function setupKino(ctx) {
 
   // ---- Nachbearbeitung (ersetzt die Farbabstimmung der Stufe Hoch) ----
   const grade = {
-    uniforms: { tDiffuse: { value: null }, exposure: { value: 0.5 }, vig: { value: 0.35 }, sat: { value: 1.12 }, flash: { value: 0 }, time: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, exposure: { value: 0.5 }, vig: { value: 0.55 }, sat: { value: 0.78 }, tint: { value: new T.Vector3(0.98, 1.02, 0.98) }, flash: { value: 0 }, time: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, vig, sat, flash, time; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, vig, sat, flash, time; uniform vec3 tint; varying vec2 vUv;
       float hh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
       void main(){ vec2 ca = (vUv - 0.5) * 0.0012;
         vec3 c = vec3(texture2D(tDiffuse, vUv + ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - ca).b);
         c = aces(c * exposure * (1.0 + flash * 1.5)); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, sat);
-        c = pow(c, vec3(1.0 / 2.2)); c = mix(c, c * vec3(1.03, 1.0, 0.96), 0.5);
+        c = pow(c, vec3(1.0 / 2.2)); c *= tint;
         c += (hh(vUv * 1000.0 + fract(time * 13.0) * 77.0) - 0.5) * 0.035;
         float d = distance(vUv, vec2(0.5)); c *= 1.0 - vig * smoothstep(0.35, 0.9, d);
         gl_FragColor = vec4(c, 1.0); }`,
@@ -268,7 +270,7 @@ export function setupKino(ctx) {
     if (z2) { streak += dt; outT = 0; } else if (!f.paused) { outT += dt; if (outT > 15) { streak = 0; nextMs = 0; } }
     if (nextMs < MS.length && streak >= MS[nextMs] * 60) { toast(`🔥 ${MS[nextMs]} Minuten Zone 2 am Stück`, 'Genau richtig für die Grundlage. Weiter so!'); rewardT = 9; K.rewardKind = 'front'; nextMs++; }
     let next = '';
-    if (!(f.WX && f.WX.on && f.WX.ok)) { const min = Math.max(1, Math.round((B.at - ph) * K.period / 60)); next = `In ${min} Min.: ${B.name}`; }
+    // (Nebelwald bleibt gleich: keine Vorschau auf die nächste Stimmung)
     K.capExtra = { next, streak: streak >= 60 ? `🔥 Zone-2-Serie ${Math.floor(streak / 60)}:${String(Math.floor(streak % 60)).padStart(2, '0')}` : '' };
     K.reward = rewardT > 0;
   };
@@ -320,12 +322,12 @@ export function setupKino(ctx) {
     let ph;
     if (WX && WX.on && WX.ok) { const d = new Date(), hr = d.getHours() + d.getMinutes() / 60; ph = hr >= 6.5 && hr < 10 ? 0.0 + (hr - 6.5) / 3.5 * 0.15 : hr >= 10 && hr < 19 ? 0.15 + (hr - 10) / 9 * 0.4 : hr >= 19 && hr < 21 ? 0.55 + (hr - 19) / 2 * 0.15 : 0.84; }
     else ph = (K.phase0 + K.t / K.period) % 1;
-    let i = 0; while (KEYS[i + 1].at < ph) i++;
-    const A = KEYS[i], B = KEYS[i + 1], k = sm(0, 1, (ph - A.at) / (B.at - A.at));
+    // Grundstimmung immer Nebelwald; echtes Wetter ändert nur Regen, Wolken, Nebel und Wind (Tageslauf KEYS bleibt für spätere Versuche erhalten)
+    const A = NEBEL, B = NEBEL, k = 0;
     const s = {}; for (const key of ['elev', 'az', 'fogN', 'fogF', 'cover', 'rain', 'wet', 'night', 'exp', 'sunI', 'hemi', 'bow', 'wind']) s[key] = lerp(A[key], B[key], k);
     s.name = k < 0.5 ? A.name : B.name; s.clock = k < 0.5 ? A.clock : B.clock;
     if (WX && WX.on && WX.ok) { // echtes Wetter: Regen, Bewölkung und Nebel kommen von der Wetterabfrage
-      s.rain = WX.rain ? 1 : 0; s.cover = Math.max(s.cover * 0.5, WX.ov); s.wet = WX.rain ? 1 : 0; // echtes Wetter: nass nur bei Regen (sonst Pfützenflecken auf trockener Straße) if (WX.fog) { s.fogN = 20; s.fogF = 900; } if (WX.rain) { s.fogN = 80; s.fogF = 3000; }
+      s.rain = WX.rain ? 1 : 0; s.cover = Math.max(s.cover * 0.5, WX.ov); s.wet = WX.rain ? 1 : 0; if (WX.fog) { s.fogN = 20; s.fogF = 900; } if (WX.rain) { s.fogN = 80; s.fogF = 3000; } // nass nur bei Regen
       s.name = WX.txt || s.name; s.bow = 0; s.wind = Math.min(1.5, (WX.wind || 0) / 30); const d = new Date(); s.clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     }
     K.state = s;
@@ -366,7 +368,7 @@ export function setupKino(ctx) {
     flies.userData.update(K.t, sm(0.5, 0.95, s.night) * (1 - s.rain), f.riderPos, f.ground);
     // Belichtung und Leuchten
     grade.uniforms.exposure.value = 0.5 * s.exp; grade.uniforms.time.value = K.t;
-    if (f.bloom) { f.bloom.strength = 0.22 + s.night * 0.5; f.bloom.threshold = night ? 0.8 : 0.95; }
+    if (f.bloom) { f.bloom.strength = 0.32 + s.night * 0.4; f.bloom.threshold = night ? 0.8 : 0.95; }
     sky.position.copy(camera.position);
     // Kinobalken nur in den Kamerafahrten, Einblendung immer
     const film = K.lastShot && K.lastShot !== 'follow';
