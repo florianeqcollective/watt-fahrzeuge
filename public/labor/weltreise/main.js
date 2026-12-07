@@ -1028,15 +1028,21 @@ function loop(ts) {
   KINO.updateRider(st.paused ? 0 : dt, { grade: g, vis: Math.abs(vis), cad: fresh() ? st.cad : null, watts: st.watts, ftp: FTP, inTown: !!town, lean: clamp(-Math.atan(vis * vis * turn / 12 / 9.81), -0.4, 0.4) });
   if (lookT > 0) { lookT -= dt; if (lookT <= 0) yawT = 0; }
   yaw += (yawT - yaw) * Math.min(1, dt * (yawT === 0 ? 1.6 : 3)); const cy = Math.cos(yaw), sy = Math.sin(yaw), bx = d.x * cy - d.z * sy, bz = d.z * cy + d.x * sy;
-  // Folge-Kamera folgt dem Straßenverlauf (Punkt 11 m hinten auf der Strecke), damit sie in Kurven nicht in Häusern landet
-  const bp = vehPos(Math.max(0, st.s - 11)), kb = st.s < 11 ? 1 : Math.min(1, Math.abs(yaw) * 4);
-  const tp = new T.Vector3(bp.x + (c.x - bx * 11 - bp.x) * kb - O.x, c.y + 4.4 + Math.abs(sy) * 2, bp.z + (c.z - bz * 11 - bp.z) * kb - O.z), ah = vehPos(st.s + 30), tl = Math.abs(yaw) > 0.05 ? new T.Vector3(c.x + bx * 60 - O.x, c.y + 6, c.z + bz * 60 - O.z) : new T.Vector3(ah.x - O.x, ah.y + 1.2, ah.z - O.z);
+  // Folge-Kamera folgt dem Straßenverlauf (Punkt 6,5 m hinten auf der Strecke, näher an der Fahrerin), damit sie in Kurven nicht in Häusern landet
+  const CB = 6.5, bp = vehPos(Math.max(0, st.s - CB)), kb = st.s < CB ? 1 : Math.min(1, Math.abs(yaw) * 4);
+  const tp = new T.Vector3(bp.x + (c.x - bx * CB - bp.x) * kb - O.x, c.y + 2.7 + Math.abs(sy) * 1.5, bp.z + (c.z - bz * CB - bp.z) * kb - O.z), ah = vehPos(st.s + 22), tl = Math.abs(yaw) > 0.05 ? new T.Vector3(c.x + bx * 60 - O.x, c.y + 6, c.z + bz * 60 - O.z) : new T.Vector3(ah.x - O.x, ah.y + 1.2, ah.z - O.z);
   // Kamera: immer Folge-Kamera hinter der Fahrerin (Kinofahrten abgeschaltet)
   const shot = null; // immer Folge-Kamera, keine Kamerafahrten (Kevin, 07.12.2026); früher: KINO.camera(dt, { s: st.s, pos: kpos, yawActive: … })
   KINO.lastShot = shot ? shot.kind : 'follow';
   const ktp = shot && shot.p ? shot.p : tp, ktl = shot && shot.p ? shot.l : tl;
   if (!camInit || ts - (loop.lt || 0) > 500 || (shot && shot.cut)) { camPos.copy(ktp); camLook.copy(ktl); camInit = true; }
-  const k = 1 - Math.exp(-dt * (shot && shot.p ? 5 : 4 + vis * 0.6)); camPos.lerp(ktp, k); camLook.lerp(ktl, k); if (!(shot && shot.p)) { camPos.y = Math.max(camPos.y, c.y + 2.5); const gc = groundAt(camPos.x + O.x, camPos.z + O.z); if (gc != null) camPos.y = Math.max(camPos.y, gc + 2.2); } // nie im Hang oder im Gras // bei hohem Tempo enger folgen
+  const k = 1 - Math.exp(-dt * (shot && shot.p ? 5 : 4 + vis * 0.6)); camPos.lerp(ktp, k); camLook.lerp(ktl, k); if (!(shot && shot.p)) { camPos.y = Math.max(camPos.y, c.y + 1.9); const gc = groundAt(camPos.x + O.x, camPos.z + O.z); if (gc != null) camPos.y = Math.max(camPos.y, gc + 1.7); }
+  // Ich-Perspektive (POV): Kamera in Augenhöhe der Fahrerin, Lenker und Hände im Bild; Kopf wird ausgeblendet
+  const H = KINO.rider.userData.human, pov = CAM === 'pov' && Math.abs(yaw) < 0.05;
+  if (H && H.setPOV && H.pov !== pov) { H.setPOV(pov); H.pov = pov; }
+  if (pov) { const R = KINO.rider; R.updateMatrixWorld(true); const hb = H && H.bones.Head ? H.bones.Head.getWorldPosition(new T.Vector3()) : R.localToWorld(new T.Vector3(0, 1.3, -0.35)); // Augenhöhe am Kopf
+    camPos.copy(hb).add(R.localToWorld(new T.Vector3(0, 0.2, 0.3)).sub(R.getWorldPosition(new T.Vector3()))); camLook.copy(R.localToWorld(new T.Vector3(0, -0.85, -5))); }
+  if (camera.near !== (pov ? 0.06 : 0.3)) { camera.near = pov ? 0.06 : 0.3; camera.fov = pov ? 88 : 62; camera.updateProjectionMatrix(); } // nie im Hang oder im Gras // bei hohem Tempo enger folgen
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
   updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s); updateWeather(dt); music.setSpeed(st.paused ? 0 : st.v * 1.6);
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
@@ -1077,6 +1083,10 @@ function setRes(k) { RES = k; try { localStorage.setItem('wf_reise_widerstand2',
   document.querySelectorAll('[data-res]').forEach(b => b.classList.toggle('sel', b.dataset.res === String(k)));
   $('#resInfo').textContent = k === 'erg' ? 'Der Trainer hält ' + Math.round(FTP * 0.65) + ' W (65 % deiner FTP von ' + FTP + ' W), egal wie steil es ist. Das Tempo im Spiel folgt trotzdem der Steigung.' : k >= 1 ? 'Echt: Steigung und Wind wie draußen.' : 'Der Trainer gibt ' + Math.round(k * 100) + ' % der Steigung weiter (10 % Steigung fühlen sich wie ' + Math.round(10 * k) + ' % an).'; }
 document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => setRes(b.dataset.res === 'erg' ? 'erg' : +b.dataset.res)); setRes(RES);
+// Kamera: Folgen oder Ich-Perspektive (Knopf und Taste C)
+let CAM = localStorage.getItem('wf_reise_kamera') === 'pov' ? 'pov' : 'folgen';
+function setCam(m) { CAM = m; try { localStorage.setItem('wf_reise_kamera', m); } catch (e) { /* privat */ } $('#camBtn').textContent = m === 'pov' ? '🎥 Ich-Sicht' : '🎥 Folgen'; }
+$('#camBtn').onclick = () => setCam(CAM === 'pov' ? 'folgen' : 'pov'); setCam(CAM);
 function setScale(k) { st.scale = k; save.scale = k; document.querySelectorAll('[data-scale]').forEach(b => b.classList.toggle('sel', +b.dataset.scale === k)); $('#scaleInfo').textContent = '1 km auf dem Trainer = ' + k + ' km Reise. Steigungen bleiben echt.'; }
 function start() { $('#intro').classList.remove('on'); st.paused = false; last = performance.now(); if (music.want && !music.on) { music.step = 0; music.start(); } musicLabel(); }
 function startTest(here) { const from = here ? st.s : 0; st.test = true; st.testKmh = 0; st.testSeen = here ? save.seen.slice() : []; st.s = from; st.town = null; if (!here) buildChunk(0); document.body.classList.add('testing'); start(); }
@@ -1121,6 +1131,7 @@ addEventListener('keydown', e => {
   if (!st.test && ['ArrowUp', 'w', 'ArrowDown', 's'].includes(e.key) && !$('#map').classList.contains('on')) { if (!$('#intro').classList.contains('on') && !st.finished) { save.km = st.s / 1000; writeSave(save); startTest(true); } }
   if (st.test && ['ArrowUp', 'w', 'ArrowDown', 's'].includes(e.key)) { e.preventDefault(); if (e.key === 'ArrowUp' || e.key === 'w') keys.up = true; else keys.down = true; return; }
   if (st.test && e.key === 'Escape' && !$('#map').classList.contains('on')) { endTest(); return; }
+  if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) { setCam(CAM === 'pov' ? 'folgen' : 'pov'); return; }
   if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) { toggleFull(); return; }
   if (e.key === '+') { setMode('manual'); st.manualW = Math.min(FTP * 2, st.manualW + 10); }
   else if (e.key === '-') { setMode('manual'); st.manualW = Math.max(0, st.manualW - 10); }
