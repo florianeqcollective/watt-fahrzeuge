@@ -6,14 +6,18 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export const GW = {
   // Drei Arten von Challenges, zufällig gezogen, damit nicht alles auf Kraft ausgelegt ist (Kevin, 07.12.2026).
-  // lo/hi: erlaubtes Band als Anteil der eigenen FTP (relativ, für jede FTP gleich schwer), holdS: so lange halten,
-  // graceS: so viele Sekunden darf man insgesamt außerhalb des Bands sein (Schalten, kurzer Einbruch), danach gescheitert.
-  // Sprint 150 % / 30 s ist Kevins Beispiel; die Räume 50 bis 65 % und 70 bis 85 % sind seine Werte (07.12.2026: „nicht genau mit den prozentzahlen sondern in räumen“), die Dauer schlägt Claude vor.
+  // lo/hi: Bereich als Anteil der eigenen FTP (relativ, für jede FTP gleich schwer); chargeS: so lange muss man insgesamt im Bereich sein.
+  // Aufladen statt Durchhalten (Kevin, 07.12.2026: „aufladen aber man kann auch rausfallen. man sollte es so in 70-80% schaffen können“):
+  // Im Bereich füllt sich die Anzeige, außerhalb läuft sie mit drain mal der Ladegeschwindigkeit leer. Zeitfenster windowK × chargeS.
+  // Damit gelingt es, wenn man etwa 75 % der Zeit im Bereich ist: p − drain·(1 − p) ≥ 1 / windowK, also p ≥ 0,75 bei drain 0,5 und windowK 1,6.
+  // 150 % und die Räume 50 bis 65 % und 70 bis 85 % sind Kevins Werte, Ladezeiten, drain und windowK schlägt Claude vor.
   types: [
-    { id: 'sprint', name: 'Sprint', lo: 1.5, hi: Infinity, holdS: 30, graceS: 4 },
-    { id: 'steady', name: 'Gleichmäßig', lo: 0.7, hi: 0.85, holdS: 60, graceS: 5 },
-    { id: 'easy', name: 'Locker', lo: 0.5, hi: 0.65, holdS: 45, graceS: 5 },
+    { id: 'sprint', name: 'Sprint', lo: 1.5, hi: Infinity, chargeS: 20 },
+    { id: 'steady', name: 'Gleichmäßig', lo: 0.7, hi: 0.85, chargeS: 30 },
+    { id: 'easy', name: 'Locker', lo: 0.5, hi: 0.65, chargeS: 30 },
   ],
+  drain: 0.5,        // außerhalb des Bereichs läuft die Anzeige halb so schnell leer, wie sie sich füllt
+  windowK: 1.6,      // Zeitfenster ab dem Einstieg: 1,6 × Ladezeit
   smoothS: 1,        // Leistung wird geglättet, damit einzelne Messspitzen nicht zählen
   acceptS: 12,       // so lange steht das Angebot, bis man losgetreten haben muss
   checkMinS: 15,     // zufälliger Abstand zwischen zwei Würfen, ob eine Challenge kommt
@@ -42,7 +46,7 @@ export function nextCheck(rng, c = GW) { return c.checkMinS + rng() * (c.checkMa
 
 // Zustand eines Fahrers. first: Sekunden bis zum ersten Wurf (Standard: zufällig wie immer)
 export function createGW(rng, c = GW, first) {
-  return { phase: 'idle', untilCheck: first ?? nextCheck(rng, c), cooldown: 0, wait: 0, hold: 0, below: 0, relS: 0, type: c.types[0] };
+  return { phase: 'idle', untilCheck: first ?? nextCheck(rng, c), cooldown: 0, wait: 0, charge: 0, left: 0, relS: 0, type: c.types[0] };
 }
 export const typeById = (id, c = GW) => c.types.find(t => t.id === id) || c.types[0];
 export const inBand = (rel, t) => rel >= t.lo && rel <= t.hi;
@@ -52,11 +56,11 @@ export const bandText = t => (t.hi === Infinity ? 'mindestens ' + Math.round(t.l
 // Angebot einblenden; ohne Art wird zufällig gezogen (alle gleich wahrscheinlich). Auch für Tests und die Vorschau.
 export function forceOffer(s, c = GW, type, rng = Math.random) {
   s.type = typeof type === 'string' ? typeById(type, c) : type || c.types[Math.floor(rng() * c.types.length) % c.types.length];
-  s.phase = 'offer'; s.wait = c.acceptS; s.hold = 0; s.below = 0; return s;
+  s.phase = 'offer'; s.wait = c.acceptS; s.charge = 0; s.left = 0; return s;
 }
 
 // Ein Schritt. inp: { rank, n, rel } mit rel = aktuelle Leistung / FTP. Gibt Ereignisse zurück:
-// 'offer' (Challenge eingeblendet), 'start' (losgetreten), 'expire' (Angebot verfallen), 'fail', 'success' (Sturm auslösen)
+// 'offer' (Challenge eingeblendet), 'start' (erstmals im Bereich, ab jetzt läuft das Zeitfenster), 'expire' (Angebot verfallen), 'fail', 'success' (Sturm auslösen)
 export function stepGW(s, dt, inp, rng, c = GW) {
   const ev = [], k = 1 - Math.exp(-dt / c.smoothS);
   s.relS += (inp.rel - s.relS) * k;
@@ -70,12 +74,13 @@ export function stepGW(s, dt, inp, rng, c = GW) {
     }
   } else if (s.phase === 'offer') {
     s.wait -= dt;
-    if (ok) { s.phase = 'hold'; s.hold = 0; s.below = 0; ev.push('start'); }
+    if (ok) { s.phase = 'hold'; s.charge = 0; s.left = s.type.chargeS * c.windowK; ev.push('start'); }
     else if (s.wait <= 0) { s.phase = 'idle'; s.cooldown = c.expireCooldownS; ev.push('expire'); }
   } else if (s.phase === 'hold') {
-    if (ok) s.hold += dt; else s.below += dt;
-    if (s.below > s.type.graceS) { s.phase = 'idle'; s.cooldown = c.cooldownS; ev.push('fail'); }
-    else if (s.hold >= s.type.holdS) { s.phase = 'idle'; s.cooldown = c.cooldownS; ev.push('success'); }
+    s.left -= dt;
+    s.charge = ok ? Math.min(1, s.charge + dt / s.type.chargeS) : Math.max(0, s.charge - dt * c.drain / s.type.chargeS);
+    if (s.charge >= 1) { s.phase = 'idle'; s.cooldown = c.cooldownS; ev.push('success'); }
+    else if (s.left <= 0) { s.phase = 'idle'; s.cooldown = c.cooldownS; ev.push('fail'); }
   }
   return ev;
 }

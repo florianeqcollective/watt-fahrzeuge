@@ -7,6 +7,7 @@ import { Rig } from '../party/rig.js';
 import { toon, inked, ball, box, glowTex, clamp } from '../party/vehicles.js';
 import { Sfx } from '../party/storm-sfx.js';
 import { miniCloud, evilCloud, drawWind } from '../party/storm-fx.js';
+import { gwCard } from '../party/gw-card.js';
 
 const $ = id => document.getElementById(id);
 const rng = Math.random;
@@ -36,7 +37,7 @@ function myRel() {
   if (trainer.connected && tr.fresh && S.auto === 'off') return tr.watts / ftp();
   const ty = S.gw.type, aim = ty.hi === Infinity ? ty.lo + 0.12 : (ty.lo + ty.hi) / 2, wob = ty.hi === Infinity ? 0.05 : 0.02, act = S.gw.phase === 'offer' || S.gw.phase === 'hold';
   if (S.auto === 'win') return act ? aim + Math.sin(S.t * 3) * wob : 0.95;
-  if (S.auto === 'lose') return S.gw.phase === 'offer' || (S.gw.phase === 'hold' && S.gw.hold < ty.holdS * 0.35) ? aim : S.gw.phase === 'hold' ? (ty.hi === Infinity ? 1.2 : 1.0) : 0.95;
+  if (S.auto === 'lose') return S.gw.phase === 'offer' || (S.gw.phase === 'hold' && S.gw.charge < 0.35) ? aim : S.gw.phase === 'hold' ? (ty.hi === Infinity ? 1.2 : 1.0) : 0.95;
   return S.manual;
 }
 
@@ -57,7 +58,7 @@ function step(dt) {
   }
   const ev = stepGW(S.gw, dt, { rank: rankOf(m), n, rel: m.rel }, rng);
   for (const e of ev) {
-    if (e === 'offer') { Sfx.jingle(); log(`⚡ Challenge eingeblendet: ${S.gw.type.name}, ${bandText(S.gw.type)} FTP für ${S.gw.type.holdS} s.`); }
+    if (e === 'offer') { Sfx.jingle(); log(`⚡ Challenge eingeblendet: ${S.gw.type.name}, ${bandText(S.gw.type)} FTP, Ladezeit ${S.gw.type.chargeS} s.`); }
     if (e === 'start') log('Losgetreten, die 30 s laufen.');
     if (e === 'expire') { S.card = { kind: 'bad', until: S.t + 3, ico: '⌛', t: 'ZU SPÄT', big: 'Challenge verfallen', sub: 'Die nächste kommt zufällig.' }; Sfx.fail(); log('Angebot verfallen.'); }
     if (e === 'fail') { S.card = { kind: 'bad', until: S.t + 3.5, ico: '💨', t: 'PUFFER AUFGEBRAUCHT', big: 'Kein Sturm diesmal', sub: 'Nächste Chance kommt zufällig, frühestens in 60 s.' }; Sfx.fail(); log('Challenge gescheitert.'); }
@@ -290,8 +291,7 @@ function hud() {
   const card = $('card');
   const sprint = ty.hi === Infinity, big = sprint ? Math.round(ty.lo * 100) + ' %' : Math.round(ty.lo * 100) + '–' + Math.round(ty.hi * 100) + ' %', watt = sprint ? 'ab ' + Math.round(ty.lo * ftp()) + ' W' : Math.round(ty.lo * ftp()) + ' bis ' + Math.round(ty.hi * ftp()) + ' W';
   const ICO = { sprint: '⚡', steady: '🎯', easy: '🍃' }, HINT = { sprint: 'Volle Kraft!', steady: 'Gleichmäßig bleiben, nicht drüber!', easy: 'Locker rollen, nicht aufhören!' };
-  if (gw.phase === 'offer') { card.className = 'hud card on'; card.innerHTML = `<div class="t">${ICO[ty.id]} GEGENWIND-CHALLENGE · ${ty.name.toUpperCase()}</div><div class="cw">${ring(gw.wait / GW.acceptS, '#ffe14a', Math.ceil(gw.wait))}<div><div class="pct">${big}</div><div class="big">deiner FTP · ${ty.holdS} s halten</div><div class="sub">= ${watt} · ${HINT[ty.id]} · jetzt ${pctS} %</div></div></div>`; }
-  else if (gw.phase === 'hold') { const ok = inBand(gw.relS, ty), hi = gw.relS > ty.hi; card.className = 'hud card on ' + (ok ? 'good' : 'bad'); card.innerHTML = `<div class="t">${ok ? (sprint ? '🔥 HALTEN!' : '✅ IM BAND, WEITER SO') : hi ? '⚠️ ZU VIEL, RAUS AUS DEM DRUCK!' : '⚠️ MEHR DRUCK!'}</div><div class="cw">${ring(gw.hold / ty.holdS, ok ? '#c6ff3d' : '#ff4a4a', Math.ceil(ty.holdS - gw.hold))}<div style="flex:1"><div class="pct" style="color:${ok ? 'var(--lime)' : 'var(--red)'}">${pctS} %</div><div class="sub">Ziel ${bandText(ty)} · Puffer ${fmt(Math.max(0, ty.graceS - gw.below))} s</div><div class="bar grace" style="height:8px"><i style="width:${Math.max(0, 1 - gw.below / ty.graceS) * 100}%"></i></div></div></div>`; }
+  if (gw.phase === 'offer' || gw.phase === 'hold') { const c = gwCard(gw, ftp(), S.auto === 'off' ? S.manual : null); card.className = 'hud card gwc on ' + c.cls; card.innerHTML = c.html; }
   else if (S.card && S.t < S.card.until) { const c = S.card; card.className = 'hud card on ' + c.kind; card.innerHTML = `<div class="t">${c.t}</div><div class="cw"><div class="ico">${c.ico}</div><div><div class="big">${c.big}</div><div class="sub">${c.sub}</div></div></div>`; }
   else card.className = 'hud card';
   const ch = offerChance(rk, n);
@@ -310,7 +310,7 @@ function setAuto(a) { S.auto = a; document.querySelectorAll('[data-auto]').forEa
 document.querySelectorAll('[data-auto]').forEach(b => b.onclick = () => { Sfx.init(); setAuto(b.dataset.auto); });
 const setManual = v => { S.manual = Math.max(0, Math.min(2.5, v)); $('pwr').value = Math.round(S.manual * 100); $('pwrV').textContent = Math.round(S.manual * 100) + ' %'; };
 $('pwr').oninput = e => { setManual(+e.target.value / 100); setAuto('off'); };
-const force = () => { Sfx.init(); if (S.gw.phase === 'idle') { const k = $('kind').value; forceOffer(S.gw, GW, k === 'zufall' ? null : k); Sfx.jingle(); log(`⚡ Challenge eingeblendet (von Hand): ${S.gw.type.name}, ${bandText(S.gw.type)} FTP für ${S.gw.type.holdS} s.`); } };
+const force = () => { Sfx.init(); if (S.gw.phase === 'idle') { const k = $('kind').value; forceOffer(S.gw, GW, k === 'zufall' ? null : k); Sfx.jingle(); log(`⚡ Challenge eingeblendet (von Hand): ${S.gw.type.name}, ${bandText(S.gw.type)} FTP, Ladezeit ${S.gw.type.chargeS} s.`); } };
 const selfStorm = () => { Sfx.init(); if (!inStorm(me())) stormOn(me(), 'Trainer-Test, nicht Teil des Spiels'); };
 $('force').onclick = force; $('selfStorm').onclick = selfStorm;
 $('snd').onclick = () => { Sfx.on = !Sfx.on; $('snd').classList.toggle('on', Sfx.on); $('snd').textContent = Sfx.on ? 'Ton an' : 'Ton aus'; if (!Sfx.on) Sfx.windStop(); };
@@ -327,8 +327,8 @@ addEventListener('keydown', e => {
 addEventListener('pointerdown', () => Sfx.init(), { once: true });
 $('who').innerHTML = NAMES.slice(1).map(([id, n]) => `<option value="${id}">${n}</option>`).join('');
 $('vals').innerHTML = [
-  ...GW.types.map(t => ['Challenge ' + t.name, `${bandText(t)} FTP für ${t.holdS} s, ${t.graceS} s Puffer`]),
-  ['Angebot', `zufällig eine der drei Arten, ${GW.acceptS} s Zeit zum Einsteigen`],
+  ...GW.types.map(t => ['Challenge ' + t.name, `${bandText(t)} FTP, ${t.chargeS} s im Bereich aufladen`]),
+  ['Aufladen', `außerhalb läuft die Ladung halb so schnell leer; Zeitfenster ${GW.windowK} × Ladezeit, schaffbar bei etwa 75 % der Zeit im Bereich`], ['Angebot', `zufällig eine der drei Arten, ${GW.acceptS} s Zeit zum Einsteigen`],
   ['Zufall', `Wurf alle ${GW.checkMinS} bis ${GW.checkMaxS} s; Letzter ${GW.chanceLast * 100} %, Mitte bis ${GW.chanceBehind * 100} %, Erster 0 %`],
   ['Sturm', `${GW.stormS} s, +${GW.peakGrade} % Steigung am Trainer, ${GW.rampS} s weich hoch/runter, im Spiel ${Math.round((1 - GW.gameSlow) * 100)} % langsamer`],
   ['Ziele', 'alle, die beim Erfolg vor dem Auslöser liegen'],
