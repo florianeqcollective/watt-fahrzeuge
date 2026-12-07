@@ -6,7 +6,7 @@ import { pickKind } from './account/plan.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FAIL_COOLDOWN, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN } from './duel.js';
-import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, GW } from './gegenwind.js';
+import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const STEP = 1 / 60;
@@ -80,7 +80,7 @@ export class Race {
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
       if (r.fx.calm > 0) vt *= 1 + 0.06 * r.fx.calmK;   // Gelassenheit: Belohnung der ruhigen Aufgaben (Vorschlag von Claude)
       // Gegenwind-Sturm: bei gleicher Leistung langsamer (am Trainer steigt zugleich der Widerstand)
-      if (r.gw && this.inStorm(r)) vt *= stormSpeed(this.t - r.stormStart);
+      if (r.gw && this.inStorm(r)) vt *= stormSpeed(this.t - r.stormStart, GW, r.stormLen);
       const aa = tr.at(r.s + r.v * 0.25, tmpAt);
       // Steigung: bergauf langsamer, bergab schneller; Schwere leiden bergauf mehr, der Gipfelstürmer weniger
       const gk = 3.4 * (1 + (veh.mass - 1) * 0.3) * (veh.id === 'gipfel' ? 0.75 : 1); vt *= clamp(1 - gk * aa.g, 0.5, 1.4); r.grade = aa.g;
@@ -159,15 +159,25 @@ export class Race {
       else if (e === 'fail') this.emit(r.isPlayer ? 'Challenge verpasst, kein Sturm' : r.name + ' schafft die Challenge nicht', 'gw-fail', r, { type: ty });
       else if (e === 'success') {
         const ids = pickTargetsWithStart(this.R.filter(q => !q.finished && !q.remote).map(q => ({ id: q.id, pos: q.s, immuneUntil: q.immuneUntil })), r.id, this.t, r.gw.startIds), tg = ids.map(id => this.R.find(q => q.id === id));
-        tg.forEach((q, i) => this.gwShots.push({ from: r, to: q, t: 0, dur: 1.1 + i * 0.2 }));
-        this.emit(tg.length ? (r.isPlayer ? 'Sturm ist unterwegs zu ' + tg.map(q => q.name).join(', ') : r.name + ' schickt einen Sturm!') : (r.isPlayer ? 'Geschafft, aber niemand mehr vor dir' : r.name + ' schafft die Challenge'), 'gw-success', r, { type: ty, targets: tg });
+        const len = stormDuration(r.rank, rk.length); // je weiter hinten der Auslöser, desto länger der Sturm
+        tg.forEach((q, i) => this.gwShots.push({ from: r, to: q, t: 0, dur: 1.1 + i * 0.2, len }));
+        // Warum niemand getroffen wird: alle vor ihm schon im Ziel, gerade geschützt, oder wirklich niemand vor ihm
+        const ahead = this.R.filter(q => q !== r && !q.remote && (q.s > r.s || (r.gw.startIds || []).includes(q.id)));
+        const why = tg.length ? '' : !ahead.length ? 'niemand mehr vor dir' : ahead.every(q => q.finished) ? 'alle vor dir sind schon im Ziel' : 'alle vor dir sind gerade geschützt (eben erst getroffen)';
+        this.emit(tg.length ? (r.isPlayer ? 'Sturm (' + Math.round(len) + ' s) ist unterwegs zu ' + tg.map(q => q.name).join(', ') : r.name + ' schickt einen Sturm!') : (r.isPlayer ? 'Geschafft, aber ' + why : r.name + ' schafft die Challenge'), 'gw-success', r, { type: ty, targets: tg, why, len });
       }
     }
   }
-  // Der Sturm fliegt sichtbar vom Auslöser zu den Zielen; bei Ankunft beginnt er (15 s)
+  // Der Sturm fliegt sichtbar vom Auslöser zu den Zielen; bei Ankunft beginnt er (Dauer nach Platz des Auslösers)
   gwFly(dt) {
-    for (const s of this.gwShots) { s.t += dt; if (s.t >= s.dur && !s.hit) { s.hit = true; if (!s.to.finished && !(s.to.immuneUntil > this.t)) { applyStorm(s.to, this.t); s.to.stormFrom = s.from; this.emit(s.to.isPlayer ? 'STURM von ' + s.from.name + '! Dein Widerstand steigt' : s.to.name + ' steckt im Sturm', 'gw-hit', s.to, { from: s.from }); } } }
+    for (const s of this.gwShots) { s.t += dt; if (s.t >= s.dur && !s.hit) { s.hit = true; if (!s.to.finished && !(s.to.immuneUntil > this.t)) { applyStorm(s.to, this.t, GW, s.len); s.to.stormFrom = s.from; this.emit(s.to.isPlayer ? 'STURM von ' + s.from.name + '! Dein Widerstand steigt' : s.to.name + ' steckt im Sturm', 'gw-hit', s.to, { from: s.from }); } } }
     this.gwShots = this.gwShots.filter(s => !s.hit);
+  }
+  // Test (Taste S): Sturm auf sich selbst, um ihn zu sehen und am Trainer zu spüren, auch als Letzter. Dauer wie vom Letzten.
+  gwSelfTest(r) {
+    if (!this.gwOn || !r || r.finished || this.inStorm(r)) return false;
+    applyStorm(r, this.t, GW, GW.stormMaxS); r.immuneUntil = this.t; r.stormFrom = { name: 'Test (Taste S)' };
+    this.emit(r.isPlayer ? 'Test-Sturm: so fühlt sich der Gegenwind an' : r.name + ' steckt im Sturm', 'gw-hit', r, { from: r.stormFrom, test: true }); return true;
   }
 
   // Wer beim Abpfiff noch fährt, bekommt Platz und Punkte nach aktuellem Stand

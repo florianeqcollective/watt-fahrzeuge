@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GW, offerChance, createGW, forceOffer, stepGW, typeById, bandText, pickTargets, pickTargetsWithStart, applyStorm, stormLevel, stormGrade, stormSpeed } from '../public/labor/party/gegenwind.js';
+import { stormDuration, GW, offerChance, createGW, forceOffer, stepGW, typeById, bandText, pickTargets, pickTargetsWithStart, applyStorm, stormLevel, stormGrade, stormSpeed } from '../public/labor/party/gegenwind.js';
 import { makeRng } from '../src/core/rng.js';
 
 const DT = 0.1;
@@ -110,6 +110,15 @@ describe('Gegenwind: Sturm', () => {
   });
   it('Grundlast am Trainer: spürbar, aber deutlich unter dem Sturm', () => {
     expect(GW.baseGrade).toBeGreaterThan(0); expect(GW.baseGrade).toBeLessThan(GW.peakGrade);
+  });
+  it('je weiter hinten der Auslöser, desto länger der Sturm', () => {
+    expect(stormDuration(6, 6)).toBe(GW.stormMaxS); expect(stormDuration(2, 6)).toBe(GW.stormMinS);
+    expect(stormDuration(4, 6)).toBeGreaterThan(stormDuration(3, 6)); expect(stormDuration(5, 6)).toBeLessThan(stormDuration(6, 6));
+  });
+  it('eigene Dauer: Sturm über 20 s läuft länger, Steigung folgt der Dauer', () => {
+    const r = applyStorm({ id: 'a' }, 0, GW, 20);
+    expect(r.stormEnd).toBe(20); expect(stormLevel(17, GW, 20)).toBeGreaterThan(0.9); expect(stormLevel(17, GW, 15)).toBe(0);
+    expect(stormGrade(10, GW, 20)).toBeCloseTo(GW.peakGrade, 6);
   });
   it('Schutzzeit nach einem Treffer', () => {
     const r = applyStorm({ id: 'a', pos: 1 }, 100);
