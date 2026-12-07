@@ -67,7 +67,8 @@ const RBS = [{ s: 3600, R: 15 }, ...TOWNS.filter(t => t.type !== 'dorf' && t.a >
 RBS.forEach(r => { const c = at(r.s), d = dirAt(r.s, 15); r.c = c; r.d = d; });
 const rbAt = s => RBS.find(r => Math.abs(s - r.s) < r.R + 16) || null;
 function latOff(s) { const r = rbAt(s); if (!r) return 0; const L = r.R + 16, ds = s - r.s; return r.R * Math.pow(Math.cos(Math.PI * ds / (2 * L)), 1.6); }
-function vehPos(s) { const c = at(s), lo = latOff(s); if (!lo) return c; const d = dirAt(s, 3); return { x: c.x - d.z * lo, y: c.y, z: c.z + d.x * lo }; }
+const LANE = 1.7; // rechte Fahrspur
+function vehPos(s, side) { side = side || 1; const c = at(s), lo = side * (LANE + latOff(s)), d = dirAt(s, 3); return { x: c.x - d.z * lo, y: c.y, z: c.z + d.x * lo }; }
 function vehDir(s) { const a = vehPos(s - 2), b = vehPos(s + 2), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; }
 // Einmündungen und Kreuzungen: im Ortskern beidseitig, in Dörfern einseitig, draußen ab und zu ein Feldweg
 const JUNCS = []; (function () { let sd = 77; const rr = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
@@ -134,9 +135,31 @@ function noiseTex(base, spread, blades, w) {
   for (let i = 0; i < blades; i++) { const x = Math.random() * N2, y = Math.random() * N2, l = 3 + Math.random() * 6, v = base + (Math.random() - 0.3) * spread * 1.6; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y - l); g.stroke(); }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
 }
-const TEX = { grass: noiseTex(225, 60, 1400), asphalt: noiseTex(150, 70, 0), gravel: noiseTex(170, 110, 0, 128) };
+function grassColorTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), im = g.createImageData(512, 512);
+  for (let i = 0; i < 512 * 512; i++) { const v = Math.random(); im.data[i * 4] = 78 + v * 40; im.data[i * 4 + 1] = 118 + v * 48; im.data[i * 4 + 2] = 46 + v * 22; im.data[i * 4 + 3] = 255; } g.putImageData(im, 0, 0);
+  const G2 = ['#3d6626', '#4c7a2f', '#5c8c37', '#6d9c40', '#86b04e', '#9cbf5a', '#a9b866'];
+  for (let i = 0; i < 9000; i++) { const x = Math.random() * 512, y = Math.random() * 512, l = 4 + Math.random() * 9; g.strokeStyle = G2[Math.floor(Math.random() * G2.length)]; g.lineWidth = 1 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 5, y - l); g.stroke(); }
+  for (let i = 0; i < 260; i++) { g.fillStyle = ['#ffffff', '#fff27a', '#f7f0d0', '#c9a7ff', '#ffd23f'][Math.floor(Math.random() * 5)]; g.beginPath(); g.arc(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 1.6, 0, 7); g.fill(); }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
+}
+// Grasbüschel (Halme mit Transparenz) und Blattbüschel für Bäume
+function tuftTex() { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); const G2 = ['#4a7a2c', '#5c8c37', '#6f9e42', '#86b04e', '#a3bf5c', '#b8b86a'];
+  for (let i = 0; i < 70; i++) { const x = 6 + Math.random() * 116, h = 22 + Math.random() * 40, b = (Math.random() - 0.5) * 22; g.strokeStyle = G2[Math.floor(Math.random() * G2.length)]; g.lineWidth = 1.2 + Math.random() * 1.6; g.beginPath(); g.moveTo(x, 64); g.quadraticCurveTo(x + b * 0.3, 64 - h * 0.6, x + b, 64 - h); g.stroke(); }
+  const t = new T.CanvasTexture(c); return t; }
+function leafTex() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const G2 = ['#2f5a22', '#3e6b2a', '#4f7d33', '#5f8f3b', '#6f9e45', '#84ae50'];
+  for (let i = 0; i < 520; i++) { const a = Math.random() * 6.283, rr = Math.pow(Math.random(), 0.6) * 112, x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr; const shade = Math.min(G2.length - 1, Math.floor((1 - y / 256) * 3 + Math.random() * 3.5));
+    g.save(); g.translate(x, y); g.rotate(Math.random() * 6.3); g.fillStyle = G2[shade]; g.beginPath(); g.ellipse(0, 0, 5 + Math.random() * 5, 2.4 + Math.random() * 2.4, 0, 0, 7); g.fill(); g.restore(); }
+  return new T.CanvasTexture(c); }
+function needleTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(128, 0); g.lineTo(128, 100); for (let x = 128; x >= 0; x -= 8) g.lineTo(x - 4, 100 + (x % 16 ? 26 : 8) + Math.random() * 4); g.closePath(); g.clip();
+  g.fillStyle = '#23421f'; g.fillRect(0, 0, 128, 128); const G2 = ['#1d3a1a', '#2a4f26', '#355e2f', '#3f6b36', '#4b7a3e'];
+  for (let i = 0; i < 1200; i++) { const x = Math.random() * 128, y = Math.random() * 128, l = 4 + Math.random() * 7; g.strokeStyle = G2[Math.floor(Math.random() * G2.length)]; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 6, y + l); g.stroke(); }
+  const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; return t; }
+const TEX = { grass: grassColorTex(), asphalt: noiseTex(150, 70, 0), gravel: noiseTex(170, 110, 0, 128), tuft: tuftTex(), leaf: leafTex(), needle: needleTex() };
+[TEX.tuft, TEX.leaf, TEX.needle].forEach(t => { t.generateMipmaps = false; t.minFilter = T.LinearFilter; });
 const MAT = { terrain: lam(0xffffff, { vertexColors: true, map: TEX.grass }), road: lam(0x6a6d73, { map: TEX.asphalt }), shoulder: lam(0x9b927c, { map: TEX.gravel }), post: lam(0xf4f4f0), postBand: lam(0x161616), refl: new T.MeshBasicMaterial({ color: 0xff9a1f }), line: lam(0xf2f2ea), water: new T.MeshPhongMaterial({ color: 0x2f6f99, shininess: 120, specular: 0xbfd8ee, transparent: true, opacity: 0.94 }),
-  far: lam(0x5f8a45), mount: lam(0xffffff, { vertexColors: true }), tree: lam(0xffffff), treeV: lam(0xffffff, { vertexColors: true }), white: lam(0xf4f1e8), roofRed: lam(0x9b4a33), onion: lam(0x4f8a6a), rail: lam(0xb9bcc2), bridge: lam(0x9a9a92), stone: lam(0xe9e4d6), island: lam(0x5d8a43) };
+  far: lam(0x5f8a45), mount: lam(0xffffff, { vertexColors: true }), tree: lam(0xffffff), treeV: lam(0xffffff, { vertexColors: true }), leaves: lam(0xffffff, { map: TEX.leaf, alphaTest: 0.45, side: T.DoubleSide }), needles: lam(0xffffff, { map: TEX.needle, alphaTest: 0.45, side: T.DoubleSide }), tuft: lam(0xffffff, { map: TEX.tuft, alphaTest: 0.4, side: T.DoubleSide }), white: lam(0xf4f1e8), roofRed: lam(0x9b4a33), onion: lam(0x4f8a6a), rail: lam(0xb9bcc2), bridge: lam(0x9a9a92), stone: lam(0xe9e4d6), island: lam(0x5d8a43) };
 function facadeTex(rows, shutters) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
   const cols = 3; for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) { const x = 14 + k * 38, y = 12 + r * (110 / rows); g.fillStyle = '#3a4250'; g.fillRect(x, y, 22, 110 / rows * 0.55); if (shutters) { g.fillStyle = '#4d7a45'; g.fillRect(x - 6, y, 5, 110 / rows * 0.55); g.fillRect(x + 23, y, 5, 110 / rows * 0.55); } }
@@ -154,13 +177,27 @@ const G = {
 function mergeParts(parts) { const P = [], Cc = []; parts.forEach(([g, c]) => { const n = g.index ? g.toNonIndexed() : g, a = n.attributes.position.array, cc = new T.Color(c); for (let i = 0; i < a.length; i += 3) { P.push(a[i], a[i + 1], a[i + 2]); Cc.push(cc.r, cc.g, cc.b); } });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals(); return g; }
 function lumpy(g, amp, sd) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const k = Math.round(a[i] * 97) * 7 + Math.round(a[i + 1] * 89) * 13 + Math.round(a[i + 2] * 83) * 31 + sd; const f = 1 + (hash(k, sd) - 0.5) * amp; a[i] *= f; a[i + 1] *= f; a[i + 2] *= f; } return g; }
+function mergeUV(list) { const P = [], U = [], Nn = []; list.forEach(({ g, nrm }) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); const pa = n.attributes.position.array, ua = n.attributes.uv ? n.attributes.uv.array : null, na = n.attributes.normal.array;
+    for (let i = 0; i < pa.length / 3; i++) { P.push(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]); U.push(ua ? ua[i * 2] : 0, ua ? ua[i * 2 + 1] : 0); if (nrm) { const v = nrm(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]); Nn.push(v[0], v[1], v[2]); } else Nn.push(na[i * 3], na[i * 3 + 1], na[i * 3 + 2]); } });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); return g; }
+// Krone aus Blattkarten; Normalen zeigen vom Kronenmittelpunkt weg (wirkt rund beleuchtet)
+function crown(cx, cy, cz, rx, ry, rz, n, size, sd) { let q = sd; const rr = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }; const L = [];
+  for (let i = 0; i < n; i++) { const a = rr() * 6.283, e = Math.acos(rr() * 2 - 1), k = 0.55 + 0.45 * Math.cbrt(rr()); const px = cx + Math.sin(e) * Math.cos(a) * rx * k, py = cy + Math.cos(e) * ry * k, pz = cz + Math.sin(e) * Math.sin(a) * rz * k;
+    const pg = new T.PlaneGeometry(size * (0.8 + rr() * 0.5), size * (0.8 + rr() * 0.5)); pg.rotateX(rr() * 6.3); pg.rotateY(rr() * 6.3); pg.rotateZ(rr() * 6.3); pg.translate(px, py, pz);
+    L.push({ g: pg, nrm: (x, y, z) => { const dx = x - cx, dy = (y - cy) * 0.8 + 0.25 * ry, dz = z - cz, l = Math.hypot(dx, dy, dz) || 1; return [dx / l, dy / l, dz / l]; } }); }
+  return L; }
+const woodC = 0x4e3a28;
 const TREE = {
-  spruce: mergeParts([[new T.CylinderGeometry(0.035, 0.05, 0.28, 6).translate(0, 0.14, 0), 0x4a3524],
-    [new T.ConeGeometry(0.4, 0.42, 9).translate(0, 0.33, 0), 0x2a4f2a], [new T.ConeGeometry(0.31, 0.38, 9).translate(0, 0.55, 0), 0x2f5a2e], [new T.ConeGeometry(0.21, 0.34, 9).translate(0, 0.76, 0), 0x356533], [new T.ConeGeometry(0.1, 0.2, 7).translate(0, 0.92, 0), 0x3c6e38]]),
-  leaf: mergeParts([[new T.CylinderGeometry(0.04, 0.065, 0.5, 6).translate(0, 0.25, 0), 0x5a4330],
-    [lumpy(new T.IcosahedronGeometry(0.3, 1), 0.35, 3).translate(0, 0.66, 0), 0x4f7d34], [lumpy(new T.IcosahedronGeometry(0.22, 1), 0.4, 5).translate(0.2, 0.58, 0.08), 0x5b8a3a],
-    [lumpy(new T.IcosahedronGeometry(0.21, 1), 0.4, 7).translate(-0.17, 0.6, -0.1), 0x47752f], [lumpy(new T.IcosahedronGeometry(0.2, 1), 0.4, 9).translate(0.02, 0.84, 0.05), 0x65943f]])
+  leafWood: mergeParts([[new T.CylinderGeometry(0.03, 0.055, 0.6, 7).translate(0, 0.3, 0), woodC], ...[0, 1, 2].map(k => [new T.CylinderGeometry(0.01, 0.02, 0.3, 5).translate(0, 0.15, 0).rotateZ(0.75).rotateY(k * 2.1 + 0.4).translate(0, 0.42, 0), woodC])]),
+  leafCards: mergeUV(crown(0, 0.68, 0, 0.36, 0.28, 0.36, 46, 0.34, 11)),
+  bush: mergeUV(crown(0, 0, 0, 1, 0.8, 1, 26, 0.95, 5)),
+  tuft: mergeUV([0, 1, 2].map(k => ({ g: new T.PlaneGeometry(1, 0.5).translate(0, 0.25, 0).rotateY(k * Math.PI / 3), nrm: () => [0, 1, 0] }))),
+  spruceWood: mergeParts([[new T.CylinderGeometry(0.025, 0.045, 0.3, 6).translate(0, 0.15, 0), woodC]]),
+  spruceNeedle: mergeUV([...Array.from({ length: 7 }, (_, i) => { const r = 0.4 * (1 - i / 7.6), h = 0.25, yb = 0.12 + i * 0.115; const cg = new T.ConeGeometry(r, h, 14, 1, true); cg.translate(0, yb + h / 2, 0); return { g: cg, nrm: (x, y, z) => { const l = Math.hypot(x, z) || 1; return [x / l * 0.8, 0.6, z / l * 0.8]; } }; }),
+    { g: new T.ConeGeometry(0.07, 0.18, 8, 1, true).translate(0, 0.95, 0) }])
 };
+// Spielfläche von gestern bleibt als Fallback für Inseln & Kreisel
+TREE.spruce = TREE.spruceNeedle; TREE.leaf = TREE.leafCards;
 const TINT = [0xffffff, 0xe8f2e2, 0xd6e6cc, 0xf2f6e6, 0xc9dcc0];
 // ---------- Haustypen: echte Proportionen, Fenster mit Läden, Balkone mit Blumen, Dachüberstand, Schornstein ----------
 // Front zur Straße = ±x (Breite W), entlang der Straße = z (Länge D). Wandfarbe kommt als Instanzfarbe dazu (Vertexfarbe Wand = weiß).
@@ -195,10 +232,14 @@ const TPL = {
 };
 const PASTEL = [0xf6e7c8, 0xf0d2a6, 0xf3d4cc, 0xd9e6ee, 0xe2ecd4, 0xffffff, 0xf3c99c, 0xe9dcf0, 0xfff1b8], WALLW = [0xffffff, 0xfbf6ea, 0xf6efe0, 0xfaf3e6];
 const dummy = new T.Object3D(), col = new T.Color();
+const DEPTH = {}; function depthFor(mat) { if (!mat.map || !mat.alphaTest) return null; if (!DEPTH[mat.uuid]) DEPTH[mat.uuid] = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest }); return DEPTH[mat.uuid]; }
+// Baumgruppe: Holz und Laub als zwei Instanzen mit gleichen Positionen
+function addTrees(g, list, kind, shadow) { if (!list.length) return; if (kind === 'bush') { g.add(instanced(TREE.bush, MAT.leaves, list, shadow)); return; }
+  const wood = list.map(t => ({ ...t, c: 0xffffff })); g.add(instanced(kind === 'spruce' ? TREE.spruceWood : TREE.leafWood, MAT.treeV, wood, shadow)); g.add(instanced(kind === 'spruce' ? TREE.spruceNeedle : TREE.leafCards, kind === 'spruce' ? MAT.needles : MAT.leaves, list, shadow)); }
 function instanced(geo, mat, list, shadow) {
   const m = new T.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length; m.frustumCulled = false; if (shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
   list.forEach((it, i) => { dummy.position.set(it.x, it.y, it.z); dummy.rotation.set(0, it.r || 0, 0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (it.c != null) m.setColorAt(i, col.set(it.c)); });
-  if (m.instanceColor) m.instanceColor.needsUpdate = true; m.instanceMatrix.needsUpdate = true; return m;
+  if (m.instanceColor) m.instanceColor.needsUpdate = true; m.instanceMatrix.needsUpdate = true; const dm = depthFor(mat); if (dm) m.customDepthMaterial = dm; return m;
 }
 
 // ---------- Statische Welt: Berge, Seen, Inseln, Festung ----------
@@ -239,13 +280,13 @@ const staticG = new T.Group(); world.add(staticG);
     const sh = new T.Shape(I.p.map(q => new T.Vector2(q[0], -q[1]))); const g = new T.ExtrudeGeometry(sh, { depth: 4 + I.h, bevelEnabled: false }).rotateX(-Math.PI / 2); g.translate(0, 514, 0); staticG.add(new T.Mesh(g, MAT.island));
     const top = 518 + I.h, trees = []; const b = bbox(I.p, 0); seed = I.h * 13;
     for (let k = 0; k < 220; k++) { const x = lerp(b[0], b[1], rnd()), z = lerp(b[2], b[3], rnd()); if (!inPoly(I.p, x, z) || polyDist(I.p, x, z) > -25) continue; const ht = 13 + rnd() * 9; trees.push({ x, y: top, z, r: rnd() * 6.3, sx: ht * (rnd() < 0.5 ? 0.5 : 0.75), sy: ht, sz: ht * 0.6, c: TINT[Math.floor(rnd() * TINT.length)], leaf: rnd() < 0.5 }); }
-    staticG.add(instanced(TREE.spruce, MAT.treeV, trees.filter(t => !t.leaf), false)); staticG.add(instanced(TREE.leaf, MAT.treeV, trees.filter(t => t.leaf), false));
+    addTrees(staticG, trees.filter(t => !t.leaf), 'spruce', false); addTrees(staticG, trees.filter(t => t.leaf), 'leaf', false);
     if (I.palace) { const x = gx(I.palace[0]), z = gz(I.palace[1]); const p = new T.Mesh(G.box, MAT.stone); p.scale.set(110, 22, 28); p.position.set(x, top, z); staticG.add(p); const w = new T.Mesh(G.box, MAT.stone); w.scale.set(26, 20, 70); w.position.set(x - 42, top, z + 30); staticG.add(w); const w2 = w.clone(); w2.position.x = x + 42; staticG.add(w2); }
     if (I.church) { const x = gx(I.church[0]), z = gz(I.church[1]); staticG.add(church(x, top, z, 0, 1.2)); }
   });
   // Festung Hohensalzburg: Hügel, Mauerring, Hauptbau, Türme
   const fx = gx(FORTRESS.lon), fz = gz(FORTRESS.lat), ft = FORTRESS.top;
-  const hill = new T.Mesh(new T.CylinderGeometry(150, 420, ft - 410, 18), lam(0x557a3f)); hill.position.set(fx, 410 + (ft - 410) / 2, fz); staticG.add(hill);
+  const hill = new T.Mesh(new T.CylinderGeometry(140, 250, ft - 410, 18), lam(0x557a3f)); hill.position.set(fx, 410 + (ft - 410) / 2, fz); staticG.add(hill);
   const wallR = [[-120, -40], [-60, -70], [40, -65], [120, -30], [125, 25], [60, 60], [-50, 55], [-125, 20]];
   for (let i = 0; i < wallR.length; i++) { const a = wallR[i], b = wallR[(i + 1) % wallR.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const w = new T.Mesh(G.box, MAT.stone); w.scale.set(len + 4, 16, 5); w.position.set(fx + mx, ft - 4, fz + mz); w.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); staticG.add(w);
@@ -310,10 +351,29 @@ function shopFront(g, x, y, z, nx, nz, width, k) {
   const sign = plane(Math.min(width * 0.8, 7), 1.0, new T.MeshBasicMaterial({ map: textTex(sh[0], sh[1], sh[2], 512, 96, sh[3]) })); sign.position.set(0, 3.75, 0.08); f.add(sign);
   g.add(f);
 }
-function car(list, x, y, z, r, c) { const sn = Math.sin(r), cs = Math.cos(r);
-  list.body.push({ x, y: y + 0.3, z, r, sx: 1.8, sy: 0.75, sz: 4.3, c }); list.cab.push({ x: x - sn * 0.25, y: y + 1.05, z: z - cs * 0.25, r, sx: 1.6, sy: 0.6, sz: 2.2, c: 0x2d3b48 });
-  for (const lz of [-1.4, 1.4]) list.wheel.push({ x: x + sn * lz, y: y + 0.32, z: z + cs * lz, r: r + Math.PI / 2, sx: 0.34, sy: 0.34, sz: 1.85, c: 0x151515 }); }
-const CAR_COLS = [0xd8d8d8, 0x1f1f1f, 0x2c4a8a, 0xb3261e, 0x7d8a93, 0xf2f2f2, 0x3d6b45, 0xc9a227];
+// ---------- Autos: Karosserie aus Seitenprofil (abgerundet), Scheiben, Lichter, Räder mit Felgen, Spiegel ----------
+// Front zeigt nach +z. Karosserie wird mit der Autofarbe getönt, Anbauteile nicht.
+const CAR_TYPES = {
+  limo: { body: [[-2.25, 0.32], [-2.3, 0.72], [-1.95, 0.88], [-1.15, 0.98], [-0.62, 1.4], [0.62, 1.43], [1.3, 1.02], [2.18, 0.93], [2.28, 0.62], [2.22, 0.32]], glass: [[-1.08, 1.0], [-0.6, 1.37], [0.6, 1.4], [1.22, 1.04]], w: 1.78, wb: 1.38, wr: 0.32 },
+  klein: { body: [[-1.95, 0.32], [-2.0, 0.76], [-1.68, 0.9], [-1.0, 0.98], [-0.42, 1.46], [1.45, 1.48], [1.88, 1.18], [1.95, 0.62], [1.9, 0.32]], glass: [[-0.95, 1.0], [-0.4, 1.43], [1.42, 1.45], [1.8, 1.16]], w: 1.7, wb: 1.25, wr: 0.3 },
+  suv: { body: [[-2.3, 0.45], [-2.36, 0.98], [-1.95, 1.14], [-1.28, 1.22], [-0.78, 1.72], [1.9, 1.75], [2.3, 1.55], [2.36, 0.62], [2.3, 0.45]], glass: [[-1.2, 1.24], [-0.75, 1.69], [1.86, 1.72], [2.22, 1.5]], w: 1.88, wb: 1.45, wr: 0.38 },
+  bus: { body: [[-2.55, 0.42], [-2.6, 1.05], [-2.25, 1.55], [-1.55, 2.12], [2.55, 2.18], [2.6, 0.42]], glass: [[-2.2, 1.57], [-1.52, 2.08], [-0.2, 2.1], [-0.2, 1.52]], w: 1.95, wb: 1.7, wr: 0.36 }
+};
+function profileGeo(pts, w, bevel) { const sh = new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))); const g = new T.ExtrudeGeometry(sh, { depth: w - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
+  g.translate(0, 0, -(w - 2 * bevel) / 2); g.rotateY(-Math.PI / 2); return g; } // Profil-x (Länge) -> z, Breite -> x
+Object.values(CAR_TYPES).forEach(t => {
+  t.geoBody = mergeParts([[profileGeo(t.body, t.w, 0.07), 0xffffff]]);
+  const P = [[profileGeo(t.glass.map(p => [p[0] * 1.012, p[1] + 0.005]), t.w + 0.04, 0.02), 0x1b2430]];
+  const fz = Math.max(...t.body.map(p => p[0])), bz = Math.min(...t.body.map(p => p[0]));
+  for (const sx of [-1, 1]) for (const wz of [-t.wb, t.wb]) { P.push([new T.CylinderGeometry(t.wr, t.wr, 0.24, 16).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.1), t.wr, wz), 0x161616]); P.push([new T.CylinderGeometry(t.wr * 0.6, t.wr * 0.6, 0.26, 10).rotateZ(Math.PI / 2).translate(sx * (t.w / 2 - 0.08), t.wr, wz), 0xb9bec4]); }
+  for (const sx of [-1, 1]) { P.push([bxg(0.36, 0.14, 0.06, sx * (t.w / 2 - 0.3), 0.62, fz + 0.01), 0xfdf8e2]); P.push([bxg(0.32, 0.14, 0.06, sx * (t.w / 2 - 0.28), 0.68, bz - 0.04), 0xc4161c]); P.push([bxg(0.12, 0.1, 0.2, sx * (t.w / 2 + 0.06), t.glass[0][1] + 0.05, t.glass[0][0] + 0.25), 0x222222]); }
+  P.push([bxg(t.w * 0.96, 0.2, 0.14, 0, 0.3, fz + 0.02), 0x2a2a2a]); P.push([bxg(t.w * 0.96, 0.2, 0.14, 0, 0.3, bz - 0.06), 0x2a2a2a]); P.push([bxg(0.5, 0.12, 0.02, 0, 0.42, bz - 0.13), 0xf4f4f4]);
+  t.geoParts = mergeParts(P);
+});
+const CAR_KEYS = Object.keys(CAR_TYPES), MAT_PAINT = new T.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 90, specular: 0x666666 });
+function car(list, x, y, z, r, c, type) { (list.items || (list.items = [])).push({ x, y, z, r, sx: 1, sy: 1, sz: 1, c, type: type || CAR_KEYS[Math.floor(rnd() * 3.3)] }); }
+function addCars(g, list) { const items = list.items || []; CAR_KEYS.forEach(k => { const L = items.filter(i => i.type === k); if (!L.length) return; g.add(instanced(CAR_TYPES[k].geoBody, MAT_PAINT, L)); g.add(instanced(CAR_TYPES[k].geoParts, MAT.treeV, L.map(i => ({ ...i, c: 0xffffff })))); }); }
+const CAR_COLS = [0xd8d8d8, 0x1f1f1f, 0x2c4a8a, 0xb3261e, 0x7d8a93, 0xf2f2f2, 0x3d6b45, 0xc9a227, 0x5a6a7a, 0x8a1f2c, 0xe6e2d8];
 // Tankstelle (freie Gestaltung): Platz, Dach auf Stützen, Zapfsäulen, Shop, Preismast
 function gasStation(g, x, y, z, ry, cars) {
   const t = new T.Group(); t.position.set(x, y, z); t.rotation.y = ry; g.add(t);
@@ -367,6 +427,17 @@ function beast(L, kind, x, y, z, r) { const sn = Math.sin(r), cs = Math.cos(r);
   L.box.push({ x: x + sn * 1.05 * k, y: y + 1.55 * k, z: z + cs * 1.05 * k, r, sx: 0.32 * k, sy: 0.75 * k, sz: 0.45 * k, c });
   L.box.push({ x: x + sn * 1.35 * k, y: y + 1.95 * k, z: z + cs * 1.35 * k, r, sx: 0.28 * k, sy: 0.3 * k, sz: 0.6 * k, c });
   for (const lz of [-0.75, 0.75]) L.box.push({ x: x + sn * lz * k, y, z: z + cs * lz * k, r, sx: 0.5 * k, sy: 1.1 * k, sz: 0.14 * k, c: kind === 'pferd' ? 0x2b1d14 : c }); }
+// Gegenverkehr: einige Autos kommen auf der linken Spur entgegen (50 km/h im Ort, sonst 70 bis 100)
+const traffic = []; const trafficG = new T.Group(); scene.add(trafficG);
+function initTraffic() { for (let i = 0; i < 9; i++) { const k = CAR_KEYS[i % CAR_KEYS.length], grp = new T.Group(); const b = new T.Mesh(CAR_TYPES[k].geoBody, new T.MeshPhongMaterial({ color: CAR_COLS[(i * 5) % CAR_COLS.length], vertexColors: true, shininess: 90, specular: 0x666666 })); const pp = new T.Mesh(CAR_TYPES[k].geoParts, MAT.treeV);
+  b.castShadow = pp.castShadow = true; grp.add(b); grp.add(pp); trafficG.add(grp); traffic.push({ g: grp, s: -1, v: 20 }); } }
+function updateTraffic(dt, sp) { traffic.forEach((t, i) => {
+  if (t.s < 0 || t.s < sp - 300 || t.s > sp + 2600) { t.s = sp + 400 + i * 260 + Math.random() * 200; if (t.s > LEN - 20) t.s = -1; }
+  if (t.s < 0) { t.g.visible = false; return; } const tw = townAt(t.s / 1000), vt = tw ? 13.9 : 20 + (i % 4) * 2.5; t.v += (vt - t.v) * Math.min(1, dt * 0.5); t.s -= t.v * dt;
+  const p = vehPos(t.s, -1), q = vehPos(t.s - 3, -1); t.g.visible = true; t.g.position.set(p.x - O.x, p.y + 0.3, p.z - O.z); t.g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+}); }
+initTraffic();
+
 // Vogelschwarm: taucht ab und zu auf, zieht über die Strecke und schlägt mit den Flügeln
 const birdG = new T.Group(); scene.add(birdG); birdG.visible = false;
 const birdGeo = (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0.3, -1.1, 0.25, -0.2, 0, 0, -0.3, 0, 0, 0.3, 0, 0, -0.3, 1.1, 0.25, -0.2], 3)); g.computeVertexNormals(); return g; })();
@@ -385,7 +456,7 @@ function updateBirds(dt, cx, cy, cz, dir) {
 function sideRoad(g, x0, z0, ex, ez, len, w, s, paved) {
   const p = [], uv = [], ix = [], c0 = at(s), d0 = dirAt(s, 15);
   for (let t = 0, n = 0; t <= len; t += 5, n++) { const x = x0 + ex * t, z = z0 + ez * t, dx = x - c0.x, dz = z - c0.z, so = s + dx * d0.x + dz * d0.z, of = -dx * d0.z + dz * d0.x, cs = at(clamp(so, 0, LEN));
-    let y = t < 12 ? c0.y + 0.27 : terrainH(x, z, so, of, cs.y) + 0.38; if (t >= 12 && t < 30) y = lerp(c0.y + 0.27, y, (t - 12) / 18);
+    let y = t < 12 ? c0.y + 0.27 : TH(x, z, so, of, cs.y) + 0.38; if (t >= 12 && t < 30) y = lerp(c0.y + 0.27, y, (t - 12) / 18);
     p.push(x - ez * w / 2, y, z + ex * w / 2, x + ez * w / 2, y, z - ex * w / 2); uv.push(0, t / 5, w / 5, t / 5); if (n) { const m = p.length / 3; ix.push(m - 4, m - 2, m - 3, m - 3, m - 2, m - 1); } }
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); geo.computeVertexNormals();
   const m = new T.Mesh(geo, paved ? MAT.road : MAT.shoulder); m.material.side = T.DoubleSide; m.receiveShadow = true; g.add(m);
@@ -408,7 +479,14 @@ function church(x, y, z, r, k) {
 // ---------- Abschnitt (Chunk) um die aktuelle Position ----------
 const OFF = [-2400, -1700, -1150, -800, -560, -390, -270, -185, -125, -85, -58, -38, -24, -14, -8, -4.5, 0, 4.5, 8, 14, 24, 38, 58, 85, 125, 185, 270, 390, 560, 800, 1150, 1700, 2400];
 let chunk = null, chunkS = -1e9, farY = 500;
-const C = { meadow: [0x5c9a3c, 0x68a644, 0x548f34, 0x76ae4a], field: [0xc4ae5c, 0x9a7c4a, 0x9fbb5a, 0x86a042], forest: 0x31572a, moor: 0x7b8a50, town: 0x8c8a80, shore: 0xb9b08a, deep: 0x2f5f7c };
+const TM = { s0: 0, rows: 0, H: null, RS: 12 }; // Höhen des aktuellen Geländenetzes
+function hMesh(si, off) { if (!TM.H) return null; const r = (si - TM.s0) / TM.RS; if (r < 0 || r > TM.rows - 1 || Math.abs(off) >= 2400) return null; let i0 = Math.min(TM.rows - 2, Math.floor(r)); const fr = r - i0;
+  let k = 0; while (k < OFF.length - 2 && OFF[k + 1] < off) k++; const fk = clamp((off - OFF[k]) / (OFF[k + 1] - OFF[k]), 0, 1), n = OFF.length, H = TM.H;
+  const h00 = H[i0 * n + k], h01 = H[i0 * n + k + 1], h10 = H[(i0 + 1) * n + k], h11 = H[(i0 + 1) * n + k + 1];
+  return fk + fr <= 1 ? h00 + fk * (h01 - h00) + fr * (h10 - h00) : h11 + (1 - fk) * (h10 - h11) + (1 - fr) * (h01 - h11); }
+// Bodenhöhe für Objekte: auf dem sichtbaren Netz, sonst Formel
+function TH(x, z, si, off, ry) { const h = hMesh(si, off); return h == null ? terrainH(x, z, si, off, ry) : h; }
+const C = { meadow: [0xffffff, 0xeef5e0, 0xe2ecd2, 0xf7f3dc], field: [0xffe9a0, 0xc9a07a, 0xe7f2b0, 0xd2dc98], forest: 0x86977a, moor: 0xd2c9a0, town: 0xc7c2b8, shore: 0xe6d8a8, deep: 0x6f8f9c };
 function groundColor(x, z, s, off, h) {
   const km = s / 1000, zn = zoneAt(km), tw = townAt(km), lakeNear = LK.find(L => inBox(L.box, x, z) && polyDist(L.p, x, z) < 25);
   if (lakeNear && h < lakeNear.level + 0.8) return C.shore;
@@ -419,14 +497,14 @@ function groundColor(x, z, s, off, h) {
   const f = hash(Math.floor((x + z * 0.35) / 170), Math.floor((z - x * 0.35) / 120));
   return f < 0.74 ? C.meadow[Math.floor(f * 5.4) % 4] : C.field[Math.floor(f * 40) % 4];
 }
-function disposeGroup(g) { g.traverse(o => { if (o.geometry && o.geometry !== G.box && o.geometry !== G.roof && o.geometry !== G.cone && o.geometry !== G.ico && o.geometry !== G.cylX && o.geometry !== TREE.spruce && o.geometry !== TREE.leaf && !Object.values(TPL).some(t => t.geo === o.geometry)) o.geometry.dispose(); }); }
+function disposeGroup(g) { g.traverse(o => { if (o.geometry && o.geometry !== G.box && o.geometry !== G.roof && o.geometry !== G.cone && o.geometry !== G.ico && o.geometry !== G.cylX && !Object.values(TREE).includes(o.geometry) && !Object.values(TPL).some(t => t.geo === o.geometry)) o.geometry.dispose(); }); }
 
 function buildChunk(s) {
   if (chunk) { world.remove(chunk); disposeGroup(chunk); }
   chunk = new T.Group(); chunkS = s; const c0 = at(s); O = { x: c0.x, z: c0.z }; world.position.set(-O.x, 0, -O.z);
   const s0 = Math.max(0, s - 700), s1 = Math.min(LEN, s + 3400), RS = 12;
   // ferner Boden: an Seen auf Seehöhe, sonst etwas unter der Straße
-  const lakeClose = LK.filter(L => polyDist(L.p, c0.x, c0.z) < 7000); farY = Math.min(c0.y - 30, ...lakeClose.map(L => L.level - 2.5));
+  const lakeClose = LK.filter(L => polyDist(L.p, c0.x, c0.z) < 7000); let minY = 1e9; for (let si = Math.max(0, s - 800); si <= Math.min(LEN, s + 3600); si += 50) minY = Math.min(minY, at(si).y); farY = Math.min(minY - 30, ...lakeClose.map(L => L.level - 2.5));
   LK.forEach(L => { if (L.mesh) L.mesh.visible = polyDist(L.p, c0.x, c0.z) < 4000 || c0.y > L.level + 10; });
   const far = staticG.getObjectByName('far'); far.position.set(c0.x, farY, c0.z);
   // Gelände
@@ -441,7 +519,8 @@ function buildChunk(s) {
     }
   }
   for (let r = 0; r < rows - 1; r++) for (let k = 0; k < cols - 1; k++) { const a = r * cols + k, b = a + 1, c = a + cols, d = c + 1; idx.push(a, b, c, b, d, c); }
-  const uv = new Float32Array(rows * cols * 2); for (let i = 0; i < rows * cols; i++) { uv[i * 2] = pos[i * 3] / 4; uv[i * 2 + 1] = pos[i * 3 + 2] / 4; }
+  const uv = new Float32Array(rows * cols * 2); for (let i = 0; i < rows * cols; i++) { uv[i * 2] = pos[i * 3] / 7; uv[i * 2 + 1] = pos[i * 3 + 2] / 7; }
+  TM.s0 = s0; TM.rows = rows; TM.RS = RS; TM.H = new Float32Array(rows * cols); for (let i = 0; i < rows * cols; i++) TM.H[i] = pos[i * 3 + 1];
   const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(pos, 3)); tg.setAttribute('color', new T.BufferAttribute(clr, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
   const tm = new T.Mesh(tg, MAT.terrain); tm.receiveShadow = true; chunk.add(tm);
   // Straße mit Randlinien und Mittelstreifen, Brücken über Flüsse
@@ -455,7 +534,7 @@ function buildChunk(s) {
   for (let si = Math.ceil(s0 / 32) * 32; si < s1; si += 32) { if (!townAt(si / 1000)) continue; const c = at(si), d = dirAt(si), sd = (Math.round(si / 32) % 2 ? 1 : -1) * 5.8, x = c.x - d.z * sd, z = c.z + d.x * sd;
     lampP.push({ x, y: c.y, z, sx: 0.14, sy: 6, sz: 0.14, c: 0x3a3f46 }); lampH.push({ x: x + d.z * Math.sign(sd) * 0.9, y: c.y + 5.9, z: z - d.x * Math.sign(sd) * 0.9, r: Math.atan2(d.x, d.z), sx: 0.4, sy: 0.18, sz: 1.6, c: 0x3a3f46 }); }
   let lastTop = null;
-  for (let si = Math.ceil(s0 / 45) * 45; si < s1; si += 45) { const tw = townAt(si / 1000); const c = at(si), d = dirAt(si); if (tw || onBridge(si) || rbAt(si) || nearSide(c.x - d.z * 9, c.z + d.x * 9, 2) || riverAt(c.x - d.z * 9, c.z + d.x * 9)) { lastTop = null; continue; } const x = c.x - d.z * 9, z = c.z + d.x * 9, h = terrainH(x, z, si, 9, c.y);
+  for (let si = Math.ceil(s0 / 45) * 45; si < s1; si += 45) { const tw = townAt(si / 1000); const c = at(si), d = dirAt(si); if (tw || onBridge(si) || rbAt(si) || nearSide(c.x - d.z * 9, c.z + d.x * 9, 2) || riverAt(c.x - d.z * 9, c.z + d.x * 9)) { lastTop = null; continue; } const x = c.x - d.z * 9, z = c.z + d.x * 9, h = TH(x, z, si, 9, c.y);
     poles.push({ x, y: h - 0.3, z, sx: 0.22, sy: 8.5, sz: 0.22, c: 0x6b5236 }); const top = [x, h + 8, z]; if (lastTop) wires.push(lastTop[0], lastTop[1], lastTop[2], top[0], top[1], top[2], lastTop[0], lastTop[1] - 0.6, lastTop[2], top[0], top[1] - 0.6, top[2]); lastTop = top; }
   if (lampP.length) { chunk.add(instanced(G.box, lam(0xffffff), lampP)); chunk.add(instanced(G.box, lam(0xffffff), lampH, false)); }
   if (poles.length) { chunk.add(instanced(G.box, lam(0xffffff), poles)); const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); chunk.add(new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x2a2a2a }))); }
@@ -474,12 +553,12 @@ function buildChunk(s) {
     const isl = new T.Mesh(new T.CylinderGeometry(R - 4.4, R - 4.3, 0.6, 40), lam(0x5f9a3e, { map: TEX.grass })); isl.position.set(r.c.x, y + 0.05, r.c.z); isl.receiveShadow = true; chunk.add(isl);
     const curb = new T.Mesh(new T.TorusGeometry(R - 4.4, 0.18, 6, 48).rotateX(Math.PI / 2), MAT.post); curb.position.set(r.c.x, y + 0.25, r.c.z); chunk.add(curb);
     const fl = new T.Mesh(new T.TorusGeometry(R - 6.5, 0.6, 6, 40).rotateX(Math.PI / 2), lam(0xd8263c)); fl.position.set(r.c.x, y + 0.5, r.c.z); chunk.add(fl);
-    const tr = new T.Mesh(TREE.leaf, MAT.treeV); tr.scale.set(11, 13, 11); tr.position.set(r.c.x, y + 0.3, r.c.z); tr.castShadow = true; chunk.add(tr);
+    addTrees(chunk, [{ x: r.c.x, y: y + 0.3, z: r.c.z, r: 0, sx: 12, sy: 13, sz: 12, c: 0xffffff }], 'leaf');
     for (const sg of [-1, 1]) { const ex = -r.d.z * sg, ez = r.d.x * sg; sideRoad(chunk, r.c.x + ex * (R + 3.5), r.c.z + ez * (R + 3.5), ex, ez, 180, 6, r.s, true); } });
   // Einmündungen: Nebenstraße, Haltelinie, Vorfahrt-gewähren-Schild
   JUNCS.forEach(j => { if (j.s < s0 - 40 || j.s > s1 + 40) return; sideRoad(chunk, j.p0[0], j.p0[1], j.ex, j.ez, j.len - 3.4, j.w, j.s, j.town);
     const lx = j.c.x + j.ex * 6.5, lz = j.c.z + j.ez * 6.5, ln = new T.Mesh(G.box, MAT.line); ln.scale.set(j.w * 0.5, 0.05, 0.4); ln.rotation.y = Math.atan2(j.ex, j.ez) + Math.PI / 2; ln.position.set(lx - j.ez * j.w * 0.25 * j.sg, j.c.y + 0.33, lz + j.ex * j.w * 0.25 * j.sg); chunk.add(ln);
-    const sx = j.c.x + j.ex * 8 + j.ez * (j.w / 2 + 1.2) * j.sg, sz = j.c.z + j.ez * 8 - j.ex * (j.w / 2 + 1.2) * j.sg; chunk.add(yieldSign(sx, terrainH(sx, sz, j.s, 8 * j.sg, j.c.y), sz, Math.atan2(-j.ex, -j.ez))); });
+    const sx = j.c.x + j.ex * 8 + j.ez * (j.w / 2 + 1.2) * j.sg, sz = j.c.z + j.ez * 8 - j.ex * (j.w / 2 + 1.2) * j.sg; chunk.add(yieldSign(sx, TH(sx, sz, j.s, 8 * j.sg, j.c.y), sz, Math.atan2(-j.ex, -j.ez))); });
   const rails = [], piers = [];
   const deck = [];
   for (let si = s0; si <= s1; si += 3) { const B = bridgeAt(si); if (!B) continue; const c = at(si), d = dirAt(si), ry = Math.atan2(d.x, d.z);
@@ -499,49 +578,55 @@ function buildChunk(s) {
       const u = rnd() * 2 - 1, off = Math.sign(u) * (16 + Math.pow(Math.abs(u), 1.6) * 900), d = dirAt(si, Math.min(450, Math.abs(off) * 0.5 + 6)), x = c.x - d.z * off + (rnd() - 0.5) * 9, z = c.z + d.x * off + (rnd() - 0.5) * 9;
       if (tw && Math.abs(off) < (tw.type === 'stadt' ? 400 : 140)) continue;
       const fm = fbm(x / 700, z / 700), inF = fm > 0.66 - zn.forest * 0.32; if (!inF && rnd() > 0.035) continue; if (inWater(x, z) || nearSide(x, z, 3) || nearRb(x, z, 2)) continue;
-      const h = terrainH(x, z, si, off, c.y), sp = rnd() < (zn.kind === 'moor' ? 0.5 : 0.72);
+      const h = TH(x, z, si, off, c.y), sp = rnd() < (zn.kind === 'moor' ? 0.5 : 0.72);
       if (sp) { const ht = 14 + rnd() * 14; spruce.push({ x, y: h - 0.4, z, r: rnd() * 6.3, sx: ht * 0.5, sy: ht, sz: ht * 0.5, c: TINT[Math.floor(rnd() * TINT.length)] }); }
-      else { const ht = 9 + rnd() * 7; trees2.push({ x, y: h - 0.3, z, r: rnd() * 6.3, sx: ht * 0.75, sy: ht, sz: ht * 0.75, c: TINT[Math.floor(rnd() * TINT.length)] }); }
+      else { const ht = 9 + rnd() * 7; trees2.push({ x, y: h - 0.3, z, r: rnd() * 6.3, sx: ht * 0.85, sy: ht, sz: ht * 0.85, c: TINT[Math.floor(rnd() * TINT.length)] }); }
     }
   }
   for (let si = s0; si <= s1; si += 7) { const c = at(si), km = si / 1000; if (townAt(km)) continue; if (fbm(c.x / 260 + 3, c.z / 260) < 0.52) continue; seed = Math.floor(si) * 3 + 1;
-    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3)) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: terrainH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
-  chunk.add(instanced(TREE.spruce, MAT.treeV, spruce)); chunk.add(instanced(TREE.leaf, MAT.treeV, trees2)); chunk.add(instanced(G.ico, MAT.tree, leaf));
+    for (const sd of [-1, 1]) { if (rnd() < 0.35) continue; const off = sd * (7 + rnd() * 5), d = dirAt(si), x = c.x - d.z * off, z = c.z + d.x * off; if (inWater(x, z) || nearSide(x, z, 2) || nearRb(x, z, 3)) continue; const r = 1.1 + rnd() * 1.4; leaf.push({ x, y: TH(x, z, si, off, c.y) + r * 0.6, z, sx: r * 1.3, sy: r, sz: r * 1.3, r: rnd() * 6, c: [0x3f6a2c, 0x4d7a33, 0x587f35][Math.floor(rnd() * 3)] }); } }
+  addTrees(chunk, spruce, 'spruce'); addTrees(chunk, trees2, 'leaf'); addTrees(chunk, leaf.map(b => ({ ...b, c: 0xffffff })), 'bush');
+  // Grasbüschel am Straßenrand (nah am Fahrer, keine Schatten)
+  const tufts = []; seed = Math.floor(s0) * 5 + 3;
+  for (let si = s0; si <= Math.min(s1, s0 + 3200); si += 1.7) { const c = at(si), d = dirAt(si), tw = townAt(si / 1000); if (onBridge(si) || rbAt(si)) continue;
+    for (let k = 0; k < 6; k++) { const sd = k % 2 ? 1 : -1, off = sd * (4.7 + Math.pow(rnd(), 1.7) * 30); if (tw && Math.abs(off) < 9) continue; const x = c.x - d.z * off + (rnd() - 0.5) * 1.5, z = c.z + d.x * off + (rnd() - 0.5) * 1.5; if (inWater(x, z) || nearSide(x, z, 0.5) || nearRb(x, z, 0)) continue;
+      const w = 0.7 + rnd() * 0.9; tufts.push({ x, y: TH(x, z, si, off, c.y) - 0.05, z, r: rnd() * 3.14, sx: w, sy: 0.6 + rnd() * 0.8, sz: w, c: [0xffffff, 0xeaf3d8, 0xf6f0c8, 0xdfe9c9][Math.floor(rnd() * 4)] }); } }
+  if (tufts.length) chunk.add(instanced(TREE.tuft, MAT.tuft, tufts, false));
   // Häuser: Orte an der Straße, verstreute Höfe dazwischen
   const houses = [], city = [], roofs = [], balc = [], flowers = [], barns = [], cows = [], cowHeads = [], cowLegs = [], bales = [], fences = [];
-  const cars = { body: [], cab: [], wheel: [] }; let shopK = Math.floor(s0 / 97);
+  const cars = { items: [] }; let shopK = Math.floor(s0 / 97);
   const ppl = { legs: [], body: [], head: [] }, ani = { box: [], ico: [] }, HT = {}; for (const k in TPL) HT[k] = [];
   const nearBridge = si => BRIDGES.some(b => si > b.a - 45 && si < b.b + 45);
-  const place = (si, off, kind, front) => { if (nearBridge(si)) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; const h = off === 0 ? c.y : terrainH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
+  const place = (si, off, kind, front) => { if (nearBridge(si)) return; const c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off; if (nearSide(x, z, 8) || nearRb(x, z, 8) || inWater(x, z) || RV.some(R => inBox(R.box, x, z) && lineDist(R.l, x, z) < R.w / 2 + 28)) return; const h = off === 0 ? c.y : TH(x, z, si, off, c.y), r = Math.atan2(d.x, d.z) + (front ? 0 : (rnd() < 0.3 && Math.abs(off) > 30 ? Math.PI / 2 : 0) + (kind === 'stadt' ? 0 : (rnd() - 0.5) * 0.35));
     const id = kind === 'stadt' ? (front ? (rnd() < 0.55 ? 'buerger' : 'buerger2') : (rnd() < 0.25 ? 'block' : rnd() < 0.5 ? 'buerger' : 'buerger2')) : (kind === 'hof' || rnd() < 0.62 ? (rnd() < 0.5 ? 'bauer' : 'bauer2') : 'efh'), ks = kind === 'stadt' ? 1 : 0.92 + rnd() * 0.14, hw = TPL[id].hw * ks;
     if (front) { const dp = TPL[id].d * ks, tx = -Math.sign(off) * -d.z, tz = -Math.sign(off) * d.x; if (rnd() < (kind === 'stadt' ? 0.75 : 0.45)) shopFront(chunk, x + tx * (hw + 0.05), h - 0.2, z + tz * (hw + 0.05), tx, tz, dp, shopK++);
-      if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.2, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
+      if (rnd() < 0.5 && !nearBridge(si)) car(cars, c.x - d.z * Math.sign(off) * 4.6 + d.x * (rnd() - 0.5) * 6, c.y + 0.42, c.z + d.x * Math.sign(off) * 4.6 + d.z * (rnd() - 0.5) * 6, Math.atan2(d.x, d.z), CAR_COLS[Math.floor(rnd() * CAR_COLS.length)]); }
     HT[id].push({ x, y: h - 0.45, z, r, sx: ks, sy: kind === 'stadt' ? 0.9 + rnd() * 0.25 : ks, sz: ks, c: kind === 'stadt' ? PASTEL[Math.floor(rnd() * PASTEL.length)] : WALLW[Math.floor(rnd() * WALLW.length)] });
     if (kind !== 'stadt') { const w = hw * 2;
-      if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = terrainH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
+      if (kind === 'hof') { const bx = x + Math.cos(r) * (w / 2 + 10), bz = z - Math.sin(r) * (w / 2 + 10), bh = TH(bx, bz, si, off, c.y), bw = 16 + rnd() * 6, bd = 12 + rnd() * 3;
         barns.push({ x: bx, y: bh - 0.5, z: bz, r, sx: bw, sy: 7, sz: bd, c: rnd() < 0.5 ? 0x6b4a2e : 0x7d5a38 }); roofs.push({ x: bx, y: bh + 6.5, z: bz, r, sx: bw + 2, sy: 3.5, sz: bd + 2, c: rnd() < 0.5 ? 0x5b5f66 : 0x6d4330 });
         // Kühe auf der Weide hinter dem Hof (Fleckvieh, braun-weiß)
         const horses = rnd() < 0.2, n = (horses ? 2 : 4) + Math.floor(rnd() * (horses ? 3 : 6)), side = Math.sign(off) || 1;
         for (let k = 0; k < n; k++) { const co = off + side * (45 + rnd() * 70), cs = si + (rnd() - 0.5) * 90, cc = at(cs), cd = dirAt(cs, 20), cx = cc.x - cd.z * co, cz = cc.z + cd.x * co; if (inWater(cx, cz) || fbm(cx / 700, cz / 700) > 0.62) continue;
-          const ch = terrainH(cx, cz, cs, co, cc.y), cr = rnd() * 6.28, sn = Math.sin(cr), cs2 = Math.cos(cr), colr = [0x8b5a2b, 0xf1ece0, 0x6e4526, 0xa06a3a][Math.floor(rnd() * 4)];
-          if (k === 0) { const fo = off + side * 38; for (let fs = -60; fs <= 60; fs += 4) { const fc = at(si + fs), fd = dirAt(si + fs, 20), fx = fc.x - fd.z * fo, fz = fc.z + fd.x * fo; if (inWater(fx, fz)) continue; const fh = terrainH(fx, fz, si + fs, fo, fc.y); fences.push({ x: fx, y: fh - 0.2, z: fz, sx: 0.12, sy: 1.3, sz: 0.12, c: 0x7a5a3a }); fences.push({ x: fx, y: fh + 0.85, z: fz, r: Math.atan2(fd.x, fd.z), sx: 0.06, sy: 0.08, sz: 4, c: 0x8a6a48 }); } }
+          const ch = TH(cx, cz, cs, co, cc.y), cr = rnd() * 6.28, sn = Math.sin(cr), cs2 = Math.cos(cr), colr = [0x8b5a2b, 0xf1ece0, 0x6e4526, 0xa06a3a][Math.floor(rnd() * 4)];
+          if (k === 0) { const fo = off + side * 38; for (let fs = -60; fs <= 60; fs += 4) { const fc = at(si + fs), fd = dirAt(si + fs, 20), fx = fc.x - fd.z * fo, fz = fc.z + fd.x * fo; if (inWater(fx, fz)) continue; const fh = TH(fx, fz, si + fs, fo, fc.y); fences.push({ x: fx, y: fh - 0.2, z: fz, sx: 0.12, sy: 1.3, sz: 0.12, c: 0x7a5a3a }); fences.push({ x: fx, y: fh + 0.85, z: fz, r: Math.atan2(fd.x, fd.z), sx: 0.06, sy: 0.08, sz: 4, c: 0x8a6a48 }); } }
           if (horses) { beast(ani, 'pferd', cx, ch, cz, cr); continue; }
           cows.push({ x: cx, y: ch + 0.7, z: cz, r: cr, sx: 0.65, sy: 0.75, sz: 1.7, c: colr }); cowHeads.push({ x: cx + sn * 1.0, y: ch + 1.05, z: cz + cs2 * 1.0, r: cr, sx: 0.45, sy: 0.45, sz: 0.55, c: 0xf1ece0 });
           for (const lz of [-0.6, 0.6]) cowLegs.push({ x: cx + sn * lz, y: ch - 0.05, z: cz + cs2 * lz, r: cr, sx: 0.55, sy: 0.8, sz: 0.14, c: 0x3a2a1c }); } } } };
   TOWNS.forEach(tw => { const a = Math.max(s0, tw.a * 1000), b = Math.min(s1, tw.b * 1000); if (a >= b) return; seed = Math.floor(tw.a * 100);
     const step = tw.type === 'stadt' ? 15 : tw.type === 'ort' ? 19 : 24, depth = tw.type === 'stadt' ? 5 : tw.type === 'ort' ? 3 : 2, kind = tw.type === 'stadt' ? 'stadt' : 'dorf';
-    for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? 13.5 : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); }
-    const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, terrainH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1));
-      if (tw.type !== 'stadt') { const mx = c.x + d.z * 16, mz = c.z - d.x * 16; maypole(chunk, mx, terrainH(mx, mz, ck, -16, c.y), mz); } }
+    for (let si = a; si < b; si += step) for (let row = 0; row < depth; row++) for (const sd of [-1, 1]) { if (rnd() > (tw.type === 'dorf' ? 0.62 : 0.85)) continue; place(si + (rnd() - 0.5) * 6, sd * (row === 0 ? (tw.type === 'dorf' ? 18 + rnd() * 4 : 13.5) : 15 + row * 26 + rnd() * 5), row < 2 || tw.type !== 'stadt' ? kind : (rnd() < 0.7 ? 'stadt' : 'dorf'), row === 0 && tw.type !== 'dorf'); }
+    const ck = tw.church * 1000; if (ck > s0 && ck < s1) { const c = at(ck), d = dirAt(ck, 20), off = 34; const x = c.x - d.z * off, z = c.z + d.x * off; chunk.add(church(x, TH(x, z, ck, off, c.y) - 0.5, z, Math.atan2(d.x, d.z), tw.type === 'stadt' ? 1.5 : 1));
+      if (tw.type !== 'stadt') { const mx = c.x + d.z * 16, mz = c.z - d.x * 16; maypole(chunk, mx, TH(mx, mz, ck, -16, c.y), mz); } }
     // Tankstelle vor dem Ort (rechts), Supermarkt am Ortsrand gegenüber (nur größere Orte)
-    if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) gasStation(chunk, x, c.y + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
-      const sm = tw.b * 1000 - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) supermarket(chunk, x, c.y + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } });
+    if (tw.type !== 'dorf') { const gs = tw.a * 1000 - 260; if (gs > s0 && gs < s1 && gs > 50) { const c = at(gs), d = dirAt(gs, 20), off = 24, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) gasStation(chunk, x, TH(x, z, gs, off, c.y) + 0.05, z, Math.atan2(d.x, d.z) + Math.PI / 2, cars); }
+      const sm = tw.b * 1000 - 300; if (sm > s0 && sm < s1) { const c = at(sm), d = dirAt(sm, 20), off = -42, x = c.x - d.z * off, z = c.z + d.x * off; if (!inWater(x, z)) supermarket(chunk, x, TH(x, z, sm, off, c.y) + 0.05, z, Math.atan2(d.x, d.z) - Math.PI / 2, cars, Math.floor(sm)); } } });
   TOWNS.forEach(tw => { const a = tw.a * 1000 - 40, b = tw.b * 1000 + 40; if (tw.a > 0 && a > s0 && a < s1) chunk.add(townSign(tw, a, false)); if (b > s0 && b < s1 && b < LEN) chunk.add(townSign(tw, b, true)); });
   for (let si = Math.ceil(s0 / 280) * 280; si < s1; si += 280) { seed = si; if (townAt(si / 1000) || rnd() > 0.45) continue; const off = (rnd() < 0.5 ? -1 : 1) * (50 + rnd() * 380); place(si, off, 'hof'); if (rnd() < 0.4) place(si + 30, off + 26 * Math.sign(off), 'dorf'); }
   // Siloballen auf den Feldern (weiß in Folie oder Stroh)
   for (let si = Math.ceil(s0 / 120) * 120; si < s1; si += 120) { seed = si * 7 + 3; if (townAt(si / 1000) || rnd() > 0.5) continue; const off = (rnd() < 0.5 ? -1 : 1) * (25 + rnd() * 180), c = at(si), d = dirAt(si, 20), x = c.x - d.z * off, z = c.z + d.x * off;
     const f = hash(Math.floor((x + z * 0.35) / 170), Math.floor((z - x * 0.35) / 120)); if (f < 0.74 || inWater(x, z) || fbm(x / 700, z / 700) > 0.6) continue; const white = rnd() < 0.6, n = 3 + Math.floor(rnd() * 5);
-    for (let k = 0; k < n; k++) { const bx = x + (rnd() - 0.5) * 30, bz = z + (rnd() - 0.5) * 30; bales.push({ x: bx, y: terrainH(bx, bz, si, off, c.y) + 0.65, z: bz, r: rnd() * 6, sx: 0.65, sy: 0.65, sz: 0.65, c: white ? 0xf3f3ee : 0xd6b866 }); } }
+    for (let k = 0; k < n; k++) { const bx = x + (rnd() - 0.5) * 30, bz = z + (rnd() - 0.5) * 30; bales.push({ x: bx, y: TH(bx, bz, si, off, c.y) + 0.65, z: bz, r: rnd() * 6, sx: 0.65, sy: 0.65, sz: 0.65, c: white ? 0xf3f3ee : 0xd6b866 }); } }
   if (houses.length) chunk.add(instanced(G.box, MAT_HOUSE, houses)); if (city.length) chunk.add(instanced(G.box, MAT_CITY, city));
   if (roofs.length) chunk.add(instanced(G.roof, lam(0xffffff), roofs)); if (balc.length) chunk.add(instanced(G.box, lam(0xffffff), balc));
   for (const k in TPL) if (HT[k].length) chunk.add(instanced(TPL[k].geo, MAT.treeV, HT[k]));
@@ -554,14 +639,14 @@ function buildChunk(s) {
     person(ppl, x, c.y + 0.42, z, r); if (rnd() < 0.3) person(ppl, x + d.x * 0.7, c.y + 0.42, z + d.z * 0.7, r); else if (rnd() < 0.25) dog(ppl, x + d.x * 1.3 - d.z * Math.sign(sd) * 0.4, c.y + 0.42, z + d.z * 1.3 + d.x * Math.sign(sd) * 0.4, r); }
   // Spaziergänger am Straßenrand draußen (sehr selten), Schafherden, Rehe am Waldrand
   for (let si = Math.ceil(s0 / 400) * 400; si < s1; si += 400) { if (townAt(si / 1000) || nearBridge(si)) continue; seed = Math.floor(si) * 13 + 9; const c = at(si), d = dirAt(si, 20), u = rnd();
-    if (u < 0.22) { const sd = 6.5, x = c.x - d.z * sd, z = c.z + d.x * sd, r = Math.atan2(d.x, d.z) + Math.PI; person(ppl, x, terrainH(x, z, si, sd, c.y), z, r); if (rnd() < 0.6) dog(ppl, x - d.x * 1.4, terrainH(x, z, si, sd, c.y), z - d.z * 1.4, r); }
-    else if (u < 0.32) { const off = (rnd() < 0.5 ? -1 : 1) * (60 + rnd() * 150); for (let k = 0; k < 12; k++) { const o2 = off + (rnd() - 0.5) * 40, s2 = si + (rnd() - 0.5) * 50, cc = at(s2), cd = dirAt(s2, 20), x = cc.x - cd.z * o2, z = cc.z + cd.x * o2; if (inWater(x, z) || fbm(x / 700, z / 700) > 0.6) continue; beast(ani, 'schaf', x, terrainH(x, z, s2, o2, cc.y), z, rnd() * 6.3); } }
+    if (u < 0.22) { const sd = 6.5, x = c.x - d.z * sd, z = c.z + d.x * sd, r = Math.atan2(d.x, d.z) + Math.PI; person(ppl, x, TH(x, z, si, sd, c.y), z, r); if (rnd() < 0.6) dog(ppl, x - d.x * 1.4, TH(x, z, si, sd, c.y), z - d.z * 1.4, r); }
+    else if (u < 0.32) { const off = (rnd() < 0.5 ? -1 : 1) * (60 + rnd() * 150); for (let k = 0; k < 12; k++) { const o2 = off + (rnd() - 0.5) * 40, s2 = si + (rnd() - 0.5) * 50, cc = at(s2), cd = dirAt(s2, 20), x = cc.x - cd.z * o2, z = cc.z + cd.x * o2; if (inWater(x, z) || fbm(x / 700, z / 700) > 0.6) continue; beast(ani, 'schaf', x, TH(x, z, s2, o2, cc.y), z, rnd() * 6.3); } }
     else if (u < 0.4) { for (let tries = 0; tries < 25; tries++) { const off = (rnd() < 0.5 ? -1 : 1) * (40 + rnd() * 260), x = c.x - d.z * off, z = c.z + d.x * off, fm = fbm(x / 700, z / 700), zn = zoneAt(si / 1000), edge = 0.66 - zn.forest * 0.32; if (fm < edge - 0.05 || fm > edge || inWater(x, z)) continue;
-        const n = 1 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) beast(ani, 'reh', x + (rnd() - 0.5) * 8, terrainH(x, z, si, off, c.y), z + (rnd() - 0.5) * 8, rnd() * 6.3); break; } } }
+        const n = 1 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) beast(ani, 'reh', x + (rnd() - 0.5) * 8, TH(x, z, si, off, c.y), z + (rnd() - 0.5) * 8, rnd() * 6.3); break; } } }
   if (ppl.body.length) { chunk.add(instanced(G.box, lam(0xffffff), ppl.legs)); chunk.add(instanced(G.box, lam(0xffffff), ppl.body)); chunk.add(instanced(G.ico, lam(0xffffff), ppl.head, false)); }
   if (ani.box.length) chunk.add(instanced(G.box, lam(0xffffff), ani.box)); if (ani.ico.length) chunk.add(instanced(G.ico, lam(0xffffff), ani.ico));
   if (fences.length) chunk.add(instanced(G.box, lam(0xffffff), fences, false));
-  if (cars.body.length) { chunk.add(instanced(G.box, new T.MeshPhongMaterial({ color: 0xffffff, shininess: 70 }), cars.body)); chunk.add(instanced(G.box, MAT_GLASS, cars.cab)); chunk.add(instanced(G.cylX, lam(0xffffff), cars.wheel, false)); }
+  addCars(chunk, cars);
   world.add(chunk);
 }
 
@@ -712,7 +797,7 @@ function loop(ts) {
   if (!camInit || ts - (loop.lt || 0) > 500) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
   const k = 1 - Math.exp(-dt * (4 + vis * 0.6)); camPos.lerp(tp, k); camLook.lerp(tl, k); camPos.y = Math.max(camPos.y, c.y + 2.5); // bei hohem Tempo enger folgen
   camera.position.copy(camPos); camera.lookAt(camLook); sky.position.copy(camera.position); loop.lt = ts;
-  updateBirds(dt, c.x, c.y, c.z, d);
+  updateBirds(dt, c.x, c.y, c.z, d); updateTraffic(dt, st.s);
   cloudG.position.set(camera.position.x, camera.position.y, camera.position.z); cloudG.rotation.y += dt * 0.0015;
   sun.target.position.copy(rig.root.position); sun.position.copy(rig.root.position).addScaledVector(SUN_DIR, 300);
   // Fernboden mitziehen (bleibt unter dem Geländestreifen)
@@ -776,4 +861,4 @@ buildChunk(st.s); introText(); hud(); trainer.autoConnect().catch(() => {});
 requestAnimationFrame(loop);
 
 // Testzugriff im Browser
-window.__welt = { st, save, scene, world, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
+window.__welt = { st, save, scene, world, camera, keys, BRIDGES, flock, startTest, endTest, get chunk() { return chunk; }, jump(km) { st.s = clamp(km * 1000, 0, LEN); const seenL = st.test ? st.testSeen : save.seen; POIS.forEach(p => { if (p.km < km && !seenL.includes(p.id)) seenL.push(p.id); }); buildChunk(st.s); }, look(y) { yawT = y; }, ff(n) { st.ff = n; }, start, toggleMap };
