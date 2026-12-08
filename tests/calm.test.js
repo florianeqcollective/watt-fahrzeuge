@@ -1,15 +1,23 @@
 import { describe, it, expect } from 'vitest';
-import { CALM, ZONES, createCalm, stepCalm, calmShare, inCalmZone, zoneTask } from '../public/labor/party/calm.js';
+import { CALM, ZONES, createCalm, stepCalm, calmProgress, inCalmZone, zoneTask } from '../public/labor/party/calm.js';
 
 const steady = { kind: 'steady' };
-const ride = (st, secs, v, inZone, zone = steady, extra = {}) => { const ev = []; for (let t = 0; t < secs; t += 0.1) ev.push(...stepCalm(st, 0.1, Object.assign({ inZone, rel: v, cad: v, cadT: 90 }, extra), zone)); return ev; };
+const ride = (st, secs, v, inZone, zone = steady) => { const ev = []; for (let t = 0; t < secs - 1e-9; t += 0.1) ev.push(...stepCalm(st, 0.1, { inZone, rel: v, cad: v, cadT: 90 }, zone)); return ev; };
 
 describe('Ruhezone', () => {
-  it('meldet Einfahrt und Erfolg, wenn man gleichmäßig im Bereich fährt', () => {
+  it('gibt sofort Rückenwind, sobald genug Zeit im Bereich gesammelt ist', () => {
     const st = createCalm();
-    expect(ride(st, 30, 0.7, true)).toContain('enter');
-    expect(calmShare(st)).toBeGreaterThan(0.95);
-    expect(ride(st, 0.1, 0.7, false)).toEqual(['ok']);
+    const ev = ride(st, CALM.needS + 1, 0.7, true);
+    expect(ev[0]).toBe('enter');
+    expect(ev.filter(e => e === 'ok')).toHaveLength(1);
+    expect(calmProgress(st)).toBe(1);
+    expect(ride(st, 0.1, 0.7, false)).toEqual([]); // Verlassen nach Erfolg meldet nichts mehr
+  });
+
+  it('kurze Zone reicht: 10 s im Bereich, auch mit Unterbrechung', () => {
+    const st = createCalm(); stepCalm(st, 0.1, { inZone: false, rel: 0.7 }, steady);
+    ride(st, 6, 0.7, true); ride(st, 3, 1.3, true);
+    expect(ride(st, 6, 0.7, true)).toContain('ok');
   });
 
   it('wer durch die Zone sprintet, bekommt keinen Rückenwind', () => {
@@ -17,16 +25,10 @@ describe('Ruhezone', () => {
     expect(ride(st, 0.1, 1.3, false)).toEqual(['fail']);
   });
 
-  it('zu locker zählt auch nicht', () => {
-    const st = createCalm(); ride(st, 30, 0.4, true);
-    expect(ride(st, 0.1, 0.4, false)).toEqual(['fail']);
-  });
-
-  it('verzeiht kurze Ausreißer, solange der größte Teil passt', () => {
-    const st = createCalm(); stepCalm(st, 0.1, { inZone: false, rel: 0.7 }, steady);
-    ride(st, 24, 0.7, true); ride(st, 6, 1.1, true);
-    expect(calmShare(st)).toBeGreaterThanOrEqual(CALM.need);
-    expect(ride(st, 0.1, 0.7, false)).toEqual(['ok']);
+  it('der Bereich ist breit: 45 bis 85 % FTP', () => {
+    for (const v of [0.47, 0.6, 0.83]) { const st = createCalm(); stepCalm(st, 0.1, { inZone: false, rel: v }, steady); expect(ride(st, 12, v, true)).toContain('ok'); }
+    const st = createCalm(); stepCalm(st, 0.1, { inZone: false, rel: 0.35 }, steady); ride(st, 30, 0.35, true);
+    expect(ride(st, 0.1, 0.35, false)).toEqual(['fail']);
   });
 
   it('erkennt die Zone auch über die Ziellinie hinweg', () => {
@@ -37,30 +39,29 @@ describe('Ruhezone', () => {
 });
 
 describe('Arten der ruhigen Höhepunkte', () => {
-  it('Mühlentakt zählt die Kadenz um die eigene Wunschkadenz, nicht die Leistung', () => {
-    const z = { kind: 'cadence' }, st = createCalm(), go = (s, cad) => { const ev = []; for (let t = 0; t < s; t += 0.1) ev.push(...stepCalm(st, 0.1, { inZone: true, rel: 1.4, cad, cadT: 85 }, z)); return ev; };
-    go(30, 88); expect(calmShare(st)).toBeGreaterThan(0.9);
-    const st2 = createCalm(); for (let t = 0; t < 30; t += 0.1) stepCalm(st2, 0.1, { inZone: true, rel: 0.7, cad: 100, cadT: 85 }, z);
-    expect(calmShare(st2)).toBeLessThan(0.1);
+  it('Mühlentakt zählt die Kadenz um die eigene Wunschkadenz (±12), nicht die Leistung', () => {
+    const z = { kind: 'cadence' }, go = (cad) => { const st = createCalm(), ev = []; for (let t = 0; t < 12; t += 0.1) ev.push(...stepCalm(st, 0.1, { inZone: true, rel: 1.4, cad, cadT: 85 }, z)); return ev; };
+    expect(go(95)).toContain('ok');
+    expect(go(76)).toContain('ok');
+    expect(go(100)).not.toContain('ok');
   });
 
-  it('Lichtung verlangt ganz lockeres Fahren', () => {
-    const z = { kind: 'easy' }, st = createCalm(); ride(st, 30, 0.5, true, z);
-    expect(ride(st, 0.1, 0.5, false, z)).toEqual(['ok']);
-    const st2 = createCalm(); ride(st2, 30, 0.7, true, z);
-    expect(ride(st2, 0.1, 0.7, false, z)).toEqual(['fail']);
+  it('Lichtung: locker rollen, 30 bis 65 %', () => {
+    const z = { kind: 'easy' };
+    const st = createCalm(); stepCalm(st, 0.1, { inZone: false, rel: 0.5 }, z); expect(ride(st, 12, 0.5, true, z)).toContain('ok');
+    const st2 = createCalm(); stepCalm(st2, 0.1, { inZone: false, rel: 0.8 }, z); ride(st2, 30, 0.8, true, z);
+    expect(ride(st2, 0.1, 0.8, false, z)).toEqual(['fail']);
   });
 
   it('Weinlese zählt jede Kehre, die man ruhig nimmt', () => {
     const z = { kind: 'climb', cps: [100, 200, 300] }, st = createCalm(); const ev = [];
-    for (let lp = 0; lp <= 350; lp += 2) ev.push(...stepCalm(st, 0.1, { inZone: true, rel: lp > 250 ? 1.2 : 0.65, lp }, z));
+    for (let lp = 0; lp <= 350; lp += 2) ev.push(...stepCalm(st, 0.1, { inZone: true, rel: lp > 250 ? 1.3 : 0.65, lp }, z));
     expect(ev.filter(e => e === 'cp-ok')).toHaveLength(2);
     expect(ev.filter(e => e === 'cp-miss')).toHaveLength(1);
-    expect(st.cpOk).toBe(2);
   });
 
   it('beschreibt die Aufgabe je Art', () => {
-    expect(zoneTask(ZONES.cadence, 90)).toContain('83 bis 97');
-    expect(zoneTask(ZONES.easy)).toContain('40 bis 60');
+    expect(zoneTask(ZONES.cadence, 90)).toContain('78 bis 102');
+    expect(zoneTask(ZONES.steady)).toContain('45 bis 85');
   });
 });

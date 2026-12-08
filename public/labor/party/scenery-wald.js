@@ -9,7 +9,7 @@ export function forestAddon(env) {
   const C = makeKit(env, { seed: 91 }), { K, rnd, near, side, yawAt } = C, M = def.marks;
   const iC0 = near(M.calm0), iC1 = near(M.calm1), b = iC1 > iC0 ? iC1 : iC1 + N;
   let calmT = 0, inZone = false; const rays = [], spots = [];
-  [iC0, iC1].forEach((i, e) => { const [x, z] = side(i, -(env.ROAD + 3)); C.sign(x, groundH(x, z), z, yawAt(i) - Math.PI / 2, e ? 'Ende der Lichtung' : 'Glühwürmchen-Lichtung', e ? 'Rückenwind für den Schluss' : 'Ganz locker rollen · 40 bis 60 % FTP'); });
+  [iC0, iC1].forEach((i, e) => { const [x, z] = side(i, -(env.ROAD + 3)); C.sign(x, groundH(x, z), z, yawAt(i) - Math.PI / 2, e ? 'Ende der Lichtung' : 'Glühwürmchen-Lichtung', e ? 'Rückenwind für den Schluss' : 'Ganz locker rollen · 30 bis 65 % FTP'); });
   for (let i = iC0 + 12; i < b - 6; i += 24) { const k = K.wrap(i), s = rnd() < 0.5 ? 1 : -1, [x, z] = side(k, s * (env.ROAD + 4)); C.bench(x, groundH(x, z), z, yawAt(k) + (s > 0 ? -Math.PI / 2 : Math.PI / 2)); }
   // Sonnenflecken auf der Wiese (weiche helle Flecken), Lichtstrahlen durch die Baumkronen
   const spotTex = C.X.mist;

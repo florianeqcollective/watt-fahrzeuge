@@ -16,7 +16,7 @@ import { arcHeight } from './jump.js';
 import { Music } from './music.js';
 import { GwRace } from './gw-race.js';
 import { forceOffer, GW } from './gegenwind.js';
-import { CALM, calmShare, calmIn, zoneOfKind, zoneTask } from './calm.js';
+import { CALM, calmProgress, calmIn, zoneOfKind, zoneTask } from './calm.js';
 const music = new Music();
 
 // ---------- Ergebnisfenster für Sprung und Achterbahn-Duell, mit Bestenliste im Browser ----------
@@ -262,10 +262,10 @@ function pose(r, rig, dt, v) {
 const calmEl = (() => { const d = document.createElement('div'); d.id = 'calmBar'; d.style.cssText = 'position:fixed;left:50%;top:calc(118px*var(--u,1));transform:translateX(-50%);z-index:30;display:none;padding:8px 16px;border-radius:14px;background:rgba(20,40,34,.82);color:#eafff2;font:600 15px system-ui,sans-serif;text-align:center;min-width:260px;box-shadow:0 4px 18px rgba(0,0,0,.3)'; document.body.appendChild(d); return d; })();
 function calmBar() {
   const cz = player && player.cz; if (!cz) { calmEl.style.display = 'none'; return; }
-  if (cz.inZone) { const z = zoneOfKind(race.calm.kind), cadT = player.cadT || 90, sh = Math.round(calmShare(cz) * 100), ok = calmIn(cz, z, cadT);
+  if (cz.inZone) { const z = zoneOfKind(race.calm.kind), cadT = player.cadT || 90, sh = Math.round(calmProgress(cz) * 100), ok = calmIn(cz, z, cadT), left = Math.max(0, Math.ceil(CALM.needS - cz.tOk));
     const now = z.band ? Math.round(cz.cad || 0) + ' U/min' : Math.round(cz.rel * 100) + ' %', high = z.band ? (cz.cad || 0) > cadT + z.band : cz.rel > z.hi;
     const cps = race.calm.cps && race.calm.cps.length ? ` · ${'🍇'.repeat(cz.cpOk)}${'·'.repeat(Math.max(0, race.calm.cps.length - cz.cpOk))}` : '';
-    calmEl.innerHTML = `${z.icon} ${z.name} · ${zoneTask(z, cadT)}<div style="margin:6px 0 3px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><div style="height:100%;width:${sh}%;background:${sh >= CALM.need * 100 ? '#7be0a0' : '#ffd27a'}"></div></div><span style="font-weight:400;opacity:.9">jetzt ${now} ${ok ? '✓ ruhig' : high ? '· etwas ruhiger' : '· etwas mehr'} · ${sh} % geschafft (nötig ${Math.round(CALM.need * 100)} %)${cps}</span>`;
+    calmEl.innerHTML = `${z.icon} ${z.name} · ${zoneTask(z, cadT)}<div style="margin:6px 0 3px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><div style="height:100%;width:${sh}%;background:${cz.done ? '#7be0a0' : '#ffd27a'}"></div></div><span style="font-weight:400;opacity:.9">jetzt ${now} ${ok ? '✓ ruhig' : high ? '· etwas ruhiger' : '· etwas mehr'} · ${cz.done ? 'geschafft, Rückenwind!' : 'noch ' + left + ' s'}${cps}</span>`;
     calmEl.style.display = 'block'; }
   else if (player.fx.tail > 0) { calmEl.innerHTML = '🌤 Rückenwind · noch ' + Math.ceil(player.fx.tail) + ' s'; calmEl.style.display = 'block'; }
   else calmEl.style.display = 'none';
