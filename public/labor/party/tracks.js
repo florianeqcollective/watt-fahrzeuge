@@ -1,4 +1,5 @@
 // Rundkurse in verschiedenen Biomen: Neon-Stadt, Märchenwald, Yas Marina, Shanghai. Alles fest platziert, nichts taucht auf oder verschwindet.
+import { pineGeo, broadGeo, trunkGeo, leafTex, barkTex, floorTex } from './wald-real.js';
 import { toon, glowy, inked, M, glowTex, gradientMap, INK, clamp } from './vehicles.js';
 import { yasScenery, yasHeights, shanghaiScenery, shanghaiHeights } from './scenery.js';
 import { addTrackDetail } from './trackdetail.js';
@@ -144,8 +145,7 @@ export function buildTrack(def) {
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#c9a46a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,240,200,.25)' : 'rgba(120,80,40,.18)'; x.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); } }, 1800 / 10, 1800 / 10)
     : sha ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#2a2638'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3a3550'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.fillStyle = 'rgba(255,255,255,.03)'; for (let i = 0; i < 80; i++) x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }, 1800 / 6, 1800 / 6)
     : forest
-    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#4f9a3a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { x.fillStyle = Math.random() < .5 ? '#5fb046' : '#3f8530'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
-      for (let i = 0; i < 14; i++) { x.fillStyle = ['#ffe36a', '#ff9ad2', '#ffffff'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, 1800 / 14, 1800 / 14)
+    ? floorTex(1800 / 22)
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#14102b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2fd5ff'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.strokeStyle = 'rgba(255,46,154,.3)'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke(); }, 1800 / 8, 1800 / 8);
   const groundMat = basic({ map: groundTex });
 
@@ -243,20 +243,15 @@ export function buildTrack(def) {
     treePos.forEach((q, i) => {
       const sc = 0.8 + hash(i, 21) * 0.9; dummy.position.set(q[0], groundH(q[0], q[1]) - 0.2, q[1]); dummy.rotation.set(0, hash(i, 22) * 6.28, 0); dummy.scale.set(sc, sc * (0.9 + hash(i, 23) * 0.4), sc); dummy.updateMatrix();
       const m = dummy.matrix.clone(); dummy.scale.multiplyScalar(1.07); dummy.updateMatrix(); const mi = dummy.matrix.clone();
-      const col = new T.Color().setHSL(0.27 + hash(i, 24) * 0.08, 0.55, 0.28 + hash(i, 25) * 0.14);
-      if (hash(i, 26) < 0.68) { mPine.push(m); inkP.push(mi); cPine.push(col); } else { mBroad.push(m); inkB.push(mi); cBroad.push(new T.Color().setHSL(0.22 + hash(i, 24) * 0.1, 0.6, 0.33 + hash(i, 25) * 0.14)); }
+      const col = new T.Color().setHSL(0.3 + hash(i, 24) * 0.06, 0.38, 0.5 + hash(i, 25) * 0.2);
+      if (hash(i, 26) < 0.68) { mPine.push(m); inkP.push(mi); cPine.push(col); } else { mBroad.push(m); inkB.push(mi); cBroad.push(new T.Color().setHSL(0.2 + hash(i, 24) * 0.08, 0.45, 0.56 + hash(i, 25) * 0.2)); }
     });
-    const trunkG = new T.CylinderGeometry(0.5, 0.75, 3.4, 7).translate(0, 1.7, 0);
-    const trunkMat = toon(0x6b4423);
-    const trunkP = instanced(trunkG, trunkMat, mPine), trunkB = instanced(trunkG, trunkMat, mBroad);
+    const trunkMat = new T.MeshLambertMaterial({ color: 0xffffff, map: barkTex() });
+    const trunkP = instanced(trunkGeo(), trunkMat, mPine), trunkB = instanced(trunkGeo(), trunkMat, mBroad);
     group.add(trunkP, trunkB);
-    const greenMat = new T.MeshToonMaterial({ color: 0xffffff, gradientMap });
-    [[3.6, 4.2, 3.4], [2.9, 3.8, 6.0], [2.1, 3.4, 8.3]].forEach(c => {
-      const g = new T.ConeGeometry(c[0], c[1], 8).translate(0, c[2], 0);
-      group.add(instanced(g, greenMat, mPine, cPine)); group.add(instanced(g, INK, inkP));
-    });
-    const canopy = new T.IcosahedronGeometry(3.2, 1).scale(1, 0.9, 1).translate(0, 6.2, 0);
-    group.add(instanced(canopy, greenMat, mBroad, cBroad)); group.add(instanced(canopy, INK, inkB));
+    const leafMat = new T.MeshLambertMaterial({ color: 0xffffff, map: leafTex(), side: T.DoubleSide });   // Natürlicher Wald (wald-real.js, Stage 0.31.0): ohne Konturen, mit Laub- und Nadeltextur
+    group.add(instanced(pineGeo(1), leafMat, mPine, cPine));
+    group.add(instanced(broadGeo(3), leafMat, mBroad, cBroad));
     // Felsen
     const rockM = [], rockI = []; for (let k = 0; k < 200 && rockM.length < 110; k++) { const x = bx0 - 120 + hash(k, 31) * (bx1 - bx0 + 240), z = bz0 - 120 + hash(k, 32) * (bz1 - bz0 + 240); if (dist2Track(x, z) > ROAD + 3) { const sc = 0.8 + hash(k, 33) * 2.2; dummy.position.set(x, sc * 0.4 + groundH(x, z), z); dummy.rotation.set(hash(k, 34), hash(k, 35) * 6, 0); dummy.scale.set(sc, sc * 0.7, sc); dummy.updateMatrix(); rockM.push(dummy.matrix.clone()); dummy.scale.multiplyScalar(1.08); dummy.updateMatrix(); rockI.push(dummy.matrix.clone()); } }
     const rg = new T.DodecahedronGeometry(1.2, 0); group.add(instanced(rg, toon(0x8c93a8), rockM), instanced(rg, INK, rockI));
@@ -291,8 +286,8 @@ export function buildTrack(def) {
   let night = def.defaultNight;
   function theme(n, ctx) {
     night = n; const sc = ctx.scene;
-    const sky = forest ? (n ? 0x0b1233 : 0x8fd8ff) : (n ? 0x120a30 : 0x8cc4f0);
-    sc.background = new T.Color(sky); sc.fog = new T.Fog(forest ? (n ? 0x0b1233 : 0xc4efff) : sky, n ? 70 : 120, n ? 360 : 480);
+    const sky = forest ? (n ? 0x0b1233 : 0x9fbfd6) : (n ? 0x120a30 : 0x8cc4f0);
+    sc.background = new T.Color(sky); sc.fog = new T.Fog(forest ? (n ? 0x0b1233 : 0xc9d8dc) : sky, n ? 70 : (forest ? 60 : 120), n ? 360 : (forest ? 380 : 480));
     ctx.hemi.intensity = n ? 0.75 : 1.1; ctx.hemi.color.set(n ? 0x8aa0ff : 0xffffff); ctx.hemi.groundColor.set(forest ? (n ? 0x10301a : 0x5a8a3a) : (n ? 0x1a1030 : 0x7a6aa0));
     ctx.sun.intensity = n ? 0.7 : 1.0; ctx.sun.color.set(n ? 0xb9a8ff : 0xfff2d6);
     stars.visible = n; ffMat.opacity = n ? 0.9 : 0;
