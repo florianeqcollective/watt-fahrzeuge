@@ -43,7 +43,7 @@ export class Brain {
         else if (g.kind === 'sprint') rT = 1.75 + 0.35 * T.sprint;
         else if (g.kind === 'interval') rT = 0.985;
         else if (g.kind === 'cadence') this.cadPref = g.cadT;
-      } else this.cadPref = T.cad;
+      } else this.cadPref = ctx.cadHint != null ? 0.65 * ctx.cadHint + 0.35 * T.cad : T.cad;   // Bots kennen ihren Motor: Wunschkadenz zieht zur besten Drehzahl (Stage 0.19.0)
       // Spontane kurze Antritte, wenn hinten oder sprintfreudig
       this.sprintCd -= dt; if (this.sprintCd <= 0) { this.sprintCd = 14 + Math.random() * 30 - T.sprint * 8; if (!g && Math.random() < 0.25 + T.sprint * 0.5 + ctx.rank01 * 0.2) { this.burst = 3 + Math.random() * 6; this.burstR = 1.25 + T.sprint * 0.55; } }
       if (this.burst > 0 && !(g && g.kind === 'gw')) { this.burst -= dt; rT = Math.max(rT, this.burstR); }

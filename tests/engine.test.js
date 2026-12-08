@@ -1,0 +1,32 @@
+import { describe, it, expect } from 'vitest';
+import { ENGINES, engineFor, peakCad, curveAt, etaAt, ETA_FLOOR, SHIFT_UP_MAX, SHIFT_DOWN_MAX } from '../public/labor/party/engine.js';
+
+describe('Motorkennlinie (Stage 0.19.0)', () => {
+  const e = ENGINES.wattbuggy;
+  it('am besten Punkt kommt die volle Leistung an, daneben weniger, weit daneben der Boden', () => {
+    expect(curveAt(e, e.peak).eta).toBeCloseTo(1, 5);
+    expect(curveAt(e, e.peak + 10).eta).toBeLessThan(1); expect(curveAt(e, e.peak + 10).eta).toBeGreaterThan(0.9);
+    expect(curveAt(e, e.peak - 10).eta).toBeCloseTo(curveAt(e, e.peak + 10).eta, 5);               // symmetrisch
+    expect(curveAt(e, e.peak + 60).eta).toBeGreaterThanOrEqual(ETA_FLOOR); expect(curveAt(e, e.peak + 60).eta).toBeLessThan(ETA_FLOOR + 0.02);
+  });
+  it('im Leerlauf zählt die Kennlinie nicht', () => { expect(curveAt(e, 0).eta).toBe(1); expect(etaAt({ peak: 90, w: 20, gain: 0, floor: 0.7 }, 10)).toBe(1); });
+  it('am Berg liegt der beste Punkt höher, bergab niedriger, mit Grenzen', () => {
+    expect(peakCad(e, 0)).toBe(e.peak); expect(peakCad(e, 0.05)).toBeCloseTo(e.peak + 10, 5); expect(peakCad(e, -0.02)).toBeCloseTo(e.peak - 4, 5);
+    expect(peakCad(e, 0.10)).toBe(e.peak + SHIFT_UP_MAX); expect(peakCad(e, -0.10)).toBe(e.peak - SHIFT_DOWN_MAX);
+  });
+  it('wer am Berg nicht hochdreht, verliert; wer hochdreht, nicht', () => {
+    const flat = curveAt(e, e.peak, 0.06).eta, matched = curveAt(e, e.peak + 12, 0.06).eta; expect(matched).toBeCloseTo(1, 5); expect(flat).toBeLessThan(0.93);
+  });
+  it('Lachgas: höherer Wirkungsgrad, breiteres Fenster, bester Punkt weiter unten', () => {
+    const n = curveAt(e, e.peak, 0, { boost: 3, boostK: 1 }), base = curveAt(e, e.peak, 0, null);
+    expect(n.gain).toBeGreaterThan(0); expect(n.w).toBeGreaterThan(base.w); expect(n.peak).toBeLessThan(base.peak);
+    expect(curveAt(e, e.peak - 8, 0, { boost: 3, boostK: 1 }).eta).toBeGreaterThan(1);                // bei der tieferen Drehzahl mehr als 100 %
+  });
+  it('Turbo (Gelassenheit): breiteres Fenster, höherer Boden', () => {
+    const t = curveAt(e, e.peak + 30, 0, { calm: 10, calmK: 1 }), b = curveAt(e, e.peak + 30, 0, null); expect(t.eta).toBeGreaterThan(b.eta); expect(t.floor).toBeGreaterThan(b.floor);
+  });
+  it('jedes Fahrzeug hat eine Kennlinie, unbekannte fallen auf den Wattbuggy zurück', () => {
+    ['koloss', 'blitz', 'wattbuggy', 'gleiter', 'gipfel', 'pfeil'].forEach(id => { const g = engineFor(id); expect(g.peak).toBeGreaterThan(60); expect(g.peak).toBeLessThan(110); expect(g.w).toBeGreaterThan(10); });
+    expect(engineFor('gibtsnicht')).toBe(ENGINES.wattbuggy);
+  });
+});

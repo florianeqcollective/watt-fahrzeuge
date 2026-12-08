@@ -3,6 +3,7 @@ import { VEH } from './vehicles.js';
 import { Brain } from './bots.js';
 import { STEADY_GOALS, stepSteady, startSteady, steadyOffers, hooks } from './steady.js';
 import { pickKind } from './account/plan.js';
+import { engineFor, curveAt } from './engine.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FIRST_OFFER, FAIL_COOLDOWN, REWARD_COOLDOWN, EVENT_GAP, steadyStrength, CALM_SECS, CALM_GAIN, SOG_SECS_STEADY, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
@@ -18,7 +19,7 @@ export class Racer {
     this.veh = VEH[o.vi]; this.brain = new Brain(o.type, { ftp: o.ftp });
     this.s = 0; this.lat = 0; this.latT = 0; this.v = 0; this.lap = 1; this.finished = false; this.finishT = 0; this.place = 0; this.points = 0;
     this.ax = 0; this.alat = 0; this.steer = 0; this.rank = 1; this.drafting = 0; this.trace = [];
-    this.fx = { boost: 0, shield: 0, sog: 0, calm: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(FIRST_OFFER[0], FIRST_OFFER[1]); this.cool = 0;
+    this.eta = 1; this.engPeak = 90; this.fx = { boost: 0, shield: 0, sog: 0, calm: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(FIRST_OFFER[0], FIRST_OFFER[1]); this.cool = 0;
     this.stats = { overtakes: 0, goals: 0, fails: 0, draftT: 0 }; this.ftp = this.brain.ftp; this.manualR = null; this.last = this.brain.out;
     this.gT = 0; this.lastRank = 1; this.real = null; this.grade = 0; this.remote = !!o.remote; this.net = null;
     this.air = false; this.y = 0; this.vy = 0; this.splash = 0; this.jr = 0; this.jt = 0; this.jumps = []; // Sprung: Flug, Platsch, Leistungs-Schnitt im Anlauf
@@ -64,7 +65,8 @@ export class Race {
       const kA = tr.kmaxAhead(r.s, Math.max(30, r.v * 2.6));
       const startPhase = this.t < 4.5;
       const gwG = r.gw && (r.gw.phase === 'offer' || r.gw.phase === 'hold') ? { kind: 'gw', aim: r.gw.type.hi === Infinity ? r.gw.type.lo + 0.15 : (r.gw.type.lo + r.gw.type.hi) / 2 } : null;
-      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || r.goal, rank01: r.p01, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
+      const eng = engineFor(veh.id), cadHint = curveAt(eng, 0, r.grade || 0, null).peak;   // Motorkennlinie, Stage 0.19.0
+      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || r.goal, rank01: r.p01, cadHint, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
       r.last = o;
       let rr = o.r;
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
@@ -72,7 +74,8 @@ export class Race {
       for (const q of this.R) { if (q === r || q.finished) continue; const ds = q.s - r.s; if (ds > 1.5 && ds < 15 && Math.abs(q.lat - r.lat) < 2.3) { const d = (1 - ds / 15) * (1 - Math.abs(q.lat - r.lat) / 2.6); if (d > draft) { draft = d; lead = q; } } }
       if (r.fx.sog > 0) draft = Math.max(draft, 0.9 * veh.sogMul);
       r.drafting += (draft - r.drafting) * Math.min(1, dt * 4);
-      const effR = rr * (1 + 0.32 * r.drafting);
+      const cv = curveAt(eng, o.cad, r.grade || 0, r.fx); r.eta = cv.eta; r.engPeak = cv.peak;   // wie viel der Leistung als Tempo ankommt, je nach Drehzahl
+      const effR = rr * cv.eta * (1 + 0.32 * r.drafting);
       if (r.drafting > 0.2 && lead) r.stats.draftT += dt;
       // Zielgeschwindigkeit
       let vt = speedAt(effR, topE) * (o.watts < 5 ? 0.0 : 1);
