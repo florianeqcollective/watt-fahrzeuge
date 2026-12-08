@@ -1,1 +1,1 @@
-Stand 08.12.2026, 22:10: Version 0.32.0, Himmel mit Verlauf und gedämpfte Weltfarben in allen Welten.
+Stand 08.12.2026, 22:50: Version 0.33.0, Tageszeit, Wetter, Regen und Planeten.
