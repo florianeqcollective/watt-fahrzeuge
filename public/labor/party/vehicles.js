@@ -102,7 +102,7 @@ const BASE_LIST = [
     R: 0.42, w: 0.4, x: 1, z: 1.7, rest: 0.56, sx: 0.6, sy: 0.14, rings: 4, ringR: 0.07, lugs: false, hover: 0,
     seat: [0, 0.14, 0.3], sc: 0.9, lean0: 0.55, pal: { a: 0xe8233a, b: 0xf3f0ff, h: 0xe8233a, s: 0x20202c }, bubble: 2.8,
     rz: 2.0, plate: 0.12, tail: [0.2, 0.2], flames: [[-0.2, 0.12, 2.2], [0.2, 0.12, 2.2]] },
-  // Neue Schwebe-Fahrzeuge (Auswahl Kevin, 08.12.2026; Modelle in neue-fahrzeuge.js). custom = Bauplan, k = Maßstab, rest = Schwebehöhe der Fahrwerksmitte.
+  // Neue Schwebe-Fahrzeuge (Auswahl Kevin, 08.12.2026; Modelle in neue-fahrzeuge.js; Scheibengleiter und Jetboard entfernt in 0.40.0). custom = Bauplan, k = Maßstab, rest = Schwebehöhe der Fahrwerksmitte.
   // Werte und Talente sind Vorschläge von Claude, nicht ausbalanciert und nicht mit echten Fahrern geprüft.
   { id: 'rakete', name: 'Retro-Rakete', tag: 'Boost-Rakete', tal: 'Talent: Boost hält ein Drittel länger. Schnell auf der Geraden, etwas träge in Kurven.', custom: 'rakete', k: 1.3,
     top: 1.15, acc: 0.85, hand: 0.8, mass: 1.0, boostMul: 1.3, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 0.2,
@@ -113,18 +113,7 @@ const BASE_LIST = [
     top: 1.05, acc: 0.95, hand: 1.3, mass: 0.9, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1.2, bumpMul: 0.2,
     R: 0.3, w: 0.3, x: 0.75, z: 0.85, rest: 0.92, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
     seat: [0, -0.25, -0.44], sc: 0.63, lean0: 0, pal: { a: 0xf3f0ff, b: 0xff2e9a, h: 0xf3f0ff, s: 0x12c9b5 }, bubble: 2.8,
-    rz: 1.4, plate: 0, tail: [0, 0], flames: [[-0.15, 0, 1.5], [0.15, 0, 1.5]] },
-  { id: 'scheibe', name: 'Scheibengleiter', tag: 'Schwebebike', tal: 'Talent: Sprint-Aufgabe braucht nur 3,5 s. Spritzig und wendig, niedrigere Endgeschwindigkeit.', custom: 'scheibe', k: 1.25,
-    top: 0.92, acc: 1.3, hand: 1.2, mass: 0.75, boostMul: 1.05, sprintNeed: 3.5, shieldMul: 1, sogMul: 1, bumpMul: 0.25,
-    R: 0.3, w: 0.3, x: 0.4, z: 0.8, rest: 0.62, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
-    seat: [0, 0.95, 0.44], sc: 1.06, lean0: -0.55, pal: { a: 0x12c9b5, b: 0x12c9b5, h: 0x12c9b5, s: 0x2a2640 }, bubble: 2.4,
-    rz: 1.3, plate: 0, tail: [0, 0], flames: [[-0.15, 0.3, 1.3], [0.15, 0.3, 1.3]] },
-  { id: 'jetboard', name: 'Jetboard', tag: 'Schwebebrett', tal: 'Talent: Kadenz-Aufgabe bringt deutlich stärkeren Windschatten. Leicht und flink, aber wenig Endgeschwindigkeit.', custom: 'jetboard', k: 1.2,
-    top: 0.86, acc: 1.4, hand: 1.25, mass: 0.6, boostMul: 1.1, sprintNeed: 3.5, shieldMul: 1, sogMul: 1.4, bumpMul: 0.3,
-    R: 0.3, w: 0.3, x: 0.45, z: 0.5, rest: 0.54, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
-    seat: [0, 1.16, 0.02], sc: 1.2, lean0: -0.28, pal: { a: 0x2a2a30, b: 0xff7a1f, h: 0xff7a1f, s: 0x2a2a30 }, bubble: 2.4,
-    rz: 0.9, plate: 0, tail: [0, 0], flames: [[-0.54, -0.04, 0.5], [0.54, -0.04, 0.5]] }
-
+    rz: 1.4, plate: 0, tail: [0, 0], flames: [[-0.15, 0, 1.5], [0.15, 0, 1.5]] }
 ];
 // Modellmaße in o sind in Blender-Metern; MS skaliert sie auf die Größe der übrigen Fahrzeuge.
 const MS = 1.35;

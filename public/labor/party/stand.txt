@@ -1,1 +1,1 @@
-Stand 08.12.2026, 21:25: Version 0.39.0, drei Raumfahrzeuge mit Figuren (Raumrenner, Raumlander, Raumjäger).
+Stand 08.12.2026, 21:45: Version 0.40.0, Jetboard und Scheibengleiter entfernt.
