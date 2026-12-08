@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHATZZZ UP? · Auswahl im Spielstil (Labor)</title>
+<style>
+  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --yel: #ffe14a; --pink: #ff2e9a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #2a0a3a 0%, transparent 60%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  header { max-width: 1500px; margin: 0 auto; padding: 24px 22px 6px; }
+  h1 { margin: 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; text-shadow: 0 0 18px rgba(255, 46, 154, .6), 3px 3px 0 #000; }
+  h1 span { color: var(--pink); }
+  .note { color: var(--dim); max-width: 1060px; margin: 6px 0 0; }
+  main { max-width: 1500px; margin: 0 auto; padding: 14px 20px 50px; display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 2.5px solid #000; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line) inset, 5px 5px 0 #000; overflow: hidden; }
+  .card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-bottom: 2.5px solid #000; }
+  .info { padding: 10px 14px 13px; } .info h2 { margin: 0 0 3px; font-size: 17px; } .info h2 b { color: var(--yel); margin-right: 6px; } .info p { margin: 0; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Deine Auswahl <span>im Spielstil</span></h1>
+  <p class="note">Kevin, 08.12.2026: Rakete 42, Flugzeuge 45 und 47, Motorrad 37 und Nr. 24 als Hover-Skateboard. Umgebaut in den Look des Party-Spiels (Toon-Farben, schwarze Kontur, Leuchtfarben), alle schweben auf Leuchtkissen, und die Fahrerfigur aus dem Spiel sitzt drauf (auf dem Skateboard steht sie). Noch nicht im Spiel eingebaut.</p>
+</header>
+<main id="grid"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import { mountCards, makeEnv } from '../entwurf3d.js';
+import { AUSWAHL } from './spielstil.js';
+const T = THREE, Q = new URLSearchParams(location.search), FIX = Q.has('ang') ? +Q.get('ang') : null;
+const entries = AUSWAHL.map((v, idx) => ({ n: `Nr. ${v.nr} · ${v.name}`, d: v.d, build(scene, camera) {
+  makeEnv(scene, { fogFar: 700 });
+  const made = v.build(); scene.add(made.g); made.g.position.set(-2.2, 0, 60);
+  const bb = new T.Box3().setFromObject(made.g), size = bb.getSize(new T.Vector3()), span = Math.max(size.x, size.z, size.y * 1.4);
+  let z = 60, ang = 2.3 + idx * 0.5; const speed = 11;
+  return (t, dt) => {
+    z -= speed * dt; if (z < -800) z = 60; made.g.position.z = z; made.anim(t, dt, speed);
+    ang += dt * 0.28; const a = FIX != null ? FIX : ang, r = span * 0.95 + 1.1;
+    camera.position.set(made.g.position.x + Math.sin(a) * r, 1.1 + span * 0.25 + Math.sin(a * 0.5) * 0.3, z + Math.cos(a) * r); camera.lookAt(made.g.position.x, 0.75, z);
+  };
+} }));
+window.__aw = mountCards(document.getElementById('grid'), entries, { fov: 45 });
+</script>
+</body>
+</html>

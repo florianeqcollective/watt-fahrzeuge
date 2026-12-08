@@ -41,6 +41,8 @@ Ordner: [`public/labor/achterbahn-entwuerfe/`](../public/labor/achterbahn-entwue
 ## 50 Fahrzeug-Varianten (Labor)
 Ordner: [`public/labor/fahrzeuge-neu/`](../public/labor/fahrzeuge-neu/), nicht auf der Stage verlinkt (Wunsch Kevin, 08.12.2026). Nur Fahrzeuge, keine Figuren: 13 Motorroller (`roller.js`), 12 Stehroller (`stehroller.js`), 13 Motorräder (`motorrad.js`), 12 Düsenjets auf Rädern (`jets.js`). Jede Variante dreht sich auf einer Drehscheibe im Studio (eigener Renderer mit Würfel-Umgebung für Spiegelungen, Schatten, ACES-Tonwerte); gezeichnet werden nur sichtbare Karten, gebaut erst beim ersten Sichtbarwerden. `?still=0` hält die Drehscheibe für Standbilder fest. Bauteile in `teile.js` (Profil-Karosserien mit Lackierung, Drehkörper, Räder, Leuchten, Rohre, Federn).
 
+Auswahl im Spielstil: [`spielstil.html`](../public/labor/fahrzeuge-neu/spielstil.html) mit Kevins fünf Favoriten (42, 45, 47, 37, 24 als Skateboard), umgebaut in Toon-Look mit Kontur (`spielstil.js`), alle schwebend, mit der Fahrerfigur aus `party/rig.js` nachgebaut in drei Haltungen. `?ang=2.4` hält die Kamera für Standbilder fest.
+
 ## Sturm-Entwürfe (Labor)
 Ordner: [`public/labor/sturm-entwuerfe/`](../public/labor/sturm-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen, wie der Gegenwind-Sturm für den Getroffenen aussehen könnte (Blick von hinten aufs eigene Fahrzeug, Wolke kommt entgegen). Eine Datei, ohne Ton, ohne three.js. Zur Auswahl eines Stils für das 3D-Rennen.
 
