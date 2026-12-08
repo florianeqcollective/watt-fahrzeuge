@@ -3,7 +3,7 @@
 // Spielstil wie in party/: Toon-Material mit Stufenschattierung, schwarze Tusche-Kontur, Leuchtfarben; alle schweben auf Leuchtkissen.
 // Die Fahrerfigur ist die aus dem Spiel (party/rig.js): Anzug, Helm mit Leuchtvisier, Zierstreifen, Arme zu den Griffen.
 import { toon, glowy, M, glowTex, shadowTex } from '../party/vehicles.js';
-import { profile, lathe, pipe, rod, boxR, canvasTex } from './teile.js';
+import { profile, lathe, pipe, rod, boxR, canvasTex, glass } from './teile.js';
 const T = window.THREE, V = (x, y, z) => new T.Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const basic = (c, o) => new T.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
 const neon = (c) => basic(c, { fog: false });
@@ -50,8 +50,12 @@ export function fahrer(o = {}) {
   const d = new T.Group(), box = (w, h, dd, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, dd), m); b.position.set(x, y, z); return b; };
   const cyl = (r, m) => new T.Mesh(new T.CylinderGeometry(r, r, 1, 8), m);
   const legs = new T.Group(); d.add(legs);
-  if (o.pose === 'stehend') { [-1, 1].forEach(s => { const l1 = box(0.2, 0.52, 0.2, suit, s * 0.2, -0.3, 0); l1.rotation.z = -s * 0.12; legs.add(l1); legs.add(box(0.19, 0.5, 0.19, suit, s * 0.27, -0.76, 0)); legs.add(box(0.22, 0.12, 0.34, M.dark, s * 0.28, -1.02, -0.05)); }); }
-  else if (o.pose === 'liegend') { legs.add(box(0.5, 0.2, 0.34, suit, 0, 0.04, 0)); [-1, 1].forEach(s => { const th = box(0.19, 0.18, 0.56, suit, s * 0.17, -0.12, 0.12); th.rotation.x = 0.9; legs.add(th); const sh = box(0.17, 0.17, 0.46, suit, s * 0.18, -0.34, 0.42); sh.rotation.x = -0.5; legs.add(sh); legs.add(box(0.2, 0.18, 0.28, M.dark, s * 0.18, -0.5, 0.55)); }); }
+  // Glied als Kasten zwischen zwei Punkten
+  const seg = (w, dd, m, p, q) => { const b = new T.Mesh(new T.BoxGeometry(w, 1, dd), m), dv = q.clone().sub(p), len = dv.length(); b.position.copy(p).addScaledVector(dv, 0.5); b.quaternion.setFromUnitVectors(V(0, 1, 0), dv.normalize()); b.scale.y = len; legs.add(b); return b; };
+  const leg = (hip, knee, foot, bootRy = 0) => { seg(0.2, 0.2, suit, hip, knee); seg(0.18, 0.18, suit, knee, foot); const kb = new T.Mesh(new T.SphereGeometry(0.1, 10, 8), suit); kb.position.copy(knee); legs.add(kb); const bt = box(0.22, 0.13, 0.34, M.dark, foot.x, foot.y - 0.02, foot.z - 0.08); bt.rotation.y = bootRy; legs.add(bt); };
+  if (o.pose === 'stehend') { legs.add(box(0.5, 0.2, 0.34, suit, 0, 0.0, 0)); [-1, 1].forEach(s => leg(V(s * 0.15, -0.05, 0), V(s * 0.3, -0.5, -0.16), V(s * 0.4, -0.94, 0.02), s * 0.25)); }
+  else if (o.pose === 'reiten') { legs.add(box(0.5, 0.2, 0.34, suit, 0, 0.04, 0)); [-1, 1].forEach(s => leg(V(s * 0.15, 0.02, -0.05), V(s * 0.22, -0.08, -0.5), V(s * 0.24, -0.5, -0.24))); }
+  else if (o.pose === 'liegend') { legs.add(box(0.5, 0.2, 0.34, suit, 0, 0.04, 0)); [-1, 1].forEach(s => leg(V(s * 0.15, 0.0, 0.05), V(s * 0.22, -0.3, 0.42), V(s * 0.22, -0.32, 0.86))); }
   else { legs.add(box(0.5, 0.2, 0.34, suit, 0, 0.04, 0)); [-1, 1].forEach(s => { legs.add(box(0.2, 0.18, 0.62, suit, s * 0.14, 0.1, -0.3)); legs.add(box(0.2, 0.2, 0.3, M.dark, s * 0.14, 0.06, -0.66)); }); }
   const torso = new T.Group(); torso.position.set(0, 0.12, 0); d.add(torso);
   torso.add(box(0.54, 0.64, 0.3, suit, 0, 0.32, 0)); torso.add(box(0.5, 0.1, 0.32, trim, 0, 0.12, 0));
@@ -95,7 +99,32 @@ function finish(s, o) {
   } };
 }
 
-// ---------- Die fünf Fahrzeuge ----------
+
+// Leuchtring statt Rad (senkrecht), mit Lichtspeichen und Schwebekissen darunter
+function ringWheel(s, z, r, c) {
+  const b = s.body; put(b, new T.Mesh(new T.TorusGeometry(r, r * 0.13, 12, 44), neon(c)), 0, 0, z, 0, Math.PI / 2, 0);
+  put(b, new T.Mesh(new T.TorusGeometry(r * 0.8, r * 0.06, 8, 40), toon(0x2a2640)), 0, 0, z, 0, Math.PI / 2, 0);
+  put(b, new T.Mesh(new T.CylinderGeometry(r * 0.18, r * 0.18, 0.16, 18).rotateZ(Math.PI / 2), toon(0xd8dce4)), 0, 0, z);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, m = new T.Mesh(new T.BoxGeometry(0.02, r * 0.62, 0.025), neon(c)); m.position.set(0, Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48); m.rotation.x = -a; b.add(m); }
+  put(b, sprite(c, r * 4.5, 0.35), 0, 0, z); pad(s, 0, -r - 0.04, z, 0.1, c);
+}
+function headlampToon(r) { const g = new T.Group(); g.add(lathe([[0.0, r * 0.6], [-r * 0.6, r], [-r * 0.85, r * 0.95]], toon(0xd8dce4))); put(g, new T.Mesh(new T.CircleGeometry(r * 0.8, 20), neon(0xfff4d0)), 0, 0, -r * 0.86, 0, Math.PI, 0); put(g, sprite(0xfff4d0, r * 9, 0.5), 0, 0, -r); return g; }
+// Brett mit hochgezogenen Enden, Griffband und bunter Unterseite; Fahrer steht quer
+function skate(s, o) {
+  const b = s.body, L = o.len, hl = L / 2, deckM = toon(o.col);
+  b.add(profile([[-hl, 0.14], [-hl + 0.12, 0.03], [-hl + 0.28, 0.0], [hl - 0.28, 0.0], [hl - 0.12, 0.03], [hl, 0.14], [hl - 0.02, 0.17], [hl - 0.14, 0.07], [hl - 0.28, 0.045], [-hl + 0.28, 0.045], [-hl + 0.14, 0.07], [-hl + 0.02, 0.17]], 0.36, [deckM, deckM], { bevel: 0.03 }));
+  const grip = new T.Mesh(new T.PlaneGeometry(0.34, L - 0.56), toon(0xffffff, { map: tex(64, 256, (x, w, h) => { x.fillStyle = '#1a1826'; x.fillRect(0, 0, w, h); for (let i = 0; i < 600; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.12})`; x.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } x.fillStyle = '#' + new T.Color(o.glow).getHexString(); x.fillRect(w * 0.44, 0, w * 0.12, h); }) })); grip.userData.noInk = true; put(b, grip, 0, 0.069, 0, -Math.PI / 2);
+  const under = new T.Mesh(new T.PlaneGeometry(0.34, L - 0.5), toon(0xffffff, { map: tex(64, 256, (x, w, h) => { o.under.forEach((c, i) => { x.fillStyle = c; x.fillRect(0, i * h / o.under.length, w, h / o.under.length); }); x.fillStyle = 'rgba(255,255,255,.8)'; x.font = '900 40px system-ui'; x.save(); x.translate(w / 2, h / 2); x.rotate(Math.PI / 2); x.textAlign = 'center'; x.fillText('WATT', 0, 14); x.restore(); }) })); under.userData.noInk = true; put(b, under, 0, -0.005, 0, Math.PI / 2);
+  for (const sx of [-1, 1]) put(b, new T.Mesh(new T.BoxGeometry(0.014, 0.02, L - 0.5), neon(o.glow)), sx * 0.19, 0.03, 0);
+  if (o.pads !== false) for (const z of [-hl + 0.42, hl - 0.42]) { put(b, boxR(0.3, 0.06, 0.14, toon(0x3a3458), 0.02), 0, -0.04, z); for (const sx of [-1, 1]) pad(s, sx * 0.12, -0.1, z, 0.08, o.glow); }
+  put(b, sprite(o.glow, 2.2, 0.35), 0, -0.12, 0); s.sh.scale.set(1.1, 1, L * 1.2);
+}
+function rider(s, suit, trim, helm, crouch = 0) {
+  s.drv = fahrer({ pose: 'stehend', suit, trim, helm }); s.drv.g.position.set(0, 1.07 - crouch, 0.02); s.drv.g.rotation.y = Math.PI / 2; s.drv.legs.scale.y = 1 - crouch * 0.4; s.body.add(s.drv.g);
+  return finish(s, { hands: (t) => [V(-0.78, 0.38 + Math.sin(t * 2) * 0.12, 0.08), V(0.78, 0.4 - Math.sin(t * 2) * 0.12, -0.02)], lean: 0.18 + crouch, look: () => -Math.PI / 2 * 0.85, roll2: t => Math.sin(t * 2) * 0.08, roll: 0.07 });
+}
+
+// ---------- Die Fahrzeuge ----------
 export const AUSWAHL = [
   { nr: 42, name: 'Retro-Rakete', d: 'Silberne Rakete mit roter Spitze, Bullaugen und drei roten Flossen; an den Flossenspitzen sitzen jetzt Schwebekissen statt Räder. Fahrer unter der Glaskuppel, Glutdüse hinten.', build() {
     const s = shell(true, 0.75), b = s.body, red = toon(0xe3192b), sil = 0xd8dce4;
@@ -118,35 +147,100 @@ export const AUSWAHL = [
     canopy(b, 0.16, -0.5, 0.55, 0.24, 0.4, toon(0x12c9b5));
     s.drv = fahrer({ pose: 'sitz', suit: 0x12c9b5, trim: 0xff2e9a, helm: 0xf3f0ff }); s.drv.g.position.set(0, -0.22, -0.38); s.drv.g.scale.setScalar(0.55); b.add(s.drv.g);
     s.sh.scale.set(3.2, 1, 3.4); return finish(s, { hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)], lean: 0.08, look: t => Math.sin(t * 0.7) * 0.25 }); } },
-  { nr: 47, name: 'Mini-Jet', d: 'Kleiner Reisejet mit T-Leitwerk, zwei Hecktriebwerken, Fensterreihe und Winglets in Weiß mit Goldband; schwebt auf drei Kissen, Fahrer vorn im Cockpit.', build() {
-    const s = shell(true, 0.85), b = s.body, wh = toon(0xf3f0ff), go = glowy(0xffc23a, 0.25);
-    b.add(fuselage([[-1.8, 0.0], [-1.6, 0.18], [-1.2, 0.32], [0.0, 0.36], [1.0, 0.34], [1.6, 0.18], [1.75, 0.06]], 0xf3f0ff, (x, w, h) => { x.fillStyle = '#ffc23a'; x.fillRect(0, h * 0.62, w, h * 0.02); x.fillRect(w * 0.2, h * 0.05, w * 0.03, h * 0.9); x.fillRect(w * 0.77, h * 0.05, w * 0.03, h * 0.9); x.fillStyle = '#2a2640'; for (let i = 0; i < 6; i++) for (const u of [0.25, 0.75]) { x.beginPath(); x.ellipse(w * u, h * (0.3 + i * 0.06), 9, 13, 0, 0, TAU); x.fill(); } }));
-    b.add(wing(sym([[0.25, -0.2], [1.55, 0.35], [1.55, 0.55], [0.25, 0.55]]), 0.06, wh, -0.16));
-    for (const sx of [-1, 1]) { const wl = profile([[0.35, -0.16], [0.5, 0.16], [0.6, 0.16], [0.58, -0.16]], 0.04, [go, go], { bevel: 0.015, sharp: true }); wl.position.x = sx * 1.56; b.add(wl);
-      put(b, lathe([[-0.4, 0.16], [-0.3, 0.18], [0.3, 0.16], [0.36, 0.13]], wh), sx * 0.46, 0.2, 1.0); b.add(rod(V(sx * 0.28, 0.16, 1.0), V(sx * 0.38, 0.18, 1.0), 0.05, wh)); nozzle(b, sx * 0.46, 0.2, 1.36, 0.1, 0.12, 0xffb05a, s.fl); }
-    b.add(profile([[1.1, 0.23], [1.55, 0.98], [1.78, 0.98], [1.72, 0.18]], 0.07, [wh, wh], { bevel: 0.025, sharp: true })); b.add(wing(sym([[0.0, 1.45], [0.7, 1.7], [0.7, 1.82], [0.0, 1.82]]), 0.04, wh, 0.96));
-    pad(s, 0, -0.34, -1.2, 0.13, 0x48e8ff); pad(s, -0.55, -0.3, 0.3, 0.17, 0x48e8ff); pad(s, 0.55, -0.3, 0.3, 0.17, 0x48e8ff);
-    canopy(b, 0.14, -1.1, 0.5, 0.27, 0.36, toon(0xffc23a));
-    s.drv = fahrer({ pose: 'sitz', suit: 0x2a2640, trim: 0xffc23a, helm: 0xf3f0ff }); s.drv.g.position.set(0, -0.22, -0.98); s.drv.g.scale.setScalar(0.52); b.add(s.drv.g);
-    s.sh.scale.set(3.4, 1, 4.2); return finish(s, { hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)], lean: 0.05, look: t => Math.sin(t * 0.5) * 0.3 }); } },
-  { nr: 37, name: 'Lichtrenner', d: 'Futuristisches Motorrad in Glanzschwarz mit Lichtkante; statt Rädern zwei leuchtende Schwebe-Ringe. Fahrer liegt flach auf dem Rumpf, Hände an den Stummellenkern.', build() {
-    const s = shell(true, 0.45), b = s.body, bk = toon(0x16141f);
-    b.add(profile([[-1.28, 0.18], [-1.1, 0.42], [-0.7, 0.58], [-0.3, 0.56], [0.1, 0.42], [0.6, 0.52], [1.1, 0.54], [1.3, 0.38], [1.0, 0.06], [0.3, -0.02], [-0.5, -0.02], [-1.1, 0.06]], 0.4, [bk, bk], { bevel: 0.13 }));
-    for (const sx of [-1, 1]) b.add(pipe([V(sx * 0.27, 0.18, -1.15), V(sx * 0.285, 0.36, -0.6), V(sx * 0.285, 0.26, 0.2), V(sx * 0.27, 0.42, 0.9), V(sx * 0.22, 0.4, 1.26)], 0.018, neon(0x48e8ff), 60));
-    for (const z of [-0.85, 0.85]) { const r = new T.Mesh(new T.TorusGeometry(0.38, 0.06, 12, 40), neon(0x48e8ff)); put(b, r, 0, 0.0, z, 0, Math.PI / 2, 0); const inner = new T.Mesh(new T.TorusGeometry(0.3, 0.035, 8, 36), toon(0x2a2640)); put(b, inner, 0, 0.0, z, 0, Math.PI / 2, 0); put(b, sprite(0x48e8ff, 1.6, 0.4), 0, 0, z);
-      pad(s, 0, -0.32, z, 0.12, 0x48e8ff); }
-    put(b, boxR(0.3, 0.035, 0.03, neon(0xff2a4a), 0.012), 0, 0.42, 1.31); put(b, boxR(0.28, 0.03, 0.03, neon(0xe8f4ff), 0.012), 0, 0.3, -1.3); put(b, sprite(0xe8f4ff, 1.4, 0.6), 0, 0.3, -1.4);
-    const sc = new T.Mesh(new T.SphereGeometry(0.22, 18, 10, 0, TAU, 0, Math.PI / 2), new T.MeshToonMaterial({ color: 0x8fe9ff, transparent: true, opacity: 0.4, depthWrite: false, gradientMap: M.glass.gradientMap })); sc.scale.set(1, 0.6, 1.4); put(b, sc, 0, 0.56, -0.7, -0.25);
-    for (const sx of [-1, 1]) b.add(rod(V(sx * 0.1, 0.55, -0.62), V(sx * 0.3, 0.52, -0.5), 0.02, toon(0x3a3458)));
-    s.drv = fahrer({ pose: 'liegend', suit: 0x16141f, trim: 0x48e8ff, helm: 0x16141f, visor: 0x48e8ff }); s.drv.g.position.set(0, 0.62, 0.28); s.drv.g.scale.setScalar(0.85); b.add(s.drv.g);
-    s.sh.scale.set(1.4, 1, 3.4); return finish(s, { hands: () => [V(-0.36, -0.08, -0.9), V(0.36, -0.08, -0.9)], lean: 1.05, roll: 0.05 }); } },
-  { nr: 24, name: 'Hover-Skateboard', d: 'Aus dem Schwebebrett wird ein Skateboard ohne Lenkstange: Brett mit hochgezogenen Enden, Griffbelag und Grafik, vier Schwebekissen statt Achsen. Fahrer steht quer drauf und balanciert.', build() {
-    const s = shell(true, 0.42), b = s.body, wh = toon(0xf3f0ff), mg = toon(0xff2e9a);
-    const deck = profile([[-0.78, 0.12], [-0.66, 0.02], [-0.5, 0.0], [0.5, 0.0], [0.66, 0.02], [0.78, 0.12], [0.76, 0.15], [0.64, 0.06], [0.5, 0.045], [-0.5, 0.045], [-0.64, 0.06], [-0.76, 0.15]], 0.34, [mg, mg], { bevel: 0.03 }); b.add(deck);
-    const grip = new T.Mesh(new T.PlaneGeometry(0.32, 1.0), toon(0xffffff, { map: tex(64, 256, (x, w, h) => { x.fillStyle = '#1a1826'; x.fillRect(0, 0, w, h); x.fillStyle = '#48e8ff'; x.fillRect(w * 0.42, 0, w * 0.16, h); x.fillStyle = '#ff2e9a'; for (let i = 0; i < 6; i++) x.fillRect(0, h * (0.1 + i * 0.15), w, 3); }) })); put(b, grip, 0, 0.058, 0, -Math.PI / 2); grip.userData.noInk = true;
-    for (const sx of [-1, 1]) put(b, new T.Mesh(new T.BoxGeometry(0.012, 0.02, 1.0), neon(0x48e8ff)), sx * 0.175, 0.02, 0);
-    for (const z of [-0.4, 0.4]) { put(b, boxR(0.28, 0.05, 0.12, toon(0x3a3458), 0.02), 0, -0.04, z); for (const sx of [-1, 1]) pad(s, sx * 0.13, -0.1, z, 0.08, 0xff2e9a); }
-    s.drv = fahrer({ pose: 'stehend', suit: 0x3b2a8f, trim: 0x48e8ff, helm: 0xff2e9a }); s.drv.g.position.set(0, 1.08, 0); s.drv.g.rotation.y = Math.PI / 2; b.add(s.drv.g);
-    s.sh.scale.set(1.2, 1, 2.0);
-    return finish(s, { hands: (t) => [V(-0.5, 0.35 + Math.sin(t * 2) * 0.08, 0.1), V(0.5, 0.38 - Math.sin(t * 2) * 0.08, -0.05)], lean: 0.12, look: () => -Math.PI / 2 * 0.9, roll2: t => Math.sin(t * 2) * 0.06, roll: 0.06 }); } }
+  // ---------- Neu (Kevin, 08.12.2026: „vom rest bin ich enttäuscht. mach die nochmal neu“): je drei Vorschläge statt 47, 37 und 24 ----------
+  { nr: '47 A', name: 'Sky-Kurier', d: 'Kugeliger Kurierjet in Sonnengelb mit marineblauem Bauch, großer Glaskuppel, Triebwerksgondeln unter geraden Flügeln, T-Leitwerk und leuchtenden Winglets.', build() {
+    const s = shell(true, 0.85), b = s.body, ye = toon(0xffc21f), nv = toon(0x1e2a6a);
+    b.add(fuselage([[-1.4, 0.0], [-1.25, 0.24], [-0.8, 0.44], [0.0, 0.5], [0.8, 0.44], [1.3, 0.24], [1.45, 0.08]], 0xffc21f, (x, w, h) => { x.fillStyle = '#1e2a6a'; x.fillRect(0, 0, w * 0.2, h); x.fillRect(w * 0.8, 0, w * 0.2, h); x.fillStyle = '#f3f0ff'; x.fillRect(w * 0.2, 0, w * 0.025, h); x.fillRect(w * 0.775, 0, w * 0.025, h); x.fillStyle = '#1e2a6a'; for (const u of [0.32, 0.68]) for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(w * u, h * (0.42 + i * 0.08), 9, 0, TAU); x.fill(); } }));
+    b.add(wing(sym([[0.3, -0.15], [1.65, 0.0], [1.65, 0.38], [0.3, 0.45]]), 0.08, ye, -0.12));
+    for (const sx of [-1, 1]) { put(b, lathe([[-0.45, 0.13], [-0.35, 0.17], [0.3, 0.16], [0.42, 0.12]], nv), sx * 0.95, -0.28, 0.05); put(b, new T.Mesh(new T.CircleGeometry(0.12, 20), toon(0x2a2640)), sx * 0.95, -0.28, -0.46, 0, Math.PI, 0); nozzle(b, sx * 0.95, -0.28, 0.43, 0.11, 0.1, 0xff8a2a, s.fl);
+      b.add(rod(V(sx * 0.95, -0.15, 0.0), V(sx * 0.95, -0.1, 0.1), 0.05, nv)); put(b, boxR(0.05, 0.36, 0.32, neon(0x48e8ff), 0.02), sx * 1.66, 0.04, 0.2); pad(s, sx * 0.95, -0.48, 0.05, 0.13, 0x48e8ff); }
+    b.add(profile([[0.9, 0.3], [1.25, 1.05], [1.48, 1.05], [1.45, 0.25]], 0.08, [nv, nv], { bevel: 0.03, sharp: true })); b.add(wing(sym([[0.0, 1.05], [0.75, 1.2], [0.75, 1.4], [0.0, 1.42]]), 0.05, ye, 1.02));
+    pad(s, 0, -0.42, -0.95, 0.13, 0x48e8ff);
+    canopy(b, 0.22, -0.62, 0.62, 0.36, 0.44, nv);
+    s.drv = fahrer({ pose: 'sitz', suit: 0x1e2a6a, trim: 0xffc21f, helm: 0xffc21f }); s.drv.g.position.set(0, -0.18, -0.5); s.drv.g.scale.setScalar(0.62); b.add(s.drv.g);
+    s.sh.scale.set(3.6, 1, 3.2); return finish(s, { hands: () => [V(-0.12, 0.32, -0.62), V(0.12, 0.32, -0.62)], lean: 0.05, look: t => Math.sin(t * 0.6) * 0.35 }); } },
+  { nr: '47 B', name: 'Möwe', d: 'Weiß-oranger Flitzer mit Möwenflügeln (erst hoch, dann runter), Schwebekissen an den Flügelspitzen, Triebwerk oben auf dem V-Leitwerk, Fahrer unter einer langen Kanzel.', build() {
+    const s = shell(true, 0.8), b = s.body, wh = toon(0xf3f0ff), or = toon(0xff7a1f);
+    b.add(fuselage([[-1.55, 0.0], [-1.3, 0.2], [-0.6, 0.36], [0.4, 0.36], [1.1, 0.24], [1.3, 0.12]], 0xf3f0ff, (x, w, h) => { x.fillStyle = '#ff7a1f'; x.fillRect(w * 0.38, 0, w * 0.24, h); x.fillStyle = '#2a2640'; x.fillRect(0, h * 0.86, w, h * 0.02); }));
+    for (const sx of [-1, 1]) { const inner = wing([[0, -0.2], [0.85, -0.05], [0.85, 0.35], [0, 0.5]], 0.07, wh, 0); inner.rotation.z = sx * 0.32; inner.scale.x = sx; inner.position.set(sx * 0.2, -0.02, 0); b.add(inner);
+      const outer = wing([[0, -0.05], [0.8, 0.12], [0.8, 0.32], [0, 0.35]], 0.06, or, 0); outer.rotation.z = -sx * 0.32; outer.scale.x = sx; outer.position.set(sx * 0.98, 0.25, 0); b.add(outer);
+      pad(s, sx * 1.75, -0.08, 0.2, 0.15, 0xff9a3a); const vt = profile([[0.75, 0.2], [1.05, 0.72], [1.22, 0.72], [1.28, 0.15]], 0.05, [or, or], { bevel: 0.02, sharp: true }); vt.rotation.z = -sx * 0.6; vt.position.x = sx * 0.05; b.add(vt); }
+    put(b, lathe([[-0.4, 0.15], [-0.3, 0.18], [0.3, 0.16], [0.42, 0.12]], wh), 0, 0.56, 0.75); nozzle(b, 0, 0.56, 1.17, 0.12, 0.1, 0xff8a2a, s.fl); b.add(rod(V(0, 0.3, 0.7), V(0, 0.42, 0.75), 0.06, wh));
+    pad(s, 0, -0.32, -1.0, 0.13, 0xff9a3a); pad(s, 0, -0.34, 0.55, 0.13, 0xff9a3a);
+    canopy(b, 0.16, -0.55, 0.75, 0.25, 0.4, or);
+    s.drv = fahrer({ pose: 'sitz', suit: 0xff7a1f, trim: 0x48e8ff, helm: 0xf3f0ff }); s.drv.g.position.set(0, -0.2, -0.45); s.drv.g.scale.setScalar(0.56); b.add(s.drv.g);
+    s.sh.scale.set(3.8, 1, 3.2); return finish(s, { hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)], lean: 0.06, look: t => Math.sin(t * 0.7) * 0.3 }); } },
+  { nr: '47 C', name: 'Disco-Jet', d: 'Perlrosa Partyjet mit umlaufendem Lichtband, Sternen auf zwei Leitwerken, Pfeilflügeln mit Neonkanten und einem großen Ringtriebwerk am Heck. Kanzel in Magenta getönt.', build() {
+    const s = shell(true, 0.8), b = s.body, pk = toon(0xff8ac8), wh = toon(0xf3f0ff), lights = [];
+    b.add(fuselage([[-1.5, 0.0], [-1.2, 0.2], [-0.5, 0.36], [0.5, 0.38], [1.1, 0.3], [1.3, 0.22]], 0xff8ac8, (x, w, h) => { x.fillStyle = '#f3f0ff'; x.fillRect(0, h * 0.5, w, h * 0.06); x.fillStyle = '#7a2a8a'; for (let i = 0; i < 24; i++) { x.beginPath(); x.arc((i + 0.5) * w / 24, h * 0.53, 5, 0, TAU); x.fill(); } }));
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, m = put(b, new T.Mesh(new T.SphereGeometry(0.035, 8, 6), neon([0xff2e9a, 0x48e8ff, 0xffd21f, 0x46d36b][i % 4])), Math.sin(a) * 0.385, Math.cos(a) * 0.385, 0.2); lights.push(m); }
+    b.add(wing(sym([[0.25, -0.35], [1.4, 0.55], [1.4, 0.75], [0.25, 0.7]]), 0.06, wh, -0.1)); for (const sx of [-1, 1]) put(b, new T.Mesh(new T.BoxGeometry(0.04, 0.04, 1.45), neon(0xff2e9a)), sx * 0.82, -0.08, 0.1, 0, -sx * 0.78, 0);
+    const star = tex(64, 64, (x) => { x.fillStyle = '#ffd21f'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 28, a = i / 10 * TAU - Math.PI / 2; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } x.fill(); });
+    for (const sx of [-1, 1]) { const fin = profile([[0.6, 0.25], [0.95, 0.9], [1.12, 0.9], [1.18, 0.2]], 0.05, [pk, pk], { bevel: 0.02, sharp: true }); fin.position.x = sx * 0.3; fin.rotation.z = -sx * 0.25; b.add(fin); decal(b, star, 0.26, 0.26, sx * (0.3 + 0.12) + sx * 0.04, 0.6, 0.92, sx * Math.PI / 2); }
+    put(b, new T.Mesh(new T.TorusGeometry(0.34, 0.07, 12, 36), wh), 0, 0, 1.28); put(b, new T.Mesh(new T.TorusGeometry(0.27, 0.03, 8, 36), neon(0x48e8ff)), 0, 0, 1.33); nozzle(b, 0, 0, 1.32, 0.24, 0.1, 0xff4fb8, s.fl);
+    pad(s, 0, -0.34, -0.95, 0.13, 0xff4fb8); pad(s, -0.7, -0.2, 0.45, 0.16, 0xff4fb8); pad(s, 0.7, -0.2, 0.45, 0.16, 0xff4fb8);
+    const can = canopy(b, 0.2, -0.5, 0.6, 0.27, 0.4, wh); can.material.color.set(0xff6ad8);
+    s.drv = fahrer({ pose: 'sitz', suit: 0x7a2a8a, trim: 0x48e8ff, helm: 0xff8ac8 }); s.drv.g.position.set(0, -0.18, -0.38); s.drv.g.scale.setScalar(0.56); b.add(s.drv.g);
+    s.sh.scale.set(3.2, 1, 3.4); return finish(s, { hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)], lean: 0.05, look: t => Math.sin(t * 0.8) * 0.3, anim: (t) => lights.forEach((m, i) => m.visible = Math.sin(t * 8 + i) > -0.3) }); } },
+
+  { nr: '37 A', name: 'Neon-Sprinter', d: 'Rennmaschine in Weiß und Rot mit Vollverkleidung, getönter Scheibe und Startnummer 37; statt Rädern zwei senkrechte Leuchtringe mit Speichen aus Licht. Fahrer sitzt sportlich geduckt.', build() {
+    const s = shell(true, 0.42), b = s.body, wh = toon(0xf3f0ff), rd = toon(0xe3192b);
+    b.add(profile([[-1.05, 0.28], [-0.95, 0.5], [-0.7, 0.72], [-0.45, 0.78], [-0.25, 0.6], [0.0, 0.5], [0.25, 0.32], [0.1, 0.08], [-0.5, 0.06], [-0.85, 0.12]], 0.5, [toonLivery(0xf3f0ff, [-1.1, 0.3, 0.0, 0.9], (x, P, sc, w, h) => { const a = P(-1.1, 0.42), c = P(0.3, 0.3); x.fillStyle = '#e3192b'; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(c[0], c[1]); x.lineTo(c[0], c[1] + 0.12 * sc); x.lineTo(a[0], a[1] + 0.12 * sc); x.fill(); }), wh], { bevel: 0.16 }));
+    b.add(profile([[-0.2, 0.58], [-0.1, 0.72], [0.15, 0.74], [0.3, 0.62], [0.2, 0.5]], 0.36, [rd, rd], { bevel: 0.1 }));
+    b.add(profile([[0.3, 0.56], [0.32, 0.66], [0.62, 0.66], [0.66, 0.56]], 0.28, [toon(0x1a1826), toon(0x1a1826)], { bevel: 0.07 }));
+    b.add(profile([[0.6, 0.5], [0.62, 0.66], [0.95, 0.84], [1.05, 0.78], [0.9, 0.5]], 0.3, [rd, rd], { bevel: 0.08 }));
+    b.add(profile([[-0.72, 0.74], [-0.62, 0.92], [-0.44, 0.9], [-0.48, 0.76]], 0.34, [glass(0x223344), glass(0x223344)], { bevel: 0.02 }));
+    const n37 = tex(128, 96, (x, w, h) => { x.fillStyle = '#f3f0ff'; x.beginPath(); x.ellipse(64, 48, 58, 42, 0, 0, TAU); x.fill(); x.fillStyle = '#e3192b'; x.font = '900 60px system-ui'; x.textAlign = 'center'; x.fillText('37', 64, 70); });
+    for (const sx of [-1, 1]) decal(b, n37, 0.3, 0.22, sx * 0.3, 0.4, -0.45, sx * Math.PI / 2);
+    for (const z of [-0.95, 0.85]) ringWheel(s, z, 0.36, 0x48e8ff);
+    for (const sx of [-1, 1]) { b.add(rod(V(sx * 0.1, 0.0, -0.95), V(sx * 0.12, 0.6, -0.62), 0.03, toon(0xd8dce4))); b.add(pipe([V(sx * 0.12, 0.2, 0.0), V(sx * 0.14, 0.05, 0.5), V(sx * 0.1, 0.0, 0.85)], 0.035, toon(0x2a2640), 12)); b.add(rod(V(sx * 0.12, 0.62, -0.6), V(sx * 0.3, 0.6, -0.5), 0.02, toon(0x2a2640))); }
+    put(b, boxR(0.12, 0.05, 0.04, neon(0xe8f4ff), 0.015), 0, 0.55, -1.08); put(b, sprite(0xe8f4ff, 1.2, 0.6), 0, 0.55, -1.15); put(b, boxR(0.16, 0.04, 0.03, neon(0xff2a4a), 0.012), 0, 0.78, 1.05);
+    s.drv = fahrer({ pose: 'reiten', suit: 0xe3192b, trim: 0xf3f0ff, helm: 0xf3f0ff, visor: 0x2a2640 }); s.drv.g.position.set(0, 0.74, 0.42); s.drv.g.scale.setScalar(0.85); b.add(s.drv.g);
+    s.sh.scale.set(1.3, 1, 2.8); return finish(s, { hands: () => [V(-0.35, -0.16, -1.1), V(0.35, -0.16, -1.1)], lean: 0.85, roll: 0.04 }); } },
+  { nr: '37 B', name: 'Scheibengleiter', d: 'Schlankes Schwebemotorrad in Türkis und Weiß: vorn und hinten liegen flache Leuchtscheiben waagerecht unter Gabel und Schwinge, darüber Tank, Sitzbank und Lenker zum Festhalten.', build() {
+    const s = shell(true, 0.5), b = s.body, tq = toon(0x12c9b5), wh = toon(0xf3f0ff);
+    b.add(profile([[-0.75, 0.42], [-0.6, 0.66], [-0.2, 0.72], [0.05, 0.62], [0.05, 0.4], [-0.4, 0.3]], 0.42, [tq, tq], { bevel: 0.14 }));
+    b.add(profile([[0.0, 0.52], [0.05, 0.62], [0.6, 0.62], [0.95, 0.72], [1.0, 0.62], [0.7, 0.5]], 0.32, [wh, wh], { bevel: 0.08 }));
+    b.add(profile([[-0.3, 0.2], [0.3, 0.18], [0.5, 0.36], [-0.2, 0.42]], 0.34, [toon(0x2a2640), toon(0x2a2640)], { bevel: 0.06 }));
+    for (let i = 0; i < 4; i++) put(b, boxR(0.38, 0.02, 0.36, toon(0x5a5e6a), 0.006), 0, 0.22 + i * 0.05, 0.1);
+    const disc = (z, y, r) => { put(b, new T.Mesh(new T.CylinderGeometry(r, r * 1.05, 0.1, 40), toon(0xf3f0ff)), 0, y, z); put(b, new T.Mesh(new T.TorusGeometry(r * 1.02, 0.035, 8, 48), neon(0x48e8ff)), 0, y - 0.03, z, Math.PI / 2); pad(s, 0, y - 0.08, z, r * 0.5, 0x48e8ff); put(b, sprite(0x48e8ff, r * 4, 0.35), 0, y - 0.06, z); };
+    disc(-1.0, -0.05, 0.36); disc(0.95, -0.05, 0.4);
+    for (const sx of [-1, 1]) { b.add(rod(V(sx * 0.1, 0.0, -1.0), V(sx * 0.1, 0.75, -0.7), 0.028, toon(0xd8dce4))); b.add(pipe([V(sx * 0.12, 0.3, 0.2), V(sx * 0.14, 0.12, 0.6), V(sx * 0.1, 0.0, 0.95)], 0.03, tq, 12)); }
+    b.add(pipe([V(-0.42, 0.86, -0.6), V(-0.2, 0.82, -0.7), V(0.2, 0.82, -0.7), V(0.42, 0.86, -0.6)], 0.022, toon(0x2a2640), 20));
+    put(b, headlampToon(0.09), 0, 0.62, -0.88); put(b, boxR(0.14, 0.04, 0.03, neon(0xff2a4a), 0.012), 0, 0.68, 1.02);
+    s.drv = fahrer({ pose: 'reiten', suit: 0x2a2640, trim: 0x12c9b5, helm: 0x12c9b5 }); s.drv.g.position.set(0, 0.76, 0.35); s.drv.g.scale.setScalar(0.85); b.add(s.drv.g);
+    s.sh.scale.set(1.4, 1, 3.0); return finish(s, { hands: () => [V(-0.5, 0.08, -1.12), V(0.5, 0.08, -1.12)], lean: 0.55, roll: 0.04 }); } },
+  { nr: '37 C', name: 'Turbo-Chopper', d: 'Schwebe-Chopper in Candy-Violett mit Flammen auf dem Tropfentank, langer Chrom-Gabel bis zum vorderen Leuchtring, Hochlenker, Sissybar und zwei Chromrohren, aus denen Flammen schlagen.', build() {
+    const s = shell(true, 0.48), b = s.body, pu = toon(0x8a2ab8), ch = toon(0xd8dce4);
+    b.add(profile([[-0.55, 0.52], [-0.45, 0.68], [-0.15, 0.72], [0.08, 0.62], [0.05, 0.5], [-0.3, 0.46]], 0.34, [toonLivery(0x8a2ab8, [-0.6, 0.1, 0.4, 0.8], (x, P, sc, w, h) => { x.fillStyle = '#ff8a1f'; for (let i = 0; i < 4; i++) { const [a, c] = P(-0.55 + i * 0.03, 0.6); x.beginPath(); x.moveTo(a, c); x.bezierCurveTo(a + 40, c - 30 - i * 6, a + 90, c + 10, a + 150 + i * 10, c - 10); x.bezierCurveTo(a + 90, c + 26, a + 40, c + 16, a, c + 14); x.fill(); } }), pu], { bevel: 0.12 }));
+    b.add(profile([[0.05, 0.4], [0.1, 0.5], [0.4, 0.48], [0.55, 0.56], [0.6, 0.48], [0.3, 0.38]], 0.32, [toon(0x1a1218), toon(0x1a1218)], { bevel: 0.08 }));
+    b.add(profile([[-0.4, 0.1], [0.3, 0.1], [0.35, 0.4], [-0.35, 0.44]], 0.3, [ch, ch], { bevel: 0.06 }));
+    for (const [a, z] of [[-0.45, -0.18], [0.45, 0.1]]) { const c = new T.Group(); c.position.set(0, 0.42, z); c.rotation.x = a; for (let i = 0; i < 6; i++) put(c, new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 0.025, 20), ch), 0, i * 0.045, 0); put(c, boxR(0.18, 0.06, 0.18, ch, 0.02), 0, 0.3, 0); b.add(c); }
+    ringWheel(s, -1.3, 0.34, 0xff4fd8); ringWheel(s, 0.85, 0.38, 0xff4fd8);
+    for (const sx of [-1, 1]) { b.add(rod(V(sx * 0.1, 0.0, -1.3), V(sx * 0.09, 0.8, -0.62), 0.025, ch)); b.add(pipe([V(sx * 0.12, 0.3, 0.1), V(sx * 0.14, 0.05, 0.5), V(sx * 0.1, 0.0, 0.85)], 0.03, pu, 12));
+      b.add(pipe([V(sx * 0.12, 0.35, -0.2), V(sx * 0.2, 0.2, 0.2), V(sx * 0.22, 0.28, 0.9)], 0.035, ch, 20)); nozzle(b, sx * 0.22, 0.3, 1.05, 0.05, 0.15, 0xff8a2a, s.fl); }
+    b.add(pipe([V(-0.42, 0.95, -0.42), V(-0.34, 1.32, -0.55), V(-0.12, 0.9, -0.62), V(0.12, 0.9, -0.62), V(0.34, 1.32, -0.55), V(0.42, 0.95, -0.42)], 0.02, ch, 40));
+    b.add(pipe([V(-0.15, 0.5, 0.55), V(-0.14, 1.15, 0.6), V(0, 1.22, 0.6), V(0.14, 1.15, 0.6), V(0.15, 0.5, 0.55)], 0.02, ch, 30)); put(b, headlampToon(0.1), 0, 0.7, -0.78);
+    s.drv = fahrer({ pose: 'reiten', suit: 0x1a1218, trim: 0xff8a1f, helm: 0x8a2ab8 }); s.drv.g.position.set(0, 0.6, 0.28); s.drv.g.scale.setScalar(0.85); b.add(s.drv.g);
+    s.sh.scale.set(1.4, 1, 3.2); return finish(s, { hands: () => [V(-0.5, 0.42, -0.78), V(0.5, 0.42, -0.78)], lean: -0.08, look: t => Math.sin(t * 0.6) * 0.25 }); } },
+
+  { nr: '24 A', name: 'Hoverdeck', d: 'Langes Brett mit hochgezogenen Enden, Griffband mit Neonstreifen, bunte Unterseite, vier Leuchtkissen statt Achsen und zwei kleine Düsen am Heck. Fahrer steht quer, Knie gebeugt, Arme zum Ausbalancieren.', build() {
+    const s = shell(true, 0.38), b = s.body; skate(s, { len: 1.7, col: 0xff2e9a, glow: 0xff2e9a, under: ['#ff2e9a', '#ffd21f', '#48e8ff'] });
+    for (const sx of [-1, 1]) { put(b, lathe([[-0.18, 0.05], [0.0, 0.07], [0.08, 0.06]], toon(0x3a3458)), sx * 0.1, -0.02, 0.86); nozzle(b, sx * 0.1, -0.02, 0.94, 0.05, 0.05, 0xff8a2a, s.fl); }
+    return rider(s, 0x3b2a8f, 0x48e8ff, 0xff2e9a); } },
+  { nr: '24 B', name: 'Surfgleiter', d: 'Ein schwebendes Surfbrett: spitze Nase, Finne hinten, Wellenmuster in Türkis und Weiß; darunter ein langes Leuchtkissen wie eine Welle aus Licht. Fahrer in Surfer-Haltung.', build() {
+    const s = shell(true, 0.42), b = s.body, wh = toon(0xf3f0ff);
+    const sh = new T.Shape(); sh.moveTo(0, -1.0); sh.bezierCurveTo(0.28, -0.6, 0.32, 0.3, 0.2, 0.85); sh.lineTo(-0.2, 0.85); sh.bezierCurveTo(-0.32, 0.3, -0.28, -0.6, 0, -1.0);
+    const geo = new T.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 4, curveSegments: 24 }); geo.rotateX(Math.PI / 2);
+    const wave = tex(256, 256, (x, w, h) => { x.fillStyle = '#f3f0ff'; x.fillRect(0, 0, w, h); x.fillStyle = '#12c9b5'; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(0, h * (0.2 + i * 0.16)); for (let k = 0; k <= 8; k++) x.quadraticCurveTo(k * w / 8 - w / 16, h * (0.2 + i * 0.16) - 14, k * w / 8, h * (0.2 + i * 0.16)); x.lineTo(w, h * (0.26 + i * 0.16)); x.lineTo(0, h * (0.26 + i * 0.16)); x.fill(); } }); wave.wrapS = wave.wrapT = T.RepeatWrapping; wave.repeat.set(1.5, 1.5);
+    const board = new T.Mesh(geo, toon(0xffffff, { map: wave })); board.position.y = 0.06; b.add(board);
+    b.add(profile([[0.55, 0.0], [0.62, -0.2], [0.78, -0.22], [0.8, 0.0]], 0.03, [toon(0x12c9b5), toon(0x12c9b5)], { bevel: 0.01 }));
+    const glowWave = new T.Mesh(new T.SphereGeometry(1, 24, 12), basic(0x48e8ff, { transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending, fog: false })); glowWave.scale.set(0.22, 0.05, 0.8); glowWave.position.y = -0.04; b.add(glowWave);
+    for (const z of [-0.5, 0.0, 0.5]) pad(s, 0, -0.03, z, 0.09, 0x48e8ff);
+    return rider(s, 0x12c9b5, 0xffd21f, 0xf3f0ff, 0.0); } },
+  { nr: '24 C', name: 'Jetboard', d: 'Kurzes Carbon-Brett mit zwei seitlichen Turbinen an Auslegern, orangefarbene Kanten, Leuchtkissen unter den Turbinen. Fahrer steht tief in den Knien wie beim Snowboarden.', build() {
+    const s = shell(true, 0.45), b = s.body; skate(s, { len: 1.35, col: 0x2a2a30, glow: 0xff7a1f, under: ['#ff7a1f', '#2a2a30'], pads: false });
+    for (const sx of [-1, 1]) { b.add(rod(V(sx * 0.16, 0.0, 0.0), V(sx * 0.38, -0.02, 0.0), 0.03, toon(0x3a3458))); put(b, lathe([[-0.3, 0.09], [-0.2, 0.12], [0.2, 0.12], [0.28, 0.08]], toon(0xff7a1f)), sx * 0.45, -0.03, 0.0); put(b, new T.Mesh(new T.CircleGeometry(0.09, 18), toon(0x2a2640)), sx * 0.45, -0.03, -0.31, 0, Math.PI, 0); nozzle(b, sx * 0.45, -0.03, 0.28, 0.08, 0.06, 0xff8a2a, s.fl); pad(s, sx * 0.45, -0.16, 0.0, 0.1, 0xff7a1f); }
+    return rider(s, 0x2a2a30, 0xff7a1f, 0xff7a1f, 0.1); } }
+
 ];
