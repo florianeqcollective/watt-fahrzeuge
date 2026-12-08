@@ -38,6 +38,9 @@ Bezug: Idee I-04 und I-06 der [Ideenkiste](../docs/req42/05-ideenkiste.md), Ents
 ## Achterbahnzug-Entwürfe (Labor)
 Ordner: [`public/labor/achterbahn-entwuerfe/`](../public/labor/achterbahn-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen für den Zug, gegen den man auf Yas Marina sprintet: angelehnt an einen roten Formel-1-Rennwagen, futuristisch, ohne Herstellerlogos. Eine Datei, ohne Ton.
 
+## Neue Fahrzeuge und Avatare (Labor)
+Ordner: [`public/labor/fahrzeuge-neu/`](../public/labor/fahrzeuge-neu/), nicht auf der Stage verlinkt (Wunsch Kevin, 08.12.2026). 12 Fahrzeuge in 3D im Spielstil, je klassisch und futuristisch: Motorroller (Dolce, Neon-Roller), Stehroller (Kickflitzer, Hoverboard-Roller), Motorrad (Café Racer, Lichtrad), Düsenjet (Propellerflitzer, Düsenpfeil), dazu Seifenkiste, Oldtimer-Rennwagen, Mondbuggy und Kugelkapsel. Jedes fährt mit seinem Standard-Avatar die Strecke entlang, die Kamera kreist. Darunter 8 Avatare auf einem Podest mit Gesten (Winken, Daumen hoch, Sturm abwehren, Jubeln). Die Avatare sind Gliederfiguren (`avatare.js`), die sitzen, liegen, stehen und treten können; `?ang=2.5` hält die Kamera für Standbilder fest. Talente und Schwächen stehen nur in den Texten, im Spiel ist nichts davon eingebaut.
+
 ## Sturm-Entwürfe (Labor)
 Ordner: [`public/labor/sturm-entwuerfe/`](../public/labor/sturm-entwuerfe/), nicht auf der Stage verlinkt (Wunsch Kevin, 07.12.2026). Zehn animierte 2D-Vorschauen, wie der Gegenwind-Sturm für den Getroffenen aussehen könnte (Blick von hinten aufs eigene Fahrzeug, Wolke kommt entgegen). Eine Datei, ohne Ton, ohne three.js. Zur Auswahl eines Stils für das 3D-Rennen.
 
