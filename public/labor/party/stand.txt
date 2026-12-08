@@ -1,1 +1,1 @@
-Stand 08.12.2026, 20:50: Version 0.29.0, Rennstreifen, Startnummern, Fahrzeugzustand, Augen und Polster am Fahrer.
+Stand 08.12.2026, 21:20: Version 0.30.0, Farbpipeline (sRGB und Filmkurve) als Grundlage für realistischere Welten.
