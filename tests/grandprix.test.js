@@ -5,7 +5,7 @@ const gp = gpById('sonntag');
 const res = (...names) => names.map((name, i) => ({ name, place: i + 1, points: [10, 7, 5, 4][i] }));
 
 describe('Grand Prix', () => {
-  it('hat vier Strecken je Serie, die erste ist die Sonntagsfahrt', () => {
+  it('hat vier Strecken je Serie, die erste ist der Grand Prix der Gelassenheit', () => {
     expect(GRANDS_PRIX[0].id).toBe('sonntag');
     GRANDS_PRIX.forEach(g => expect(g.tracks).toHaveLength(4));
     expect(gp.tracks).toEqual(['lake', 'tulips', 'vineyard', 'forest']);

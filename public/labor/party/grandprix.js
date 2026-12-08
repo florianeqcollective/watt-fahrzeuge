@@ -2,7 +2,7 @@
 // Reine Logik ohne Browser (Tests in tests/grandprix.test.js). Die Punkte je Rennen kommen aus race.js (POINTS in config.js).
 
 export const GRANDS_PRIX = [
-  { id: 'sonntag', name: 'Grand Prix der Sonntagsfahrt', short: 'Sonntagsfahrt', wild: 1, color: '#6fd39a',
+  { id: 'sonntag', name: 'Grand Prix der Gelassenheit', short: 'Gelassenheit', // Namen von Kevin, 08.12.2026 (vorher „Sonntagsfahrt“) wild: 1, color: '#6fd39a',
     motto: 'Einrollen, Landschaft genießen, niemand ärgert dich.',
     tracks: ['lake', 'tulips', 'vineyard', 'forest'] }
 ];
