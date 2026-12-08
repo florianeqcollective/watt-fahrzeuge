@@ -1,5 +1,6 @@
 // Hauptprogramm: Szene, Spielschleife, Verbindung der Teile. Logik läuft in festen Schritten (race.js), gezeichnet wird danach.
 import './look.js';   // Farbpipeline, muss zuerst geladen werden
+import { createBloom } from './bloom.js';
 import { createUmwelt } from './umwelt.js';
 import { initShadows, setShadows, markReceivers, markCasters, followSun } from './shadows.js';
 import { Rig } from './rig.js';
@@ -80,6 +81,7 @@ const S = loadSettings();
 // ---------- Szene ----------
 const canvas = document.getElementById('gl');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+const bloom = createBloom(renderer);
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(62, 1, 0.3, 900);
 const hemi = new T.HemisphereLight(0xffffff, 0x444466, 1); scene.add(hemi);
@@ -323,7 +325,7 @@ function frame(ts) {
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);
-  renderer.render(scene, camera);
+  if (bloom && S.quality !== 'low') bloom.render(scene, camera); else renderer.render(scene, camera);
   hud.swing(dt, player, hacc);
   hud.update(race, player, cam, r => {
     const rg = rigs[r.id]; if (!rg || !rg.root.visible) return null; const v = rg.root.position.clone(); v.y += 2.7; const d = camera.position.distanceTo(v); if (d > 150 || d < 9) return null; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1.1) return null;
