@@ -82,7 +82,7 @@ export function createUmwelt(ctx) {
     // Licht
     dir.copy(fixed ? lightDir(startPhase(startNight)) : lightDir(t)); SUN_OFFSET.copy(dir).multiplyScalar(140);
     hemi.intensity = (D.hemiI + (N.hemiI - D.hemiI) * f) * fx.hemi; hemi.color.copy(D.hemiC).lerp(N.hemiC, f); hemi.groundColor.copy(D.hemiG).lerp(N.hemiG, f);
-    sun.intensity = (D.sunI + (N.sunI - D.sunI) * f) * fx.sun * (1 - 0.55 * (1 - sstep(-0.05, 0.12, e)) * (fixed ? 0 : 1));
+    sun.intensity = (D.sunI + (N.sunI - D.sunI) * f) * fx.sun * (1 - 0.2 * (1 - sstep(-0.05, 0.12, e)) * (fixed ? 0 : 1));
     sun.color.copy(D.sunC).lerp(N.sunC, f).lerp(orange, 0.5 * glow).lerp(grey, 0.5 * fx.overcast);
     // Dunst
     if (scene.fog) {
