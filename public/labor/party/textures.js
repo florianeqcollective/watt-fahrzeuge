@@ -88,3 +88,20 @@ export function tireSkin(spin, R, w) {
     }
   });
 }
+
+// Lack mit Glanz (Stage 0.23.0, Wunsch Flo 08.12.2026, 18:00: Qualität wie in der Videovorlage, alles generiert): wandelt die Toon-Materialien einer Karosserie
+// in glänzende Materialien um (Lichtreflex auf Lack und Metall, dunkle Teile matter). Gleiche Quellmaterialien bleiben gemeinsam genutzt.
+export function gloss(root) {
+  const mc = gloss.mc || (gloss.mc = new Map());
+  root.traverse(o => {
+    const m = o.material; if (!o.isMesh || !m || m.type !== 'MeshToonMaterial') return;
+    let p = mc.get(m);
+    if (!p) {
+      const dark = (m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11) < 0.12;
+      p = new T.MeshPhongMaterial({ color: m.color, emissive: m.emissive, map: m.map || null, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite,
+        shininess: dark ? 22 : 70, specular: new T.Color(dark ? 0x1c1c24 : 0x666666) });
+      mc.set(m, p);
+    }
+    o.material = p;
+  });
+}
