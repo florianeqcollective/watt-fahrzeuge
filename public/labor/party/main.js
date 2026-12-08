@@ -1,4 +1,5 @@
 // Hauptprogramm: Szene, Spielschleife, Verbindung der Teile. Logik läuft in festen Schritten (race.js), gezeichnet wird danach.
+import { initShadows, setShadows, markReceivers, markCasters, followSun } from './shadows.js';
 import { Rig } from './rig.js';
 import { VEH } from './vehicles.js';
 import { TRACKS, buildTrack } from './tracks.js';
@@ -81,6 +82,7 @@ const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(62, 1, 0.3, 900);
 const hemi = new T.HemisphereLight(0xffffff, 0x444466, 1); scene.add(hemi);
 const sun = new T.DirectionalLight(0xffffff, 1); sun.position.set(60, 120, 40); scene.add(sun);
+initShadows(renderer, sun, scene);
 function pr() { const d = window.devicePixelRatio || 1; return S.quality === 'low' ? Math.min(d, 0.8) : S.quality === 'high' ? Math.min(d, 2) : Math.min(d, 1.4); }
 function resize() { renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); document.getElementById('hud').style.setProperty('--us', S.hudScale || 1); }
 addEventListener('resize', resize); resize();
@@ -186,7 +188,7 @@ function startRace(lobby, ti) {
   stopRace();
   const track = getTrack(ti), def = track.def;
   const night = S.night == null ? def.defaultNight : S.night;
-  track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group);
+  track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group); setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
   race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
   lobby.members.forEach((m, i) => {
@@ -194,7 +196,7 @@ function startRace(lobby, ti) {
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
     const r = race.add(new Racer({ id: 'r' + i, name: m.name, isPlayer: !!m.you, vi: m.veh, color: m.color, num: i + 1, type, ftp: type.ftp, remote: !!m.remote })); r.netId = m.netId || null;
     const rig = new Rig(m.veh, { color: hex(m.color), number: i + 1, soft: S.soft != null ? S.soft : 0.15, lines: !!m.you });
-    rig.bumpAt = track.bumpAt; scene.add(rig.root); rigs[r.id] = rig; r.latPrev = 0;
+    rig.bumpAt = track.bumpAt; scene.add(rig.root); markCasters(rig.root); rigs[r.id] = rig; r.latPrev = 0;
     if (m.you) player = r;
   });
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
@@ -312,6 +314,7 @@ function frame(ts) {
   const k = race.t < 0 ? 1 : 1 - Math.exp(-dt * 9);
   camera.position.x += (tx - camera.position.x) * (cam.init && cam.x ? k : 1); camera.position.z += (tz - camera.position.z) * (cam.init && cam.x ? k : 1); cam.x = 1;
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
+  followSun(sun, rp.position);
   camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
