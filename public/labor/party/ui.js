@@ -1,5 +1,6 @@
 // Spiel-HUD im Stil klassischer Kart-Spiele, aber als „hängende Schilder“: sie schwingen und drehen sich leicht um die eigene Achse.
 import { zoneOf, ZCOL, GOALS } from './config.js';
+import { engineFor, curveAt } from './engine.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 class Sp { constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; } step(t, dt) { this.v += ((t - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
 const $ = (id) => document.getElementById(id);
@@ -14,7 +15,7 @@ export class Hud {
 <div class="hang" id="sRank"><div class="sign"><h4>Rangliste</h4><div id="rkRows"></div></div></div>
 <div class="hang" id="sLap"><div class="sign dark"><h4>Runde</h4><div class="big" id="lapN">1/4</div><div class="mini"><span id="timeN">0:00.0</span><span id="leftN"></span></div></div></div>
 <div class="hang" id="sMap"><div class="sign dark"><h4 id="mapT">Strecke</h4><canvas id="mapC" width="360" height="340" style="display:block;width:calc(180px*var(--u));height:calc(170px*var(--u))"></canvas></div></div>
-<div class="hang" id="sPow"><div class="sign"><h4>Deine Leistung</h4><div class="pw"><div class="big" id="pW">0<small>W</small></div><div class="zone" id="pZ">Z1</div></div><div class="meter"><i id="pBar"></i></div><div class="mini"><span id="pC">0 rpm</span><span id="pN">0 Nm</span><span id="pG">Gang 1</span></div><div class="mini"><span id="pK">0 km/h</span><span id="pF">100 % W'</span></div></div></div>
+<div class="hang" id="sPow"><div class="sign"><h4>Deine Leistung</h4><div class="pw"><div class="big" id="pW">0<small>W</small></div><div class="zone" id="pZ">Z1</div></div><div class="meter"><i id="pBar"></i></div><div class="mini"><span id="pC">0 rpm</span><span id="pN">0 Nm</span><span id="pG">Gang 1</span></div><div class="mini"><span id="pK">0 km/h</span><span id="pF">100 % W'</span></div><canvas id="engC" width="300" height="104" style="display:block;margin-top:calc(6px*var(--u));width:calc(190px*var(--u));height:calc(66px*var(--u))"></canvas></div></div>
 <div class="hang" id="sGoal"><div class="sign dark"><h4 id="gT">Aufgaben</h4><div id="gBody"></div></div></div>
 <div class="hang" id="sFeed"><div class="sign"><h4>Rennen</h4><div class="feed" id="feed"></div></div></div>
 <div class="cd" id="cd"></div>
@@ -90,6 +91,7 @@ export class Hud {
     this.set('pW', 'innerHTML', Math.round(o.watts) + '<small>W</small>'); const pz = $('pZ'); this.setT(pz, 'Z' + z); pz.style.background = ZCOL[z];
     const bar = $('pBar'); bar.style.width = clamp(o.r / 2, 0, 1) * 100 + '%'; bar.style.background = ZCOL[z];
     this.setT($('pC'), Math.round(o.cad) + ' rpm'); this.setT($('pN'), o.torque.toFixed(0) + ' Nm'); { const gr = Math.round((p.grade || 0) * 100); this.setT($('pG'), (o.gear ? 'Gang ' + o.gear : 'Trainer') + ' · ' + (gr > 0 ? '+' : '') + gr + ' %'); }
+    this.drawEngine(p, o);
     this.setT($('pK'), Math.round(p.v * 3.6) + ' km/h'); this.setT($('pF'), Math.round(o.wbal * 100) + ' % W\'');
     // Aufgaben
     this.goalSign(race, p);
@@ -97,6 +99,19 @@ export class Hud {
     if (project) race.R.forEach(r => { const d = this.tagEls[r.id]; if (!d) return; const q = project(r); if (!q) { d.style.display = 'none'; return; } d.style.display = 'block'; d.style.left = q.x + 'px'; d.style.top = q.y + 'px'; d.style.opacity = q.o; d.style.transform = 'translate(-50%,-100%) scale(' + q.sc.toFixed(2) + ')'; const t = d.lastChild; this.setT(t, fxIco(r)); });
   }
   setT(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
+  // Motorkennlinie (Stage 0.19.0): Wirkungsgrad über der Drehzahl, mit Markierung für den besten Punkt (verschiebt sich am Berg) und deiner aktuellen Drehzahl
+  drawEngine(p, o) {
+    const cv = $('engC'); if (!cv) return; const c = cv.getContext('2d'), W = 300, H = 104, eng = engineFor(p.veh.id), cu = curveAt(eng, o.cad, p.grade || 0, p.fx);
+    const x0 = 34, x1 = 130, X = rpm => 8 + (rpm - x0) / (x1 - x0) * (W - 16), yMin = 0.62, yMax = 1.2, Y = e => 12 + (1 - (e - yMin) / (yMax - yMin)) * (H - 34);
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(27,18,64,.07)'; c.fillRect(X(cu.peak - cu.w * 0.55), 6, X(cu.peak + cu.w * 0.55) - X(cu.peak - cu.w * 0.55), H - 22);   // grünes Fenster um den besten Punkt
+    c.strokeStyle = '#1b1240'; c.lineWidth = 3; c.beginPath(); for (let r = x0; r <= x1; r += 2) { const e = curveAt(eng, r, p.grade || 0, p.fx).eta; r === x0 ? c.moveTo(X(r), Y(e)) : c.lineTo(X(r), Y(e)); } c.stroke();
+    c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = '#e0742b'; c.beginPath(); c.moveTo(X(cu.peak), 6); c.lineTo(X(cu.peak), H - 16); c.stroke(); c.setLineDash([]);
+    const rp = clamp(o.cad, x0, x1), e = cu.eta, col = e > 0.93 ? '#2fb457' : e > 0.82 ? '#e6a400' : '#d6312b';
+    if (o.cad > 20) { c.fillStyle = col; c.strokeStyle = '#1b1240'; c.lineWidth = 3; c.beginPath(); c.arc(X(rp), Y(e), 8, 0, 6.3); c.fill(); c.stroke(); }
+    c.fillStyle = '#1b1240'; c.font = '800 17px sans-serif'; c.textAlign = 'left'; c.fillText('Motor ' + Math.round(e * 100) + ' %', 6, H - 3);
+    c.textAlign = 'right'; const d = o.cad - cu.peak; c.fillText(o.cad > 20 ? (Math.abs(d) < 5 ? 'passt' : d < 0 ? 'mehr Drehzahl' : 'weniger Drehzahl') : 'Optimum ' + Math.round(cu.peak) + ' rpm', W - 6, H - 3); c.textAlign = 'left';
+  }
   goalSign(race, p) {
     const body = $('gBody'); let key = '', html = '';
     const g = p.goal, of = p.offer;
