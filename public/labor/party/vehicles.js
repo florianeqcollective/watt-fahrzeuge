@@ -18,7 +18,21 @@ export function inked(parent, mesh, k) {
   o.scale.copy(mesh.scale).multiplyScalar(1 + (k == null ? 0.06 : k));
   parent.add(o, mesh); return mesh;
 }
-export const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x || 0, y || 0, z || 0); return b; };
+// Abgerundete Kanten (Stage 0.26.0, Wunsch Flo 08.12.2026, 18:07: glatte, runde Formen wie in der Videovorlage): Eine Box mit 2 Unterteilungen je Achse, deren Kantenpunkte
+// auf einen Radius r um den inneren Kern gezogen werden; die Normalen zeigen vom Kern nach außen und glätten so die Beleuchtung. Der Typ bleibt BoxGeometry.
+export function softBox(w, h, d, rmax) {
+  const g = new T.BoxGeometry(w, h, d, 2, 2, 2), md = Math.min(w, h, d), r = Math.min(rmax == null ? 0.1 : rmax, md * 0.3);
+  if (md < 0.1 || r <= 0.004) return new T.BoxGeometry(w, h, d);
+  const P = g.attributes.position, N = g.attributes.normal, hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, q = new T.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    q.set(x - Math.max(-hx, Math.min(hx, x)), y - Math.max(-hy, Math.min(hy, y)), z - Math.max(-hz, Math.min(hz, z)));
+    const l = q.length(); if (l < 1e-6) continue;
+    q.divideScalar(l); P.setXYZ(i, Math.max(-hx, Math.min(hx, x)) + q.x * r, Math.max(-hy, Math.min(hy, y)) + q.y * r, Math.max(-hz, Math.min(hz, z)) + q.z * r); N.setXYZ(i, q.x, q.y, q.z);
+  }
+  return g;
+}
+export const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(softBox(w, h, d), m); b.position.set(x || 0, y || 0, z || 0); return b; };
 export const ball = (r, m, x, y, z, sx, sy, sz) => { const b = new T.Mesh(new T.SphereGeometry(r, 16, 12), m); b.position.set(x || 0, y || 0, z || 0); if (sx) b.scale.set(sx, sy, sz); return b; };
 export const cylZ = (r1, r2, len, m, x, y, z) => { const b = new T.Mesh(new T.CylinderGeometry(r1, r2, len, 12).rotateX(Math.PI / 2), m); b.position.set(x || 0, y || 0, z || 0); return b; };
 export const cylX = (r, len, m, x, y, z) => { const b = new T.Mesh(new T.CylinderGeometry(r, r, len, 14).rotateZ(Math.PI / 2), m); b.position.set(x || 0, y || 0, z || 0); return b; };

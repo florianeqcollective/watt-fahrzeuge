@@ -68,7 +68,7 @@ export function texturize(root, unit) {
     const g2 = gm.clone(), uv = g2.attributes.uv, sc = o.scale;
     if (gm.type === 'BoxGeometry') {
       const p = gm.parameters, W = p.width * sc.x / unit, H = p.height * sc.y / unit, Dp = p.depth * sc.z / unit; const dims = [[Dp, H], [Dp, H], [W, Dp], [W, Dp], [W, H], [W, H]];
-      for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0], uv.getY(k) * dims[f][1]); }
+      const nv = uv.count / 6; for (let f = 0; f < 6; f++) for (let i = 0; i < nv; i++) { const k = f * nv + i; uv.setXY(k, uv.getX(k) * dims[f][0], uv.getY(k) * dims[f][1]); }
     } else { for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2, uv.getY(k) * 2); }
     uv.needsUpdate = true; o.geometry = g2;
     let m = mc.get(o.material); if (!m) { m = o.material.clone(); m.map = map; mc.set(o.material, m); } o.material = m;
