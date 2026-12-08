@@ -5,12 +5,15 @@ import { esc } from './dom.js';
 
 export const trackIdx = id => TRACKS.findIndex(t => t.id === id);
 
-// Karten oberhalb der Einzelrennen
-export function gpCards() {
-  return `<div class="muted" style="margin:4px 0 8px">GRAND PRIX · vier Rennen am Stück, das Finale zählt doppelt</div>
-<div class="grid g2" style="margin-bottom:18px">${GRANDS_PRIX.map(g => `<div class="card gpcard" data-gp="${g.id}" style="cursor:pointer;border-color:${g.color}"><div class="in"><h3 style="color:${g.color}">🏆 ${g.name}</h3><div class="muted" style="font-style:italic">„${g.motto}“</div>
-<ol style="margin:8px 0 0;padding-left:20px">${g.tracks.map((id, k) => `<li>${esc(TRACKS[trackIdx(id)].name)}${k === g.tracks.length - 1 ? ' <span class="tag">Finale ×2</span>' : ''}</li>`).join('')}</ol></div></div>`).join('')}</div>
-<div class="muted" style="margin:4px 0 8px">EINZELRENNEN</div>`;
+// Vorschaubild je Strecke (aus dem Spiel gerendert, liegt in party/img/); fehlt es, bleibt die Fläche dunkel
+export const trackImg = id => new URL('../img/track-' + id + '.jpg', import.meta.url).href;
+
+// Bildkarte des Grand Prix: die Bilder seiner Strecken nebeneinander, darüber Name, Motto und Startknopf. Klick startet den ganzen Grand Prix.
+export function gpBanner(g) {
+  return `<div class="gpband" data-gp="${g.id}" role="button" tabindex="0" style="--gpc:${g.color}" title="Ganzen Grand Prix fahren">
+<div class="gpimgs">${g.tracks.map(id => `<span style="background-image:url('${trackImg(id)}')"></span>`).join('')}</div>
+<div class="gpover"><div class="gptag">GRAND PRIX · ${g.tracks.length} RENNEN · FINALE ×2</div><h3>🏆 ${esc(g.name)}</h3><div class="gpmotto">„${esc(g.motto)}“</div>
+<span class="btn main small gpgo">Ganzen Grand Prix fahren →</span></div></div>`;
 }
 
 // Serie starten: gleiche Lobby, Fahrzeug einmal wählen, dann vier Rennen hintereinander

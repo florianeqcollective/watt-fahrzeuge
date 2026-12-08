@@ -55,6 +55,24 @@ table.res tr.me td{background:rgba(255,210,31,.14)}
 .tcard:hover{transform:rotate(-.8deg) translateY(-3px)}
 .tcard.sel{outline:5px solid var(--yel)}
 .tcard canvas{display:block;width:100%;height:170px;background:#1b1240}
+/* Streckenwahl mit Grand Prix (Stage 0.23.0): Bildkarte je Grand Prix, darunter seine Strecken */
+.g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.gpsec{margin:18px 0 26px}
+.sech{font-size:22px;text-transform:uppercase;color:var(--yel);text-shadow:2px 2px 0 var(--ink);margin:0 0 10px}
+.sech2{margin:12px 0 8px;letter-spacing:2px}
+.gpband{position:relative;height:clamp(180px,24vw,260px);border:4px solid var(--ink);border-radius:18px;overflow:hidden;cursor:pointer;box-shadow:6px 6px 0 var(--ink),inset 0 0 0 3px var(--gpc);transition:transform .12s}
+.gpband:hover,.gpband:focus{transform:translate(-2px,-3px) rotate(-.4deg);outline:none;box-shadow:9px 9px 0 var(--ink),inset 0 0 0 3px var(--gpc)}
+.gpimgs{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.gpimgs span{background-size:cover;background-position:center;border-right:3px solid var(--ink)}
+.gpimgs span:last-child{border-right:0}
+.gpover{position:absolute;inset:0;padding:16px 20px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;background:linear-gradient(180deg,rgba(7,3,15,0) 25%,rgba(7,3,15,.82) 100%)}
+.gpover h3{font-size:clamp(22px,3vw,34px);text-transform:uppercase;color:var(--gpc);text-shadow:3px 3px 0 var(--ink);margin:0}
+.gptag{font-weight:900;font-size:12px;letter-spacing:2px;color:var(--paper);opacity:.9}
+.gpmotto{font-style:italic;color:var(--paper)}
+.gpgo{align-self:flex-start;margin-top:6px;pointer-events:none}
+.tcard .timg{position:relative;height:140px;background-size:cover;background-position:center;background-color:#1b1240;border-bottom:3px solid var(--ink)}
+.tcard .timg canvas.tmap{position:absolute;right:8px;bottom:8px;width:78px;height:64px;background:rgba(7,3,15,.55);border-radius:10px}
+.tcard .tfin{position:absolute;left:8px;top:8px}
 .tcard .in{padding:12px 14px}
 .tcard h3{font-size:22px;text-transform:uppercase;color:var(--yel);text-shadow:2px 2px 0 var(--ink)}
 .votes{position:absolute;top:10px;right:10px;display:flex;gap:4px}
