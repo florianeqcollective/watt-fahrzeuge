@@ -290,7 +290,7 @@ export function buildTrack(def) {
   function theme(n, ctx) {
     night = n; const sc = ctx.scene;
     const sky = forest ? (n ? 0x0b1233 : 0x9fbfd6) : (n ? 0x120a30 : 0x8cc4f0);
-    sc.background = new T.Color(sky); sc.fog = new T.Fog(forest ? (n ? 0x0b1233 : 0xc9d8dc) : sky, n ? 70 : (forest ? 60 : 120), n ? 360 : (forest ? 380 : 480));
+    sc.background = new T.Color(sky); sc.fog = new T.Fog(forest ? (n ? 0x24346a : 0xc9d8dc) : (n ? 0x2c2b6e : sky), n ? 45 : (forest ? 60 : 120), n ? 340 : (forest ? 380 : 480));
     ctx.hemi.intensity = n ? 0.75 : 1.1; ctx.hemi.color.set(n ? 0x8aa0ff : 0xffffff); ctx.hemi.groundColor.set(forest ? (n ? 0x10301a : 0x5a8a3a) : (n ? 0x1a1030 : 0x7a6aa0));
     ctx.sun.intensity = n ? 0.7 : 1.0; ctx.sun.color.set(n ? 0xb9a8ff : 0xfff2d6);
     stars.visible = n; ffMat.opacity = n ? 0.9 : 0;
@@ -306,7 +306,7 @@ export function buildTrack(def) {
     if (ctx.camera) { ctx.camera.far = land ? land.far : 900; ctx.camera.updateProjectionMatrix(); }
   }
   function update(px, pz, t, dt, py, duel, player) {
-    skyDome.mesh.position.set(px, py || 0, pz); stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
+    skyDome.mesh.position.set(px, py || 0, pz); skyDome.mat.uniforms.time.value = t; stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
     const pa = ffGeo.attributes.position;
     for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
     pa.needsUpdate = true;
@@ -330,5 +330,5 @@ export function buildTrack(def) {
     const a = near(def.marks.back0), b = near(def.marks.back1); SPRINT = { s0: a * DS, s1: (b < a ? b + N : b) * DS, i0: a, i1: b }; }
   if (!country) addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def }); // Landstraßen der Sonntagsfahrt bringen ihre eigenen Details mit
   if (SPRINT) addSprintFinish(group, at, SPRINT, ROAD); // Ziellinie für den Sprint gegen die Achterbahn
-  return { def, group, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, skyDome, stars, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

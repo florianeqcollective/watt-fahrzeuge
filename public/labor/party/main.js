@@ -1,5 +1,6 @@
 // Hauptprogramm: Szene, Spielschleife, Verbindung der Teile. Logik läuft in festen Schritten (race.js), gezeichnet wird danach.
 import './look.js';   // Farbpipeline, muss zuerst geladen werden
+import { createUmwelt } from './umwelt.js';
 import { initShadows, setShadows, markReceivers, markCasters, followSun } from './shadows.js';
 import { Rig } from './rig.js';
 import { VEH } from './vehicles.js';
@@ -185,11 +186,12 @@ trainer.on(() => noTrainer());
 const keys = new Set(); const tmpA = { x: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0 };
 const cam = { yaw: 0, x: 0, y: 4, z: 0, init: false, fov: 62 };
 
+let env = null;
 function startRace(lobby, ti) {
   stopRace();
   const track = getTrack(ti), def = track.def;
-  const night = S.night == null ? def.defaultNight : S.night;
-  track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group); setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group);
+  scene.add(track.group); env = createUmwelt({ scene, hemi, sun, camera, track, S });   // Tageszeit, Wetter, Regen (umwelt.js); ruft track.theme selbst auf
+  setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
   race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
   lobby.members.forEach((m, i) => {
@@ -219,7 +221,7 @@ function stopRace() {
   music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
-  for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
+  for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); if (env) { env.dispose(); env = null; } race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
 }
 function buildCtl() {
   const c = document.getElementById('ctl'); c.style.top = 'calc(240px*var(--u))';
@@ -315,6 +317,7 @@ function frame(ts) {
   const k = race.t < 0 ? 1 : 1 - Math.exp(-dt * 9);
   camera.position.x += (tx - camera.position.x) * (cam.init && cam.x ? k : 1); camera.position.z += (tz - camera.position.z) * (cam.init && cam.x ? k : 1); cam.x = 1;
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
+  if (env) env.update(dt);
   followSun(sun, rp.position);
   camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
@@ -332,6 +335,7 @@ function frame(ts) {
 menu.go('start');
 // Test- und Entwicklungszugriff
 window.__party = {
+  get env() { return env; },
   S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
   step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); } }, setMode, gwFx,
