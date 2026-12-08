@@ -1,1 +1,1 @@
-Stand 08.12.2026, 20:15: Version 0.28.0, detailliertere Fahrer.
+Stand 08.12.2026, 20:50: Version 0.29.0, Rennstreifen, Startnummern, Fahrzeugzustand, Augen und Polster am Fahrer.

@@ -10,6 +10,8 @@ export function addFahrerDetail(rig, v, sitzend) {
   inked(h, box(0.2, 0.13, 0.12, metal, 0, 0.06, -0.25), 0.1);
   [-1, 1].forEach(s => { inked(h, cylZ(0.06, 0.06, 0.12, M.dark, s * 0.14, 0.07, -0.26), 0.12); h.add(cylZ(0.035, 0.035, 0.125, metal, s * 0.14, 0.07, -0.265)); });
   h.add(box(0.1, 0.05, 0.05, M.lime, 0, 0.44, -0.2));
+  // Augen hinter dem Visier: blinzeln und schauen in die Kurve (rig.update)
+  rig.eyes = [-1, 1].map(s => { const e = box(0.065, 0.07, 0.02, M.dark, s * 0.08, 0.255, -0.285); e.userData.x0 = s * 0.08; h.add(e); return e; });
   // Torso: Schulterpolster, gekreuzte Gurte mit Schnalle, Brusttasche, Gürtel mit Taschen
   [-1, 1].forEach(s => {
     inked(t, box(0.22, 0.1, 0.28, trim, s * 0.3, 0.62, 0), 0.1);
