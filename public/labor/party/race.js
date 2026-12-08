@@ -7,6 +7,7 @@ import { engineFor, curveAt } from './engine.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FIRST_OFFER, FAIL_COOLDOWN, REWARD_COOLDOWN, EVENT_GAP, steadyStrength, CALM_SECS, CALM_GAIN, SOG_SECS_STEADY, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
+import { CALM, createCalm, stepCalm, inCalmZone, calmShare, zoneOfKind, zoneTask } from './calm.js';
 import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -30,9 +31,11 @@ export class Race {
   constructor(track, opts) {
     this.track = track; this.laps = opts.laps; this.total = opts.laps * track.LEN; this.R = []; this.t = -opts.countdown; this.countdown = opts.countdown; this.events = []; this.done = false; this.finishOrder = [];
     this.go = false; this.after = 0; this.afterMax = opts.afterMax || 6; this.listeners = [];
+    this.calm = opts.online ? null : track.calm || null; // Ruhezone (Sonntagsfahrt): gleichmäßig fahren gibt Rückenwind
+    this.quiet = !!(track.def && track.def.quiet); // ruhige Serie: nur Kadenz-Aufgaben, keine Sprints
     this.gwOn = !!opts.gegenwind; this.gwShots = []; // Gegenwind (Idee I-08): nur, wenn die Strecke es vorsieht und nicht online
   }
-  add(r) { this.R.push(r); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
+  add(r) { this.R.push(r); if (this.calm) r.cz = createCalm(); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
   inStorm(r) { return this.t >= r.stormStart && this.t < r.stormEnd; }
   grid() {
     // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
@@ -65,9 +68,12 @@ export class Race {
       const kA = tr.kmaxAhead(r.s, Math.max(30, r.v * 2.6));
       const startPhase = this.t < 4.5;
       const gwG = r.gw && (r.gw.phase === 'offer' || r.gw.phase === 'hold') ? { kind: 'gw', aim: r.gw.type.hi === Infinity ? r.gw.type.lo + 0.15 : (r.gw.type.lo + r.gw.type.hi) / 2 } : null;
+      const czIn = this.calm && inCalmZone(((r.s % tr.LEN) + tr.LEN) % tr.LEN, this.calm);
+      const czZ = this.calm && zoneOfKind(this.calm.kind), czG = czIn && !r.isPlayer ? { kind: 'gw', aim: czZ.lo ? (czZ.lo + czZ.hi) / 2 : 0.7 } : null; // Bots fahren in der Zone ruhig
       const eng = engineFor(veh.id), cadHint = curveAt(eng, 0, r.grade || 0, null).peak;   // Motorkennlinie, Stage 0.19.0
-      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || r.goal, rank01: r.p01, cadHint, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
+      const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || czG || r.goal, rank01: r.p01, cadHint, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
       r.last = o;
+      if (r.cz && this.t > 0) this.calmStep(r, dt, czIn, o);
       let rr = o.r;
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
       let draft = 0, lead = null;
@@ -82,6 +88,7 @@ export class Race {
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
       if (r.fx.calm > 0) vt *= 1 + CALM_GAIN * r.fx.calmK;   // Gelassenheit: Belohnung der ruhigen Aufgaben (Vorschlag von Claude), seit 0.18.0 deutlicher
+      if (r.fx.tail > 0) vt *= 1 + CALM.tailK; // Rückenwind nach ruhig gefahrener Ruhezone
       // Gegenwind-Sturm: bei gleicher Leistung langsamer (am Trainer steigt zugleich der Widerstand)
       if (r.gw && this.inStorm(r)) vt *= stormSpeed(this.t - r.stormStart, GW, r.stormLen);
       const aa = tr.at(r.s + r.v * 0.25, tmpAt);
@@ -101,7 +108,7 @@ export class Race {
       // Spur-Zeit alle 10 m
       const k = Math.floor(r.s / 10); while (r.trace.length <= k) r.trace.push(this.t);
       // Effekt-Timer
-      for (const key of ['boost', 'shield', 'sog', 'calm']) if (r.fx[key] > 0) r.fx[key] = Math.max(0, r.fx[key] - dt);
+      for (const key of ['boost', 'shield', 'sog', 'calm', 'tail']) if (r.fx[key] > 0) r.fx[key] = Math.max(0, r.fx[key] - dt);
       this.progress(r);
     }
     if (this.gwOn) this.gwFly(dt);
@@ -242,7 +249,22 @@ export class Race {
     let kinds = band === 'steady' ? [] : byBand(band);
     if (!kinds.length && band === 'hard') kinds = byBand('tempo');
     if (!kinds.length) kinds = steadyOffers(this.steadyCtx(r, 0), Math.random, 3, r.lastKind).map(id => GOALS[id]);
+    // Ruhige Serie (Grand Prix der Sonntagsfahrt): keine Sprints und Intervalle, nur Kadenz und ruhige Aufgaben (Kevin, 08.12.2026: „keinen sprint bitte“)
+    if (this.quiet) { kinds = kinds.filter(g => g.id === 'cadence' || STEADY_GOALS[g.id]); if (!kinds.length) kinds = steadyOffers(this.steadyCtx(r, 0), Math.random, 3, r.lastKind).map(id => GOALS[id]); }
     return kinds;
+  }
+  calmStep(r, dt, inZone, o) {
+    const Z = this.calm, z = zoneOfKind(Z.kind), cadT = r.type && r.type.cad ? Math.round(r.type.cad) : 90, lp = ((r.s % this.track.LEN) + this.track.LEN) % this.track.LEN;
+    r.cadT = cadT;
+    // Bots: Kadenz folgt ihrem Gangmodell; im Mühlentakt zählt bei ihnen die gleichmäßige Leistung (sonst schafften sie es nie)
+    const cad = z.band && !r.isPlayer ? (o.r >= 0.55 && o.r <= 0.85 ? cadT : cadT + 20) : o.cad;
+    const ev = stepCalm(r.cz, dt, { inZone, rel: o.r, cad, cadT, lp }, Z);
+    for (const e of ev) {
+      if (e === 'enter') { if (r.isPlayer) this.emit(z.name + ': ' + zoneTask(z, cadT), 'calm-in', r); }
+      else if (e === 'cp-ok' || e === 'cp-miss') { if (r.isPlayer) this.emit(e === 'cp-ok' ? 'Kehre ruhig genommen (' + r.cz.cpOk + ')' : 'Kehre zu unruhig', 'calm-cp', r, { ok: e === 'cp-ok', n: r.cz.cpN }); }
+      else if (e === 'ok') { r.fx.tail = CALM.tailS; r.stats.zone = (r.stats.zone || 0) + 1; this.emit(r.isPlayer ? 'Ruhig gefahren! Rückenwind für ' + CALM.tailS + ' s' : r.name + ' hat Rückenwind', 'calm-ok', r, { share: calmShare(r.cz) }); }
+      else if (e === 'fail' && r.isPlayer) this.emit('Zu unruhig, diesmal kein Rückenwind (' + Math.round(calmShare(r.cz) * 100) + ' % ruhig)', 'calm-fail', r, { share: calmShare(r.cz) });
+    }
   }
   accept(r, kind) {
     if (!r.offer || r.goal || r.offer.kinds.indexOf(kind) < 0) return false;

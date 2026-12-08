@@ -14,14 +14,14 @@ const flat = o => new T.MeshBasicMaterial(Object.assign({ side: T.DoubleSide }, 
 const lam = c => new T.MeshLambertMaterial({ color: c });
 
 // gemeinsame Werkzeuge: Bänder und Wände entlang der Strecke, Leuchtpunkte, Fassaden
-function tools(env, seed) {
+export function tools(env, seed) {
   const { PTS, LEFT, TAN, HS, N, DS, group } = env, rnd = rng(seed), pick = a => a[Math.floor(rnd() * a.length)];
   const wrap = k => ((k % N) + N) % N, gap = env.gap || new Uint8Array(N), open = k => !gap[wrap(k)] && !gap[wrap(k + 1)];
   function strip(fnPos, mat, from, to, vScale) {
     if (from == null) { from = 0; to = N; }
     const pos = [], uv = [], idx = []; let n = 0;
     for (let k = from; k <= to; k++) { const i = wrap(k), q = fnPos(i); pos.push(...q[0], ...q[1]); uv.push(0, k * DS / vScale, 1, k * DS / vScale); if (k < to && open(k)) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); // Normalen für beleuchtete Materialien
     const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
   }
   const ribbon = (o0, o1, y, vs, mat, from, to) => strip(i => { const p = PTS[i], l = LEFT[i]; return [[p.x + l.x * o0, y + HS[i], p.z + l.z * o0], [p.x + l.x * o1, y + HS[i], p.z + l.z * o1]]; }, mat, from, to, vs);
@@ -30,7 +30,7 @@ function tools(env, seed) {
     if (from == null) { from = 0; to = N; }
     const pos = [], uv = [], idx = []; let n = 0;
     for (let k = from; k <= to; k++) { const i = wrap(k), p = PTS[i], l = LEFT[i]; pos.push(p.x + l.x * off, HS[i] + y0, p.z + l.z * off, p.x + l.x * off, HS[i] + y1, p.z + l.z * off); const u = k * DS / (uScale || 4); uv.push(u, 0, u, 1); if (k < to && open(k)) { const a = n * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } n++; }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); // Normalen für beleuchtete Materialien
     const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
   }
   const glows = []; // Leuchtpunkte, nur nachts sichtbar (oder immer, wenn always)
@@ -91,7 +91,7 @@ function palms(group, spots, groundH, rnd) {
 }
 
 // Wasserfläche mit Kräuselwellen
-function waterPlane(group, cx, cz, y, w, d) {
+export function waterPlane(group, cx, cz, y, w, d) {
   const tex = ctex(256, 256, (x, W, H) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); for (let k = 0; k < 160; k++) { x.fillStyle = `rgba(${200 + Math.random() * 55},${200 + Math.random() * 55},255,${0.25 + Math.random() * 0.3})`; x.fillRect(Math.random() * W, Math.random() * H, 8 + Math.random() * 30, 1.5); } x.globalCompositeOperation = 'multiply'; x.fillStyle = '#c8d4f0'; x.fillRect(0, 0, W, H); }, w / 60, d / 60);
   const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, color: 0x183058 })); m.position.set(cx, y, cz); group.add(m);
   return m;

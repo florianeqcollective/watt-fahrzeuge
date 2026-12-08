@@ -16,6 +16,7 @@ import { arcHeight } from './jump.js';
 import { Music } from './music.js';
 import { GwRace } from './gw-race.js';
 import { forceOffer, GW } from './gegenwind.js';
+import { CALM, calmShare, calmIn, zoneOfKind, zoneTask } from './calm.js';
 const music = new Music();
 
 // ---------- Ergebnisfenster für Sprung und Achterbahn-Duell, mit Bestenliste im Browser ----------
@@ -187,7 +188,7 @@ function startRace(lobby, ti) {
   const night = S.night == null ? def.defaultNight : S.night;
   track.theme(night, { scene, hemi, sun, camera }); scene.add(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
-  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); pop.hide();
+  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
@@ -211,6 +212,7 @@ function startRace(lobby, ti) {
   requestAnimationFrame(frame);
 }
 function stopRace() {
+  calmEl.style.display = 'none';
   music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
@@ -256,6 +258,18 @@ function pose(r, rig, dt, v) {
   const sp = Math.max(r.v, 3), vx = a.tx * sp + a.lx * lv * -1, vz = a.tz * sp + a.lz * lv * -1;
   rig.root.rotation.y = Math.atan2(-vx, -vz);
 }
+// Ruhezone (Sonntagsfahrt): kleine Anzeige oben, solange man im Zonenstück ist; danach kurz das Ergebnis bzw. der Rückenwind
+const calmEl = (() => { const d = document.createElement('div'); d.id = 'calmBar'; d.style.cssText = 'position:fixed;left:50%;top:calc(118px*var(--u,1));transform:translateX(-50%);z-index:30;display:none;padding:8px 16px;border-radius:14px;background:rgba(20,40,34,.82);color:#eafff2;font:600 15px system-ui,sans-serif;text-align:center;min-width:260px;box-shadow:0 4px 18px rgba(0,0,0,.3)'; document.body.appendChild(d); return d; })();
+function calmBar() {
+  const cz = player && player.cz; if (!cz) { calmEl.style.display = 'none'; return; }
+  if (cz.inZone) { const z = zoneOfKind(race.calm.kind), cadT = player.cadT || 90, sh = Math.round(calmShare(cz) * 100), ok = calmIn(cz, z, cadT);
+    const now = z.band ? Math.round(cz.cad || 0) + ' U/min' : Math.round(cz.rel * 100) + ' %', high = z.band ? (cz.cad || 0) > cadT + z.band : cz.rel > z.hi;
+    const cps = race.calm.cps && race.calm.cps.length ? ` · ${'🍇'.repeat(cz.cpOk)}${'·'.repeat(Math.max(0, race.calm.cps.length - cz.cpOk))}` : '';
+    calmEl.innerHTML = `${z.icon} ${z.name} · ${zoneTask(z, cadT)}<div style="margin:6px 0 3px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden"><div style="height:100%;width:${sh}%;background:${sh >= CALM.need * 100 ? '#7be0a0' : '#ffd27a'}"></div></div><span style="font-weight:400;opacity:.9">jetzt ${now} ${ok ? '✓ ruhig' : high ? '· etwas ruhiger' : '· etwas mehr'} · ${sh} % geschafft (nötig ${Math.round(CALM.need * 100)} %)${cps}</span>`;
+    calmEl.style.display = 'block'; }
+  else if (player.fx.tail > 0) { calmEl.innerHTML = '🌤 Rückenwind · noch ' + Math.ceil(player.fx.tail) + ' s'; calmEl.style.display = 'block'; }
+  else calmEl.style.display = 'none';
+}
 function frame(ts) {
   if (!running) return; requestAnimationFrame(frame);
   const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
@@ -274,7 +288,7 @@ function frame(ts) {
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; feelStop(); sendReport('beendet'); menu.go('results', race); }
   }
-  tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
+  calmBar(); tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
@@ -300,7 +314,7 @@ function frame(ts) {
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
   camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
-  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel);
+  track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);
   renderer.render(scene, camera);
   hud.swing(dt, player, hacc);

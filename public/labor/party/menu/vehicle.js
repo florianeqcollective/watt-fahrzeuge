@@ -8,7 +8,7 @@ import { $, esc, rnd } from './dom.js';
 export function renderVehicle(menu, el) {
   const L = menu.lobby, S = menu.S, me = L.members[0]; me.veh = S.veh; me.ready = false; L.members.forEach(m => { if (!m.you) m.ready = false; });
   const ti = menu.trackIdx != null ? menu.trackIdx : 0, tr = TRACKS[ti];
-  el.innerHTML = `<div class="wrap"><button class="btn small back" id="bk">← Zurück</button><h2>Fahrzeug wählen</h2><p class="sub">Strecke: <b>${tr.name}</b>. Stärken unterscheiden sich, jedes Fahrzeug hat andere Werte.</p>
+  el.innerHTML = `<div class="wrap"><button class="btn small back" id="bk">← Zurück</button><h2>Fahrzeug wählen</h2><p class="sub">${menu.gpState ? `<b>${esc(menu.gpState.gp.name)}</b> · Rennen ${menu.gpState.idx + 1} von ${menu.gpState.gp.tracks.length}: ` : 'Strecke: '}<b>${tr.name}</b>. Stärken unterscheiden sich, jedes Fahrzeug hat andere Werte.</p>
 <div id="vprev"></div>
 <div class="grid g3" id="vgrid">${VEH.map((v, i) => `<div class="card vcard" data-i="${i}"><canvas width="320" height="200"></canvas><h3>${v.name}</h3><div class="bars">${[['Tempo', v.top / 1.25], ['Antritt', v.acc / 1.45], ['Kurven', v.hand / 1.35], ['Komfort', 1 - v.bumpMul / 1.3]].map(b => `<div class="bar">${b[0]}<b style="width:${Math.round(25 + 75 * Math.max(0, Math.min(1, b[1])))}%"></b></div>`).join('')}</div><p class="muted" style="font-size:.78em;margin-top:6px"><b>Motor:</b> ${engineFor(v.id).tal}</p></div>`).join('')}</div>
 <div class="row" style="margin-top:16px"><span class="muted">Farbe:</span>${COLORS.map(c => `<button class="sw${S.color === c ? ' sel' : ''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
