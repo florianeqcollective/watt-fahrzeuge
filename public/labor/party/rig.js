@@ -3,7 +3,8 @@ import { VEH, buildBody, buildWheel, toon, glowy, inked, box, ball, link, V, Zv,
 import { addDetails, animDetails } from './details.js';
 import { addTeile } from './teile.js';
 import { addFahrerDetail } from './fahrer.js';
-import { texturize, tireSkin, skinShared, gloss } from './textures.js';
+import { addFeinheiten, wearFor } from './feinheiten.js';
+import { texturize, tireSkin, skinShared, gloss, paintTex } from './textures.js';
 import { customBody, legsFor } from './neue-fahrzeuge.js';
 const T = THREE;
 
@@ -51,6 +52,7 @@ export class Rig {
     addFahrerDetail(this, v, !cu || cu.pose === 'sitz');
     this.arms = [-1, 1].map(s => ({ s, up: cylG(0.075, suit), fo: cylG(0.065, suit), el: ball(0.085, suit), hand: ball(0.1, glove) }));
     this.arms.forEach(a => d.add(a.up, a.fo, a.el, a.hand));
+    this.arms.forEach(a => { a.el.add(ball(0.1, trim, 0, 0, 0, 1, 0.75, 1)); a.hand.add(box(0.13, 0.04, 0.06, M.dark, 0, 0.08, 0)); });   // Ellbogenpolster, Handschuhband (0.29.0)
     inked(this.wheelG, new T.Mesh(new T.TorusGeometry(0.2, 0.032, 8, 18), M.lime), 0.3);
     this.wheelG.add(box(0.4, 0.04, 0.04, M.dark));
     this.lever.add(box(0.045, 0.3, 0.045, M.lime, 0, 0.15, 0)); this.lever.add(ball(0.06, glove, 0, 0.31, 0));
@@ -78,7 +80,7 @@ export class Rig {
     this.bumpAt = null;
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
     addTeile(this);   // viele weitere Bauteile (teile.js)
-    skinShared(); if (!v.custom) texturize(this.body, 1.3); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
+    skinShared(); if (!v.custom) texturize(this.body, 1.3, paintTex(wearFor(v.id))); addFeinheiten(this, opts.number, opts.color); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
     if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
@@ -141,6 +143,7 @@ export class Rig {
     this.torso.rotation.set(tx2, ty2, tz2); this.torso.position.y = 0.12 + bb;
     this.head.rotation.set(sp.hx.step(clamp(st.ax * 0.03, -0.4, 0.4) * A - (tx2 - lean0) * 0.6 - lean0 * 0.6 + clamp(this.hacc * 0.004, -0.2, 0.2) * A, dt), sp.hy.step(st.steer * 0.55 * A, dt), sp.hz.step(clamp(-st.alat * 0.025, -0.4, 0.4) * A - tz2 * 0.6, dt));
     this.torso.updateMatrix();
+    if (this.eyes) { const bl = (this.t % 4.2) > 4.09 ? 0.12 : 1; this.eyes.forEach(e => { e.scale.y = bl; e.position.x = e.userData.x0 + clamp(st.steer, -1, 1) * 0.035; }); }   // Blinzeln und Blick (0.29.0)
     let env = 0; if (this.shiftT >= 0) { this.shiftT += dt; const u = this.shiftT / 0.55; if (u >= 1) this.shiftT = -1; else env = Math.sin(Math.PI * u); }
     this.lever.rotation.x = -0.5 * env;
     this.wheelG.rotation.set(-0.62, 0, st.steer * 1.2); this.wheelG.updateMatrix();

@@ -10,13 +10,14 @@ function mk(size, draw, repeat) {
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (repeat) t.repeat.set(repeat[0], repeat[1]); return t;
 }
 // Lack: heller Grund, Dreck-Flecken, Kratzer, Rostpunkte, Blechnaht mit Nieten
-export function paintTex() {
-  return cache.paint || (cache.paint = mk(512, (g, S) => {
+export function paintTex(w) {
+  w = w || { dirt: 1, scratch: 1, rust: 1 }; const key = 'paint' + w.dirt + '_' + w.scratch + '_' + w.rust;
+  return cache[key] || (cache[key] = mk(512, (g, S) => {
     g.fillStyle = '#f4f2f8'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 120; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(10, 60); const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, 'rgba(70,55,60,' + rnd(0.04, 0.14) + ')'); k.addColorStop(1, 'rgba(70,55,60,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let i = 0; i < Math.round(120 * w.dirt); i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(10, 60); const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, 'rgba(70,55,60,' + rnd(0.04, 0.14) + ')'); k.addColorStop(1, 'rgba(70,55,60,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
     g.lineCap = 'round';
-    for (let i = 0; i < 90; i++) { const x = rnd(0, S), y = rnd(0, S), a = rnd(-0.6, 0.6), l = rnd(8, 46); g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.85)' : 'rgba(40,30,40,0.35)'; g.lineWidth = rnd(0.6, 1.6); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-    for (let i = 0; i < 70; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(1.5, 6); g.fillStyle = 'rgba(' + Math.round(rnd(120, 170)) + ',' + Math.round(rnd(60, 80)) + ',30,' + rnd(0.25, 0.6) + ')'; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
+    for (let i = 0; i < Math.round(90 * w.scratch); i++) { const x = rnd(0, S), y = rnd(0, S), a = rnd(-0.6, 0.6), l = rnd(8, 46); g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.85)' : 'rgba(40,30,40,0.35)'; g.lineWidth = rnd(0.6, 1.6); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for (let i = 0; i < Math.round(70 * w.rust); i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(1.5, 6); g.fillStyle = 'rgba(' + Math.round(rnd(120, 170)) + ',' + Math.round(rnd(60, 80)) + ',30,' + rnd(0.25, 0.6) + ')'; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
     // Blechnähte (Kreuz in der Mitte der Kachel) mit Nieten
     g.strokeStyle = 'rgba(30,20,40,0.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, S / 2 + 3); g.lineTo(S, S / 2 + 3); g.moveTo(S / 2 + 3, 0); g.lineTo(S / 2 + 3, S); g.stroke();
@@ -59,8 +60,8 @@ export function seatTex() {
 }
 
 // Boxen: UV nach Kantenlänge skalieren, damit Nähte und Nieten nicht gestreckt werden (eine Kachel je 'unit' Meter)
-export function texturize(root, unit) {
-  const map = paintTex(); unit = unit || 1.3; const done = new Set(); const mc = texturize.mc || (texturize.mc = new Map());
+export function texturize(root, unit, tex) {
+  const map = tex || paintTex(); unit = unit || 1.3; const done = new Set(); const mc = texturize.mc || (texturize.mc = new Map());
   root.traverse(o => {
     if (!o.isMesh || !o.material || o.material.type !== 'MeshToonMaterial' || o.material.map || done.has(o)) return;
     if (o.material === M.lime || o.material === M.dark || o.material === M.rubber || o.material === M.glass || o.material === M.steel) return;
@@ -71,7 +72,7 @@ export function texturize(root, unit) {
       const nv = uv.count / 6; for (let f = 0; f < 6; f++) for (let i = 0; i < nv; i++) { const k = f * nv + i; uv.setXY(k, uv.getX(k) * dims[f][0], uv.getY(k) * dims[f][1]); }
     } else { for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2, uv.getY(k) * 2); }
     uv.needsUpdate = true; o.geometry = g2;
-    let m = mc.get(o.material); if (!m) { m = o.material.clone(); m.map = map; mc.set(o.material, m); } o.material = m;
+    let per = mc.get(map); if (!per) { per = new Map(); mc.set(map, per); } let m = per.get(o.material); if (!m) { m = o.material.clone(); m.map = map; per.set(o.material, m); } o.material = m;
   });
 }
 // Gemeinsame Materialien bekommen ihre Oberfläche einmal
