@@ -1,4 +1,5 @@
 // Hauptprogramm: Szene, Spielschleife, Verbindung der Teile. Logik läuft in festen Schritten (race.js), gezeichnet wird danach.
+import './look.js';   // Farbpipeline, muss zuerst geladen werden
 import { initShadows, setShadows, markReceivers, markCasters, followSun } from './shadows.js';
 import { Rig } from './rig.js';
 import { VEH } from './vehicles.js';
