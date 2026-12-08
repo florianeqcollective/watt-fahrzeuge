@@ -3,88 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WHATZZZ UP? · Neue Fahrzeuge und Avatare (Labor)</title>
+<title>WHATZZZ UP? · 50 Fahrzeug-Varianten (Labor)</title>
 <style>
-  :root { --bg: #08061a; --card: #120e2a; --line: #2b2350; --ink: #f3f0ff; --dim: #a59fc9; --yel: #ffe14a; --pink: #ff2e9a; --cy: #48e8ff; }
+  :root { --bg: #07060f; --card: #110e1e; --line: #2a2440; --ink: #f3f0ff; --dim: #a59fc9; --yel: #ffe14a; --pink: #ff2e9a; --cy: #48e8ff; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #2a0a3a 0%, transparent 60%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
-  header, h2.sec { max-width: 1500px; margin: 0 auto; padding: 24px 22px 6px; }
-  h1 { margin: 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; text-shadow: 0 0 18px rgba(255, 46, 154, .6), 3px 3px 0 #000; }
+  body { margin: 0; background: radial-gradient(1400px 700px at 15% -10%, #26103a 0%, transparent 60%), var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  header, h2.sec { max-width: 1600px; margin: 0 auto; padding: 24px 22px 4px; }
+  h1 { margin: 0; font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; letter-spacing: -0.5px; }
   h1 span { color: var(--pink); }
-  h2.sec { font-size: 22px; padding-top: 18px; text-shadow: 2px 2px 0 #000; }
-  .note { color: var(--dim); max-width: 1060px; margin: 6px 0 0; }
-  main { max-width: 1500px; margin: 0 auto; padding: 10px 20px 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 18px; }
-  .card { background: var(--card); border: 2.5px solid #000; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line) inset, 5px 5px 0 #000; overflow: hidden; }
-  .card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-bottom: 2.5px solid #000; }
-  .info { padding: 10px 14px 13px; } .info h2 { margin: 0 0 3px; font-size: 17px; } .info h2 b { color: var(--yel); margin-right: 6px; } .info p { margin: 0; color: var(--dim); font-size: 13px; }
-  .tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; margin-left: 6px; vertical-align: 2px; border: 1.5px solid #000; }
-  .tag.klassisch { background: #ffd8a0; color: #3a2010; } .tag.futuristisch { background: var(--cy); color: #04202a; } .tag.witzig { background: #8ee05a; color: #10300a; } .tag.art { background: #2b2350; color: var(--ink); border-color: #4a3f80; }
+  h2.sec { font-size: 21px; padding-top: 22px; color: var(--yel); }
+  .note { color: var(--dim); max-width: 1100px; margin: 6px 0 0; }
+  main { max-width: 1600px; margin: 0 auto; padding: 10px 20px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .card canvas { display: block; width: 100%; aspect-ratio: 4 / 3; background: #0c0a16; }
+  .info { padding: 9px 13px 12px; } .info h3 { margin: 0 0 3px; font-size: 16px; } .info h3 b { color: var(--yel); margin-right: 7px; } .info p { margin: 0; color: var(--dim); font-size: 13px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Neue <span>Fahrzeuge</span> und <span>Avatare</span></h1>
-  <p class="note">Entwürfe für Kevin (08.12.2026): Motorroller, Stehroller, Motorrad und Düsenjet je klassisch und futuristisch, dazu vier Ergänzungen und acht Avatare. Alles im Spielstil (Toon mit Tusche-Kontur), jedes Fahrzeug fährt mit seinem Standard-Avatar. Talente und Schwächen sind Vorschläge, im Spiel ist noch nichts davon eingebaut. Keine echten Marken.</p>
+  <h1>50 <span>Fahrzeug-Varianten</span></h1>
+  <p class="note">Zweiter Anlauf für Kevin (08.12.2026: „zu primitiv … selbst gebaut, detailreich“): nur Fahrzeuge, keine Avatare. Karosserien aus gerundeten Seitenprofilen, Reifen mit Profil, Felgen, Bremsen, Gabeln, Federn, Auspuff, Leuchten; Lack mit Klarlack, Chrom, Gummi, Glas. Jede Variante dreht sich auf einer Drehscheibe im Studiolicht. Nichts davon ist im Spiel eingebaut, keine echten Marken.</p>
 </header>
-<h2 class="sec">12 Fahrzeuge</h2>
-<main id="fz"></main>
-<h2 class="sec">8 Avatare (Gesten: Winken, Daumen hoch, Sturm abwehren, Jubeln)</h2>
-<main id="av"></main>
+<div id="sections"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
-import { mountCards, makeEnv, softDot } from '../entwurf3d.js';
-import { FAHRZEUGE } from './fahrzeuge.js';
-import { AVATARE, makeAvatar } from './avatare.js';
-const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z);
-const FIX = new URLSearchParams(location.search).has('ang') ? +new URLSearchParams(location.search).get('ang') : null; // feste Kameraseite für Standbilder
-const shadow = (sx, sz) => { const m = new T.Mesh(new T.PlaneGeometry(sx, sz), new T.MeshBasicMaterial({ map: softDot, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.02; return m; };
-const tags = (o) => `<span class="tag ${o.stil}">${o.stil}</span>` + (o.art ? `<span class="tag art">${o.art}</span>` : '');
+import { ROLLER } from './roller.js';
+import { STEHROLLER } from './stehroller.js';
+import { MOTORRAD } from './motorrad.js';
+import { JETS } from './jets.js';
+const T = THREE, Q = new URLSearchParams(location.search), STILL = Q.has('still') ? +Q.get('still') : null;
+const W = 800, H = 600;
+const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H, false); R.setPixelRatio(1);
+R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.95; R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
 
-// Fahrzeuge: fahren die Strecke entlang, Kamera kreist langsam um sie
-const fz = FAHRZEUGE.map((f, idx) => ({ n: f.name + tags(f), d: f.d, build(scene, camera) {
-  makeEnv(scene, { fogFar: 700 });
-  const car = f.build(), av = makeAvatar(car.rider), root = new T.Group(); root.add(car.g, av.g, shadow(2.6, 3.6)); scene.add(root);
-  root.position.set(-2.5, 0, 100);
-  let z = 100, ang = idx * 0.7; const cam = V(0, 0, 0);
-  return (t, dt) => {
-    z -= f.v * dt; if (z < -900) z = 100; root.position.z = z; root.rotation.z = Math.sin(t * 1.3) * 0.015;
-    car.W.forEach(w => { if (w.userData.spin) w.userData.spin.rotation.x -= f.v * dt / w.userData.r; });
-    if (car.anim) car.anim(t, dt, f.v);
-    const p = car.pose(t); av.g.position.copy(p.hip); const rel = q => q.clone().sub(p.hip);
-    av.update(Object.assign({}, p, { hands: p.hands.map(rel), feet: (p.feet || []).map(rel), tailEnd: p.tailEnd }), t);
-    ang += dt * 0.32; if (FIX != null) ang = FIX; const r = (f.cam || 4.0) + Math.sin(t * 0.25) * 0.4;
-    cam.set(root.position.x + Math.sin(ang) * r, 1.45 + Math.sin(ang * 0.5) * 0.35, z + Math.cos(ang) * r); camera.position.copy(cam); camera.lookAt(root.position.x, 0.8, z);
-  };
-} }));
-// Name des Standard-Avatars in die Beschreibung
-FAHRZEUGE.forEach((f, i) => { const c = f.build(); fz[i].d = f.d + ` <b style="color:#ffe14a">Avatar: ${AVATARE[c.rider].name}.</b>`; });
+// Umgebung für Spiegelungen: Verlaufshimmel mit Lichtflächen (Studio)
+const env = (() => { const s = new T.Scene();
+  s.add(new T.Mesh(new T.SphereGeometry(50, 32, 16), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'varying vec3 p; void main(){ float h = p.y; vec3 c = mix(vec3(0.02,0.02,0.04), vec3(0.22,0.2,0.3), smoothstep(-0.1,0.9,h)); c += vec3(0.6,0.25,0.45) * pow(max(0.0,1.0-abs(h)),8.0) * 0.35; gl_FragColor = vec4(c,1.0); }' })));
+  const box = (w, h, x, y, z, c, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  box(26, 10, 0, 40, 0, 0xffffff, 1.6); box(8, 26, 40, 12, 10, 0xffffff, 1.2); box(6, 26, -40, 8, -12, 0xff6fc0, 0.6); box(36, 3, 0, 8, -45, 0x6fe8ff, 0.6);
+  // Würfel-Umgebung (8-Bit) statt PMREM: PMREM lieferte in manchen Browsern Schwarz
+  const crt = new T.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); new T.CubeCamera(0.1, 100, crt).update(R, s); return crt.texture; })();
 
-// Avatare: stehen auf einem Leuchtpodest am Streckenrand und machen Gesten
-const GESTEN = ['winken', 'daumen', 'sturm', 'jubel'];
-function geste(k, t) {
-  const L = [V(-0.3, 0.02, -0.05), V(0.3, 0.02, -0.05)], w = Math.sin(t * 9);
-  if (k === 'winken') return { hands: [V(-0.32, 0.0, -0.08), V(0.48 + w * 0.12, 1.28, -0.1)], look: 0.15, mood: 'happy' };
-  if (k === 'daumen') return { hands: [V(-0.32, 0.0, -0.08), V(0.22, 0.72, -0.5)], nod: -0.05 + Math.sin(t * 5) * 0.05, mood: 'happy' };
-  if (k === 'sturm') return { hands: [V(-0.05, 0.95, -0.38), V(0.3, 0.55, -0.35)], lean: -0.15, look: -0.4, nod: 0.2, mood: 'sweat' };
-  return { hands: [V(-0.38, 1.35 + w * 0.06, -0.05), V(0.38, 1.35 - w * 0.06, -0.05)], nod: -0.15, mood: 'cheer', hop: Math.abs(Math.sin(t * 6)) * 0.12 };
+const bgMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'varying vec3 p; void main(){ float h = p.y; vec3 c = mix(vec3(0.07,0.05,0.12), vec3(0.16,0.09,0.24), smoothstep(-0.05,0.5,h)); c = mix(c, vec3(0.03,0.025,0.06), smoothstep(0.5,1.0,h)); gl_FragColor = vec4(c,1.0); }' });
+const floorTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, '#1c1630'); g.addColorStop(0.5, '#110d1e'); g.addColorStop(1, '#08070f'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; })();
+
+function studio() {
+  const s = new T.Scene(); s.environment = env;
+  s.add(new T.Mesh(new T.SphereGeometry(60, 32, 16), bgMat));
+  const floor = new T.Mesh(new T.CircleGeometry(30, 64), new T.MeshBasicMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; s.add(floor); // unbeleuchteter dunkler Boden
+  const tt = new T.Group(); s.add(tt);
+  const disc = new T.Mesh(new T.CylinderGeometry(2.7, 2.75, 0.06, 72), new T.MeshStandardMaterial({ color: 0x0e0c16, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.0 })); disc.position.y = 0.03; disc.receiveShadow = true; tt.add(disc);
+  const sh = new T.Mesh(new T.CircleGeometry(2.7, 64), new T.ShadowMaterial({ opacity: 0.55 })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.062; sh.receiveShadow = true; tt.add(sh);
+  const ring = new T.Mesh(new T.TorusGeometry(2.72, 0.012, 8, 120), new T.MeshStandardMaterial({ color: 0xff2e9a, emissive: 0xff2e9a, emissiveIntensity: 2 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.062; tt.add(ring);
+  s.add(new T.HemisphereLight(0xc8d0ff, 0x1a1428, 0.3));
+  const key = new T.DirectionalLight(0xfff4ea, 2.0); key.position.set(4, 8, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 20 }); key.shadow.bias = -0.0004; key.shadow.radius = 4; s.add(key);
+  const rim = new T.DirectionalLight(0xff5fb8, 0.9); rim.position.set(-5, 3, -4); s.add(rim);
+  const fill = new T.DirectionalLight(0x6fe0ff, 0.7); fill.position.set(-4, 2, 5); s.add(fill);
+  return { s, tt };
 }
-const av = Object.keys(AVATARE).map((id, idx) => ({ n: AVATARE[id].name + tags(AVATARE[id]), d: AVATARE[id].d, build(scene, camera) {
-  makeEnv(scene);
-  const a = makeAvatar(id), stage = new T.Group(); scene.add(stage); stage.position.set(-11.5, 0, -20);
-  const pod = new T.Mesh(new T.CylinderGeometry(0.9, 1.0, 0.18, 32), new T.MeshToonMaterial({ color: 0x24203a })); pod.position.y = 0.09; stage.add(pod);
-  const ring = new T.Mesh(new T.TorusGeometry(0.95, 0.03, 6, 40), new T.MeshBasicMaterial({ color: 0xff2e9a, fog: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.19; stage.add(ring);
-  stage.add(a.g, shadow(1.2, 1.2)); stage.children[stage.children.length - 1].position.y = 0.2;
-  const hipY = a.A.noLegs ? 0.62 : 1.1; let ang = 0.3 + idx * 0.4;
-  return (t, dt) => {
-    const k = GESTEN[Math.floor((t + idx) / 2.6) % GESTEN.length], g = geste(k, t), hop = g.hop || 0;
-    a.g.position.set(0, hipY + hop, 0); a.g.rotation.y = Math.sin(t * 0.4) * 0.35;
-    const feet = [V(-0.14, 0.2 - hipY - hop, 0), V(0.14, 0.2 - hipY - hop, 0)];
-    a.update(Object.assign({ lean: 0, feet, tailEnd: V(0, 0.25 - hipY - hop, 0.35) }, g), t);
-    ang += dt * 0.18; if (FIX != null) ang = FIX + 0.6; const r = 4.3; camera.position.set(stage.position.x + Math.sin(ang) * r, 1.7, stage.position.z + Math.cos(ang) * r); camera.lookAt(stage.position.x, 1.2, stage.position.z);
-  };
-} }));
-window.__fz = mountCards(document.getElementById('fz'), fz);
-window.__av = mountCards(document.getElementById('av'), av, { fov: 42 });
+
+const SECS = [['Motorroller', ROLLER], ['Stehroller', STEHROLLER], ['Motorräder', MOTORRAD], ['Düsenjets', JETS]];
+const cards = []; let nr = 0;
+for (const [title, list] of SECS) {
+  const h = document.createElement('h2'); h.className = 'sec'; h.textContent = `${title} (${list.length})`; document.getElementById('sections').appendChild(h);
+  const main = document.createElement('main'); document.getElementById('sections').appendChild(main);
+  for (const v of list) { nr++; const el = document.createElement('div'); el.className = 'card'; el.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="info"><h3><b>${nr}</b>${v.name}</h3><p>${v.d}</p></div>`; main.appendChild(el);
+    cards.push({ v, nr, cv: el.querySelector('canvas'), vis: false, built: null }); }
+}
+function build(c) {
+  const st = studio(), cam = new T.PerspectiveCamera(30, W / H, 0.1, 200); let made;
+  try { made = c.v.build(); } catch (e) { console.error(c.v.name, e); made = { g: new T.Group() }; }
+  const g = made.g; g.traverse(o => { if (o.isMesh) { o.castShadow = !(o.material && o.material.transparent); o.receiveShadow = true; } });
+  st.tt.add(g); const bb = new T.Box3().setFromObject(g), size = bb.getSize(new T.Vector3()), ctr = bb.getCenter(new T.Vector3());
+  const span = Math.max(size.x, size.y * 1.25, size.z), dist = span * 1.75 + 0.5; st.tt.position.set(0, 0, 0); g.position.x -= ctr.x; g.position.z -= ctr.z; ctr.x = 0; ctr.z = 0;
+  c.built = { st, cam, made, ctr, dist, t0: (c.nr * 0.37) % 6 };
+}
+const io = new IntersectionObserver(es => es.forEach(e => { const c = cards.find(k => k.cv === e.target); if (c) c.vis = e.isIntersecting; }), { rootMargin: '200px' });
+cards.forEach(c => io.observe(c.cv));
+function draw(c, t, dt) {
+  if (!c.built) build(c); const b = c.built, a = STILL != null ? STILL : 0.55 + (t + b.t0) * 0.25;
+  b.st.tt.rotation.y = a; if (b.made.anim) b.made.anim(t, dt);
+  b.cam.position.set(b.dist * 0.72, b.ctr.y + b.dist * 0.32, -b.dist * 0.7); b.cam.lookAt(0, b.ctr.y * 0.85, 0);
+  R.render(b.st.s, b.cam); c.cv.getContext('2d').drawImage(R.domElement, 0, 0);
+}
+let last = performance.now();
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; for (const c of cards) if (c.vis) { try { draw(c, now / 1000, dt); } catch (e) { console.error(c.v.name, e); c.vis = false; } } requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+window.__v50 = { R, env, cards, drawAll(t) { cards.forEach(c => draw(c, t, 1 / 30)); }, draw };
 </script>
 </body>
 </html>
