@@ -1,1 +1,1 @@
-Stand 08.12.2026, 16:30: Version 0.19.0, Motorkennlinie je Fahrzeug im HUD, beste Drehzahl wandert mit der Steigung.
+Stand 08.12.2026, 17:10: Version 0.20.0, Kennlinie als Fahrzeug-Talent, Kadenz-Aufgabe zielt auf die beste Drehzahl.

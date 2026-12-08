@@ -24,7 +24,7 @@ import { STEADY_GOALS } from './steady.js';
 export const GOALS = {
   sprint: { band: 'hard', id: 'sprint', name: 'Sprint', ico: '⚡', minP: 0.5, win: 14, text: 'Sprinte über 120 % FTP', reward: 'Boost' },
   interval: { band: 'tempo', id: 'interval', name: 'Intervall', ico: '🛡', minP: 0.25, win: 50, text: '30 s in Zone 4 bleiben', reward: 'Schild' },
-  cadence: { band: 'tempo', id: 'cadence', name: 'Kadenz', ico: '🌀', minP: 0, win: 34, text: 'Kadenz im Bereich halten', reward: 'Sog' },
+  cadence: { band: 'tempo', id: 'cadence', name: 'Kadenz', ico: '🌀', minP: 0, win: 34, text: 'Beste Drehzahl halten', reward: 'Sog' },
   ...STEADY_GOALS
 };
 // Stärke der Belohnung: vorn schwach, hinten stark

@@ -30,3 +30,17 @@ describe('Motorkennlinie (Stage 0.19.0)', () => {
     expect(engineFor('gibtsnicht')).toBe(ENGINES.wattbuggy);
   });
 });
+
+describe('Kennlinie als Fahrzeug-Talent (Stage 0.20.0)', () => {
+  it('der Kletterer dreht am Berg weniger hoch, der Koloss mehr', () => {
+    const rise = id => peakCad(ENGINES[id], 0.06) - ENGINES[id].peak;
+    expect(rise('gipfel')).toBeLessThan(rise('wattbuggy')); expect(rise('koloss')).toBeGreaterThan(rise('wattbuggy'));
+    expect(rise('gipfel')).toBeCloseTo(rise('wattbuggy') * 0.5, 5);
+  });
+  it('Pfeil: schmal mit hoher Spitze; Gleiter: breit ohne Spitze', () => {
+    expect(curveAt(ENGINES.pfeil, ENGINES.pfeil.peak).eta).toBeCloseTo(1.06, 5); expect(curveAt(ENGINES.gleiter, ENGINES.gleiter.peak).eta).toBeCloseTo(1, 5);
+    const off = id => curveAt(ENGINES[id], ENGINES[id].peak + 15).eta;
+    expect(off('gleiter')).toBeGreaterThan(off('wattbuggy')); expect(off('pfeil')).toBeLessThan(off('wattbuggy'));
+  });
+  it('jedes Fahrzeug erklärt sein Talent in einem Satz', () => { Object.values(ENGINES).forEach(g => expect(g.tal.length).toBeGreaterThan(20)); });
+});
