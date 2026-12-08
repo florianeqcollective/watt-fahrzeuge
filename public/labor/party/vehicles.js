@@ -120,12 +120,12 @@ const MS = 1.35;
 const VEH_BASE = Object.fromEntries(BASE_LIST.map(v => [v.id, v]));
 export const VEH = BASE_LIST.concat([
   // Raumfahrzeuge aus Blender (GLB in models/). Fahrwerte gleich wie Pfeil, Koloss und Blitz, damit die Balance unverändert bleibt.
-  space('raumrenner', 'Raumrenner', 'pfeil', { model: 'raumrenner.glb', fig: 'Waschbaer_F1', x: 0.8, z: 1.1, rz: 1.9, plate: 0.05, tail: [0.3, 0.1],
-    flames: [[-0.44, 0, 1.8], [0.44, 0, 1.8]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xc6ff3d, h: 0xc6ff3d, s: 0x1b1830 } }),
-  space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.8, z: 0.7, rz: 1.45, plate: 0.3, tail: [0.5, 0.2],
-    flames: [[-0.3, 0.18, 1.55], [0.3, 0.18, 1.55]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
-  space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 1.0, rz: 2.0, plate: 0.25, tail: [0.3, 0.15],
-    flames: [[-0.17, 0.16, 2.1], [0.17, 0.16, 2.1]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
+  space('raumrenner', 'Raumrenner', 'pfeil', { model: 'raumrenner.glb', fig: 'Waschbaer_F1', x: 0.9, z: 1.1, rz: 1.78, plate: 0.52, tail: [0.6, 0.6],
+    flames: [[-0.55, 0, 1.4], [0.55, 0, 1.4], [0, 0.09, 1.75]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xc6ff3d, h: 0xc6ff3d, s: 0x1b1830 } }),
+  space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.78, z: 0.6, rz: 1.12, plate: 0.42, tail: [0.55, 0.3],
+    flames: [[-0.32, 0.2, 1.25], [0.32, 0.2, 1.25]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
+  space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 0.9, rz: 1.87, plate: 0.45, tail: [0.38, 0.2],
+    flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
 ]);
 
 // Raumfahrzeug: übernimmt Fahrwerte und Talent von einem bestehenden Typ, schwebt, Fahrer steckt im Modell.
@@ -305,8 +305,27 @@ export function buildWheel(v, colB) {
 // die Figur bleibt eigenes Objekt, damit sie sich in Kurven mitneigen kann. Akzentfarbe = Spielerfarbe.
 const MODEL_DIR = new URL('./models/', import.meta.url).href;
 const MODELS = {};
-const INK_N = new T.MeshBasicMaterial({ color: 0x07030f, side: T.BackSide });
-INK_N.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normal * 0.016;'); };
+// Kontur wie bei der Retro-Rakete (neue-fahrzeuge.js): dünne Rückseiten-Schale. Damit sie an den Kanten der kantigen Rümpfe
+// nicht aufreißt (dicke schwarze Comic-Linien), bekommt sie eine eigene Geometrie mit verschmolzenen Punkten und weichen Normalen.
+const INK_N = new T.ShaderMaterial({ side: T.BackSide, uniforms: { w: { value: 0.008 } },
+  vertexShader: 'uniform float w; void main(){ vec3 p = position + normalize(normal) * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+  fragmentShader: 'void main(){ gl_FragColor = vec4(0.03, 0.02, 0.06, 1.0); }' });
+// Weiche Schattierung wie bei der Retro-Rakete: Normalen über flache Knicke mitteln (unter 65°, z. B. die Kanten der
+// Sechseck-Rümpfe), scharfe Kanten (Flügel, Platten, Kästen) bleiben hart. Erwartet eine Geometrie ohne Index.
+function creaseNormals(geo, deg) {
+  const P = geo.attributes.position, n = P.count, cos = Math.cos(deg * Math.PI / 180), fn = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2); const f = c.clone().sub(b).cross(a.clone().sub(b)); const l = f.length(); fn.push(l > 1e-12 ? f.divideScalar(l) : f, l); }
+  const key = i => Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4), at = new Map();
+  for (let i = 0; i < n; i++) { const k = key(i); (at.get(k) || at.set(k, []).get(k)).push(i); }
+  const N = new Float32Array(n * 3), s = new T.Vector3();
+  for (let i = 0; i < n; i++) {
+    const me = fn[(i / 3 | 0) * 2]; s.set(0, 0, 0);
+    for (const j of at.get(key(i))) { const o = fn[(j / 3 | 0) * 2]; if (o.dot(me) >= cos) s.addScaledVector(o, fn[(j / 3 | 0) * 2 + 1]); }
+    if (s.lengthSq() < 1e-12) s.copy(me); s.normalize(); N[i * 3] = s.x; N[i * 3 + 1] = s.y; N[i * 3 + 2] = s.z;
+  }
+  geo.setAttribute('normal', new T.BufferAttribute(N, 3)); return geo;
+}
+function smoothHull(geo) { const g = geo.clone(); g.deleteAttribute('normal'); const m = T.BufferGeometryUtils.mergeVertices(g, 1e-4); m.computeVertexNormals(); return m; }
 
 function prepModel(scene, v) {
   scene.updateMatrixWorld(true);
@@ -320,9 +339,10 @@ function prepModel(scene, v) {
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     Object.keys(g.attributes).forEach(n => { if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); });
     g.applyMatrix4(inFig ? new T.Matrix4().multiplyMatrices(figInv, o.matrixWorld) : o.matrixWorld);
+    if (!inFig) creaseNormals(g, 65);
     (buckets[key] = buckets[key] || { fig: inFig, mat: src, geos: [] }).geos.push(g);
   });
-  const parts = Object.values(buckets).map(b => ({ fig: b.fig, mat: b.mat, geo: T.BufferGeometryUtils.mergeBufferGeometries(b.geos) }));
+  const parts = Object.values(buckets).map(b => { const geo = T.BufferGeometryUtils.mergeBufferGeometries(b.geos); return { fig: b.fig, mat: b.mat, geo, ink: smoothHull(geo) }; });
   return { parts, figPos: figRoot ? new T.Vector3().setFromMatrixPosition(figRoot.matrixWorld) : null };
 }
 
@@ -334,11 +354,13 @@ export const modelsReady = Promise.all(VEH.filter(v => v.model).map(v => new Pro
 
 const toonCache = {};
 function modelMat(src, colA) {
-  const acc = /^akzent/.test(src.name), glow = src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0.01;
+  // Leuchten dürfen nur Düsen, Schub, Emitter und Lichter; Akzentkanten werden wie bei der Retro-Rakete normal schattiert
+  const acc = /^akzent/.test(src.name), glow = !acc && src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0.01;
   const key = src.name + (acc && colA != null ? ':' + colA : '');
   if (toonCache[key]) return toonCache[key];
   // GLB-Farben sind linear, das Spiel rendert ohne sRGB-Ausgabe: zurückrechnen
   const c = acc && colA != null ? new T.Color(colA) : src.color.clone().convertLinearToSRGB();
+  if (/glas/.test(src.name)) return (toonCache[key] = new T.MeshToonMaterial({ color: 0x8fe9ff, emissive: 0x0a3a55, transparent: true, opacity: 0.38, depthWrite: false, gradientMap: gm }));
   const m = glow ? new T.MeshBasicMaterial({ color: acc && colA != null ? c : src.emissive.clone().convertLinearToSRGB() })
     : new T.MeshToonMaterial({ color: c, gradientMap: gm });
   return (toonCache[key] = m);
@@ -353,7 +375,7 @@ function attachModel(v, colA, body) {
     for (const p of M0.parts) {
       const mesh = new T.Mesh(p.geo, modelMat(p.mat, colA));
       const parent = p.fig ? fig : holder; parent.add(mesh);
-      if (!(mesh.material instanceof T.MeshBasicMaterial)) parent.add(new T.Mesh(p.geo, INK_N));
+      if (!(mesh.material instanceof T.MeshBasicMaterial) && !mesh.material.transparent) parent.add(new T.Mesh(p.ink, INK_N));
     }
   };
   if (MODELS[v.id]) fill(); else modelsReady.then(() => { fill(); if (body.userData.onModel) body.userData.onModel(); });

@@ -1,1 +1,1 @@
-Stand 08.12.2026, 21:45: Version 0.40.0, Jetboard und Scheibengleiter entfernt.
+Stand 08.12.2026, 22:00: Version 0.41.0, Raumfahrzeuge rundlich im Stil der Retro-Rakete, Düsenfeuer beim Beschleunigen.

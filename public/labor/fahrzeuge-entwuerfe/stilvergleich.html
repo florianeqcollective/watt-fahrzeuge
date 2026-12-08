@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stilvergleich Fahrzeuge (Labor)</title>
+<style>html, body { margin: 0; background: #1a1438; overflow: hidden; } canvas { display: block; }</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script type="module">
+// Labor: Retro-Rakete und die Raumfahrzeuge mit den Spielmodulen nebeneinander, zum Vergleich des Stils.
+import { VEH, modelsReady } from '../party/vehicles.js';
+import { Rig } from '../party/rig.js';
+const T = THREE;
+const r = new T.WebGLRenderer({ antialias: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xffffff, 0x554488, 1.15)); const d = new T.DirectionalLight(0xffffff, 0.9); d.position.set(4, 8, 5); sc.add(d);
+const ids = (new URLSearchParams(location.search).get('ids') || 'rakete,raumrenner,raumlander,raumjaeger').split(',');
+const rigs = ids.map((id, i) => { const vi = VEH.findIndex(v => v.id === id); const g = new Rig(vi, { color: 0xff2e9a, number: 7, soft: 0.2 }); g.root.position.x = (i - (ids.length - 1) / 2) * 5; g.root.rotation.y = +(new URLSearchParams(location.search).get('rot') || -0.7); sc.add(g.root); return g; });
+const cam = new T.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200); cam.position.set(0, 6, 22); cam.lookAt(0, 0.8, 0);
+const tick = () => { rigs.forEach(g => g.update({ v: 0, ax: +(new URLSearchParams(location.search).get('ax') || 0), alat: 0, steer: 0 }, 0.016, true)); r.render(sc, cam); };
+tick(); modelsReady.then(() => setTimeout(tick, 50)); setInterval(tick, 200);
+</script>
+</body>
+</html>
