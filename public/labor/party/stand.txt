@@ -1,1 +1,1 @@
-Stand 08.12.2026: Version 0.21.0, vier neue Schwebe-Fahrzeuge (Retro-Rakete, Ente, Scheibengleiter, Jetboard).
+Stand 08.12.2026, 18:40: Version 0.24.0, Fahrzeuge mit glänzendem Lack (Probestück Richtung Videoqualität, alles generiert).
