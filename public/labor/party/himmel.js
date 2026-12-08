@@ -2,7 +2,7 @@
 // Der Horizont nimmt die Dunstfarbe der Welt an, nach oben wird der Himmel tiefer; Nacht dunkler. Alles im Code.
 const T = THREE;
 const VS = 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; }';
-const FS = `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform float haze; uniform float aurora; uniform float time; uniform float overcast; uniform vec3 cloudCol; varying vec3 vDir;
+const FS = `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sun2Dir; uniform vec3 sunCol; uniform float haze; uniform float aurora; uniform float time; uniform float overcast; uniform vec3 cloudCol; varying vec3 vDir;
 float hs(float n){ return fract(sin(n * 127.1) * 43758.5453); }
 float vn(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hs(i), hs(i + 1.0), f); }
 void main(){
@@ -11,6 +11,9 @@ void main(){
   vec3 c = mix(horizon, top, smoothstep(0.0, 1.0, k * (1.0 - haze * 0.45)));
   float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
   c += sunCol * (pow(s, 6.0) * 0.18 + pow(s, 90.0) * 0.55) * (1.0 - overcast);
+  c += vec3(1.0, 0.95, 0.8) * pow(s, 700.0) * 2.2 * (1.0 - overcast) * smoothstep(-0.05, 0.1, sunDir.y);                      // Sonnenscheibe
+  float s2 = max(dot(normalize(vDir), normalize(sun2Dir)), 0.0);
+  c += vec3(0.55, 0.75, 1.0) * (pow(s2, 40.0) * 0.12 + pow(s2, 900.0) * 1.6) * (1.0 - overcast) * smoothstep(-0.05, 0.1, sun2Dir.y);   // zweite, bläulich-weiße Sonne
   if (aurora > 0.0) {
     float a = atan(vDir.x, vDir.z), e = vDir.y;
     float curtain = vn(a * 2.6 + time * 0.04) * 0.65 + vn(a * 7.0 - time * 0.06) * 0.35;
@@ -31,7 +34,7 @@ void main(){
 }`;
 export function makeSky(radius = 450) {
   const mat = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new T.Color(0x3a6ea8) }, horizon: { value: new T.Color(0xc9d8dc) }, sunDir: { value: new T.Vector3(0.45, 0.6, 0.3) }, sunCol: { value: new T.Color(0xffe2b0) }, haze: { value: 0.3 }, aurora: { value: 0 }, time: { value: 0 }, overcast: { value: 0 }, cloudCol: { value: new T.Color(0x9aa4b0) } } });
+    uniforms: { top: { value: new T.Color(0x3a6ea8) }, horizon: { value: new T.Color(0xc9d8dc) }, sunDir: { value: new T.Vector3(0.45, 0.6, 0.3) }, sun2Dir: { value: new T.Vector3(0.2, -0.5, 0.6) }, sunCol: { value: new T.Color(0xffe2b0) }, haze: { value: 0.3 }, aurora: { value: 0 }, time: { value: 0 }, overcast: { value: 0 }, cloudCol: { value: new T.Color(0x9aa4b0) } } });
   const mesh = new T.Mesh(new T.SphereGeometry(radius, 24, 14), mat); mesh.renderOrder = -10; mesh.frustumCulled = false;
   return { mesh, mat };
 }
@@ -45,7 +48,7 @@ export function applySky(sky, horizonHex, night, sunPos, overcast = 0, cloudHex)
   const c = skyColors(horizonHex, night), u = sky.mat.uniforms, f = night === true ? 1 : night ? +night : 0;
   u.horizon.value.copy(c.horizon); u.top.value.copy(c.top); u.sunCol.value.copy(c.sun); u.haze.value = c.haze; u.aurora.value = Math.min(1, Math.max(0, (f - 0.55) / 0.3));
   u.overcast.value = overcast; if (cloudHex != null) u.cloudCol.value.set(cloudHex);
-  if (sunPos) u.sunDir.value.copy(sunPos).normalize();
+  if (sunPos) { u.sunDir.value.copy(sunPos).normalize(); const a = Math.atan2(sunPos.y, sunPos.x) - 0.45; u.sun2Dir.value.set(Math.cos(a) * 0.9, Math.sin(a) * 0.85, 0.75).normalize(); }
 }
 // Weltfarben dämpfen (Stage 0.32.0): Sättigung und Helligkeit der Materialfarben zurücknehmen, Leuchtflächen (emissive), Punkte und Sprites bleiben.
 export const WORLD_MUTE = { sat: 0.78, light: 0.97 };

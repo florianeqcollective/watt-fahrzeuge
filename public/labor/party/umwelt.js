@@ -7,7 +7,9 @@ import { SUN_OFFSET } from './shadows.js';
 const T = THREE, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // Reine Rechenfunktionen (getestet)
-export const sunAngle = t => 2 * Math.PI * t;
+// Satisfactory-Rhythmus: 75 % des Tages hell, 25 % Nacht (45 von 60 Minuten Tag, 15 Nacht)
+export const DAY_SHARE = 0.75;
+export const sunAngle = t => t < DAY_SHARE ? Math.PI * t / DAY_SHARE : Math.PI + Math.PI * (t - DAY_SHARE) / (1 - DAY_SHARE);
 export const elevation = t => Math.sin(sunAngle(t));
 export const nightFactor = e => 1 - sstep(-0.12, 0.22, e);
 export const duskGlow = e => Math.exp(-Math.pow(e / 0.18, 2));
@@ -16,8 +18,10 @@ export function lightDir(t) {
   if (e < 0.04) { d.x = -d.x; d.y = -e; }                  // unter dem Horizont: Mondlicht von der Gegenseite
   d.y = Math.max(d.y, 0.25); return d.normalize();
 }
-export const startPhase = night => night ? 0.8 : 0.3;          // 0.25 = Mittag, 0.75 = Mitternacht
+export const startPhase = night => night ? 0.875 : 0.25;       // 0.375 = Mittag, 0.875 = Mitternacht
 export const WEATHER = { clear: 0, cloudy: 0.45, rain: 1 };
+// Nebeldichte schwankt im Tagesverlauf: Morgen- und Abenddunst, dazu eine langsame Welle
+export const fogSwing = (t, e) => 1 - 0.3 * duskGlow(e) + 0.1 * Math.sin(2 * Math.PI * t * 2.3);
 export function weatherEffect(w) { const o = clamp(w * 1.4, 0, 1); return { overcast: o, fogNear: 1 - 0.55 * w, fogFar: 1 - 0.6 * w, hemi: 1 - 0.2 * w, sun: 1 - 0.75 * o, rain: sstep(0.35, 0.8, w) }; }
 
 function snapshot(scene, hemi, sun) {
@@ -52,7 +56,7 @@ export function makeRain(n = 1600) {
 export function createUmwelt(ctx) {
   const { scene, hemi, sun, camera, track } = ctx, S = ctx.S || {};
   const fixed = S.night === true || S.night === false;                  // feste Tageszeit aus dem Menü
-  const dayLen = (S.dayMin || 20) * 60;
+  const dayLen = (S.dayMin || 60) * 60;
   const startNight = S.night == null ? !!track.def.defaultNight : S.night;
   const box = { scene, camera, hemi, sun };
   track.theme(false, box); const D = snapshot(scene, hemi, sun);
@@ -65,7 +69,7 @@ export function createUmwelt(ctx) {
   const mode = S.weather || 'auto';
   const pickWeather = () => { const r = Math.random(); return r < 0.55 ? 0 : r < 0.75 ? WEATHER.cloudy : WEATHER.rain; };
   if (mode === 'rain') { w = wTarget = 1; } else if (mode === 'cloudy') { w = wTarget = WEATHER.cloudy; } else if (mode === 'clear') { w = wTarget = 0; }
-  const col = new T.Color(), orange = new T.Color(0xff8a4a), grey = new T.Color(0x8a93a0), dir = new T.Vector3();
+  const raw = new T.Vector3(), col = new T.Color(), orange = new T.Color(0xff8a4a), grey = new T.Color(0x8a93a0), dir = new T.Vector3();
   const state = { f: 0, w, e: 0 };
   function update(dt) {
     if (!fixed) t = (t + dt / dayLen) % 1;
@@ -83,11 +87,11 @@ export function createUmwelt(ctx) {
     // Dunst
     if (scene.fog) {
       scene.fog.color.copy(D.fogC).lerp(N.fogC, f).lerp(orange, 0.3 * glow).lerp(col.copy(grey).multiplyScalar(1 - 0.65 * f), 0.7 * fx.overcast);
-      scene.fog.near = (D.near + (N.near - D.near) * f) * fx.fogNear; scene.fog.far = (D.far + (N.far - D.far) * f) * fx.fogFar;
+      const sw = fixed ? 1 : fogSwing(t, e); scene.fog.near = (D.near + (N.near - D.near) * f) * fx.fogNear * sw; scene.fog.far = (D.far + (N.far - D.far) * f) * fx.fogFar * sw;
       scene.background = scene.fog.color.clone();
     }
     // Himmel, Sterne, Planeten
-    if (track.skyDome) applySky(track.skyDome, scene.fog ? scene.fog.color.getHex() : 0x888888, f, dir.clone().setY(Math.max(e, 0.02) + 0.1), fx.overcast, col.copy(grey).multiplyScalar(1 - 0.7 * f).getHex());
+    if (track.skyDome) applySky(track.skyDome, scene.fog ? scene.fog.color.getHex() : 0x888888, f, raw.set(Math.cos(sunAngle(t)) * 0.9, e, 0.45), fx.overcast, col.copy(grey).multiplyScalar(1 - 0.7 * f).getHex());
     const starOp = sstep(0.35, 0.9, f) * (1 - fx.overcast);
     if (track.stars) { track.stars.visible = starOp > 0.02; track.stars.material.opacity = starOp; track.stars.rotation.set(0.4, sunAngle(t) * 0.5, 0); }
     planets.setOpacity(starOp); planets.group.rotation.set(0.4, sunAngle(t) * 0.5, 0); planets.group.position.copy(camera.position);

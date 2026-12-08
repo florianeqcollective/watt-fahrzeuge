@@ -1,1 +1,1 @@
-Stand 08.12.2026, 22:50: Version 0.33.0, Tageszeit, Wetter, Regen und Planeten.
+Stand 08.12.2026, 23:30: Version 0.34.0, Tag und Nacht im Satisfactory-Rhythmus, zwei Sonnen.
