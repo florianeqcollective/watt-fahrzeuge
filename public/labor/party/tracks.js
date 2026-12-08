@@ -1,4 +1,5 @@
 // Rundkurse in verschiedenen Biomen: Neon-Stadt, Märchenwald, Yas Marina, Shanghai. Alles fest platziert, nichts taucht auf oder verschwindet.
+import { makeSky, applySky, muteWorld } from './himmel.js';
 import { pineGeo, broadGeo, trunkGeo, leafTex, barkTex, floorTex } from './wald-real.js';
 import { toon, glowy, inked, M, glowTex, gradientMap, INK, clamp } from './vehicles.js';
 import { yasScenery, yasHeights, shanghaiScenery, shanghaiHeights } from './scenery.js';
@@ -283,6 +284,8 @@ export function buildTrack(def) {
   const ffMat = new T.PointsMaterial({ color: forest ? 0xffe98a : 0xc6ff9a, size: 0.5, map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
   const fireflies = new T.Points(ffGeo, ffMat); fireflies.frustumCulled = false; group.add(fireflies);
 
+  muteWorld(group);   // Weltfarben dämpfen, vor dem Himmel (Stage 0.32.0)
+  const skyDome = makeSky(); group.add(skyDome.mesh);
   let night = def.defaultNight;
   function theme(n, ctx) {
     night = n; const sc = ctx.scene;
@@ -298,10 +301,12 @@ export function buildTrack(def) {
     poleMat.color.set(n ? 0xffe9a8 : 0xd8d0c0); posts.forEach(p => { p.userData.glow.visible = n; });
     if (land) land.theme(n, ctx);
     if (addon) addon.theme(n, ctx);
+    // Himmelskuppel: Horizont = Dunstfarbe der Welt (Stage 0.32.0)
+    { const fogC = sc.fog ? sc.fog.color : sc.background; applySky(skyDome, fogC.getHex(), n, ctx.sun && ctx.sun.position); sc.background = fogC.clone(); }
     if (ctx.camera) { ctx.camera.far = land ? land.far : 900; ctx.camera.updateProjectionMatrix(); }
   }
   function update(px, pz, t, dt, py, duel, player) {
-    stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
+    skyDome.mesh.position.set(px, py || 0, pz); stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
     const pa = ffGeo.attributes.position;
     for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
     pa.needsUpdate = true;
