@@ -1,1 +1,1 @@
-Stand 08.12.2026, 21:20: Version 0.30.0, Farbpipeline (sRGB und Filmkurve) als Grundlage für realistischere Welten.
+Stand 08.12.2026, 21:45: Version 0.31.0, Märchenwald natürlicher (Bäume, Boden, Dunst), erste Welt auf dem Weg zum Photorealismus.
