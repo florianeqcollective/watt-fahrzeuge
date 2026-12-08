@@ -24,7 +24,11 @@ export const ENGINES = {
   wattbuggy: { peak: 88, w: 22, top: 0, shift: 1, tal: 'Ausgeglichene Kennlinie ohne Eigenheit.' },
   gleiter: { peak: 90, w: 30, top: 0, shift: 1, tal: 'Breites Fenster: verzeiht falsche Drehzahl am meisten, hat aber keine Spitze.' },
   gipfel: { peak: 94, w: 22, top: 0, shift: 0.5, tal: 'Der beste Punkt wandert am Berg nur halb so weit: kaum Hochdrehen nötig.' },
-  pfeil: { peak: 92, w: 16, top: 0.06, shift: 1, tal: 'Schmales Fenster mit hoher Spitze (+6 %): belohnt genaues Treten, bestraft Schwankungen.' }
+  pfeil: { peak: 92, w: 16, top: 0.06, shift: 1, tal: 'Schmales Fenster mit hoher Spitze (+6 %): belohnt genaues Treten, bestraft Schwankungen.' },
+  rakete: { peak: 86, w: 20, top: 0.03, shift: 1, tal: 'Kräftig in der Mitte: beste Drehzahl 86 rpm, am besten Punkt etwas mehr Leistung.' },
+  ente: { peak: 90, w: 26, top: 0, shift: 1, tal: 'Gutmütig: recht breites Fenster um 90 rpm.' },
+  scheibe: { peak: 96, w: 22, top: 0.02, shift: 1, tal: 'Dreht gern hoch: beste Drehzahl 96 rpm.' },
+  jetboard: { peak: 100, w: 24, top: 0, shift: 0.7, tal: 'Hohe Trittfrequenz um 100 rpm, am Berg muss es kaum höher drehen.' }
 };
 export const engineFor = id => ENGINES[id] || ENGINES.wattbuggy;
 
