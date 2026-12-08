@@ -15,6 +15,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 - Party, Yas Marina (Stage 0.17.1): Zieltor am Ende des Achterbahn-Sprints entfernt, als Ziel bleibt nur die leuchtende Schachbrettlinie auf der Fahrbahn.
 ### Hinzugefügt
 
+- **Feinere Fassaden in Shanghai und Yas Marina, Stage 0.38.0** (Flo, 08.12.2026: Umbau bis zum Ende): Gebäudefassaden mit Geschossbändern, Pilastern, Fensterrahmen, Sprossen und Glas mit Spiegelstreifen statt flacher Rechtecke. Damit haben alle vier Welten eine gegliederte Fassade. Ungetestet auf echter Grafikkarte.
+
 - **Weiche Welten ohne Konturen, Stage 0.37.0** (Flo, 08.12.2026: Umbau bis zum Ende, nicht wie Zwift): In allen Welten Schattierung mit weichem Verlauf statt Comic-Stufen (Toon-Rampe 48 Stufen, gefiltert) und die schwarzen Konturschalen an Felsen, Pilzen und Büschen aus. Fahrzeuge unverändert. Ungetestet auf echter Grafikkarte.
 
 - **Glühen (Bloom), Stage 0.36.0** (Flo, 08.12.2026: Umbau bis zum Ende, Qualitätsziel Satisfactory): Neues Modul `bloom.js`, Eigenbau ohne Zusatzdateien: Szene in ein HDR-Ziel, helle Stellen herausfiltern, auf 1/4 und 1/8 weichzeichnen, aufaddieren, Filmkurve und sRGB im letzten Schritt. Lampen, Fenster, Sonne und Leuchtflächen glühen. Aus bei Grafik „Sparsam“; fehlen Gleitkomma-Ziele, wird ohne Glühen weitergezeichnet. Kosten auf echter Grafikkarte unbekannt (Bildrate prüfen). Ungetestet auf echter Grafikkarte.

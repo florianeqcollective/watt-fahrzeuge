@@ -39,7 +39,16 @@ export function tools(env, seed) {
   function facadeTex(kind) {
     return ctex(128, 256, (x, w, h) => { const fl = 16, bay = 32, base = { office: '#152040', glass: '#1a2a52', resid: '#3a2a30', hotel: '#2a2034', old: '#4a3a30' }[kind] || '#152040';
       x.fillStyle = base; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,150,90,.14)'); g.addColorStop(1, 'rgba(120,140,255,.06)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-      for (let f = 0; f < h / fl; f++) for (let b = 0; b < w / bay; b++) { const lit = rnd() < (kind === 'resid' ? 0.45 : kind === 'old' ? 0.7 : 0.6); x.fillStyle = lit ? pick(['#ffe2a8', '#fff2d0', '#ffd08a', '#cfe6ff']) : 'rgba(10,12,30,.8)'; x.fillRect(b * bay + 4, f * fl + 4, bay - 8, fl - 7); } });
+      // Stage 0.38.0 (Qualitätsziel Satisfactory-Fassade): Geschossbänder, Pilaster, Fensterrahmen, Glas mit Spiegelstreifen
+      for (let f = 0; f < h / fl; f++) for (let b = 0; b < w / bay; b++) {
+        const lit = rnd() < (kind === 'resid' ? 0.45 : kind === 'old' ? 0.7 : 0.6), X = b * bay, Y = f * fl;
+        x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(X, Y + fl - 2, bay, 1); x.fillStyle = 'rgba(0,0,10,.40)'; x.fillRect(X, Y + fl - 1, bay, 1);   // Geschossband
+        x.fillStyle = 'rgba(0,0,10,.35)'; x.fillRect(X, Y, 3, fl); x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(X + 3, Y, 1, fl);              // Pilaster
+        x.fillStyle = '#080a18'; x.fillRect(X + 4, Y + 3, bay - 8, fl - 6);                                                                           // Rahmen
+        x.fillStyle = lit ? pick(['#ffe2a8', '#fff2d0', '#ffd08a', '#cfe6ff']) : '#141c36'; x.fillRect(X + 5, Y + 4, bay - 10, fl - 8);
+        if (!lit) { x.fillStyle = 'rgba(150,180,255,.20)'; x.fillRect(X + 5, Y + 4, bay - 10, 3); } else { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(X + 5, Y + fl - 7, bay - 10, 2); }
+        x.fillStyle = '#080a18'; x.fillRect(X + bay / 2 - 1, Y + 4, 1, fl - 8);                                                                       // Sprosse
+      } });
   }
   const FAC = {}; ['office', 'glass', 'resid', 'hotel', 'old'].forEach(k => { FAC[k] = [0, 1].map(() => facadeTex(k)); });
   const roofM = new T.MeshLambertMaterial({ color: 0x1a1426 });
