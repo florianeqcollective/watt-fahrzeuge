@@ -168,6 +168,8 @@ Quelle: Kevin, 08.12.2026 („pro grand prix 4 strecken … jeder grand prix sol
 - Alle Strecken rund 3,15 km (Runde ca. 132 s). Ablauf je Strecke: Steckbrief, Skizze (`ctrl`-Liste), 3D-Probefahrt im Labor, Übernahme in `party/tracks.js`.
 - Reihenfolge: zuerst die Serie Lichter samt Grand-Prix-Rahmen (Seriewahl, Gesamtwertung, Pokal), dann Sonntagsfahrt, Naturgewalten, Chaos-Cup.
 
+**Namen (Kevin, 08.12.2026):** Die Serie heißt jetzt Grand Prix der Gelassenheit, die Strecken Schwanensee-Runde, Tulpenmühle und Weinlese-Kehren (Stage 0.22.2).
+
 **Stand 08.12.2026:** Die Serie Sonntagsfahrt ist auf der Stage gebaut (FR-26, Stage 0.22.0, Kevin: „bau mal den ersten Grand Prix bitte“). Der Märchenwald bleibt vorerst unverändert das Finale. Nach Kevins Kritik (Verlauf zu brav, kein Höhepunkt, Grafik schwach) ist das Seeufer als Muster neu gebaut, mit ruhigem Höhepunkt (Ruhezone, Rückenwind für gleichmäßiges Fahren). Danach (Kevin: „Ja, umsetzen“) auch Tulpenfelder und Weinberg neu, jede Strecke mit eigenem ruhigem Höhepunkt: Mühlentakt, Weinlese, Glühwürmchen-Lichtung im Märchenwald.
 
 **Offene Fragen:**
