@@ -7,7 +7,7 @@ import { engineFor, curveAt } from './engine.js';
 import { zoneOf, GOALS, strength, OFFER_EVERY, FIRST_OFFER, FAIL_COOLDOWN, REWARD_COOLDOWN, EVENT_GAP, steadyStrength, CALM_SECS, CALM_GAIN, SOG_SECS_STEADY, POINTS, GEARS } from './config.js';
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
-import { CALM, createCalm, stepCalm, inCalmZone, calmShare, zoneOfKind, zoneTask } from './calm.js';
+import { CALM, createCalm, stepCalm, inCalmZone, calmProgress, zoneOfKind, zoneTask } from './calm.js';
 import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -262,8 +262,8 @@ export class Race {
     for (const e of ev) {
       if (e === 'enter') { if (r.isPlayer) this.emit(z.name + ': ' + zoneTask(z, cadT), 'calm-in', r); }
       else if (e === 'cp-ok' || e === 'cp-miss') { if (r.isPlayer) this.emit(e === 'cp-ok' ? 'Kehre ruhig genommen (' + r.cz.cpOk + ')' : 'Kehre zu unruhig', 'calm-cp', r, { ok: e === 'cp-ok', n: r.cz.cpN }); }
-      else if (e === 'ok') { r.fx.tail = CALM.tailS; r.stats.zone = (r.stats.zone || 0) + 1; this.emit(r.isPlayer ? 'Ruhig gefahren! Rückenwind für ' + CALM.tailS + ' s' : r.name + ' hat Rückenwind', 'calm-ok', r, { share: calmShare(r.cz) }); }
-      else if (e === 'fail' && r.isPlayer) this.emit('Zu unruhig, diesmal kein Rückenwind (' + Math.round(calmShare(r.cz) * 100) + ' % ruhig)', 'calm-fail', r, { share: calmShare(r.cz) });
+      else if (e === 'ok') { r.fx.tail = CALM.tailS; r.stats.zone = (r.stats.zone || 0) + 1; this.emit(r.isPlayer ? 'Geschafft! Rückenwind für ' + CALM.tailS + ' s' : r.name + ' hat Rückenwind', 'calm-ok', r); }
+      else if (e === 'fail' && r.isPlayer) this.emit('Diesmal kein Rückenwind (' + Math.round(r.cz.tOk) + ' von ' + CALM.needS + ' s im Bereich)', 'calm-fail', r);
     }
   }
   accept(r, kind) {

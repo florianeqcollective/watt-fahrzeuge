@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 
+- **Höhepunkte der Sonntagsfahrt leichter erreichbar, Stage 0.22.1** (Kevin, 08.12.2026: „die besonderheiten der neuen strecken müssen etwas einfacher zu erreichen sein (größere range anbieten bitte und weniger lange "sammeln")“): Breitere Bereiche: Ruhezone und Weinlese 45 bis 85 % FTP (vorher 55 bis 80 bzw. 55 bis 75), Mühlentakt ±12 U/min um die Wunschkadenz (vorher ±7), Glühwürmchen-Lichtung 30 bis 65 % (vorher 40 bis 60). Statt 70 % der ganzen Zone reichen jetzt 10 Sekunden im Bereich, auch mit Unterbrechungen; der Rückenwind kommt sofort, sobald sie gesammelt sind. Die Anzeige zeigt „noch N s“. Schilder angepasst. Zahlen sind Vorschläge von Claude; nicht mit echtem Trainer getestet.
+
 - Party, Gegenwind (Stage 0.17.2): Fehler behoben, durch den die zufällige Gegenwind-Challenge kaum noch kam, auch als Letzter. Der Wurf wurde während jeder Aufgabe verschoben, und Aufgaben laufen fast durchgehend. Jetzt wird im normalen Takt gewürfelt; ein Treffer während einer Aufgabe wartet und erscheint, sobald man frei ist.
 
 - Party, Yas Marina (Stage 0.17.1): Zieltor am Ende des Achterbahn-Sprints entfernt, als Ziel bleibt nur die leuchtende Schachbrettlinie auf der Fahrbahn.
