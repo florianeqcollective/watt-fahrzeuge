@@ -37,6 +37,6 @@ describe('Lobby (solo gegen Bots)', () => {
   });
   it('wählt gültige Fahrzeug-Nummern', () => {
     const L = fillBots(newLobby(S), 7, seeded());
-    expect(L.members.slice(1).every(m => m.veh >= 0 && m.veh < 10)).toBe(true);   // 10 Fahrzeuge seit Stage 0.21.0
+    expect(L.members.slice(1).every(m => m.veh >= 0 && m.veh < 13)).toBe(true);   // 13 Fahrzeuge seit Stage 0.39.0
   });
 });

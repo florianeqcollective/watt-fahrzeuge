@@ -71,7 +71,7 @@ function plate(n) {
 
 // top = Endgeschwindigkeit, acc = Beschleunigung, hand = Lenkung/Kurvenhalt, mass = Gewicht
 // rz = hinteres Ende, plate = [Höhe], tail = [x, Höhe] der Rücklichter
-export const VEH = [
+const BASE_LIST = [
   { id: 'koloss', name: 'Koloss', tag: 'Schwergewicht', tal: 'Talent: Schild hält doppelt so lang. Höchste Endgeschwindigkeit, aber träge am Start und schwer zu lenken.',
     top: 1.2, acc: 0.55, hand: 0.6, mass: 1.7, boostMul: 0.9, sprintNeed: 4.5, shieldMul: 2, sogMul: 1, bumpMul: 0.6,
     R: 0.8, w: 0.7, x: 1.35, z: 1.5, rest: 1.25, sx: 0.85, sy: 0.3, rings: 8, ringR: 0.13, lugs: true, hover: 0,
@@ -124,7 +124,32 @@ export const VEH = [
     R: 0.3, w: 0.3, x: 0.45, z: 0.5, rest: 0.54, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
     seat: [0, 1.16, 0.02], sc: 1.2, lean0: -0.28, pal: { a: 0x2a2a30, b: 0xff7a1f, h: 0xff7a1f, s: 0x2a2a30 }, bubble: 2.4,
     rz: 0.9, plate: 0, tail: [0, 0], flames: [[-0.54, -0.04, 0.5], [0.54, -0.04, 0.5]] }
+
 ];
+// Modellmaße in o sind in Blender-Metern; MS skaliert sie auf die Größe der übrigen Fahrzeuge.
+const MS = 1.35;
+const VEH_BASE = Object.fromEntries(BASE_LIST.map(v => [v.id, v]));
+export const VEH = BASE_LIST.concat([
+  // Raumfahrzeuge aus Blender (GLB in models/). Fahrwerte gleich wie Pfeil, Koloss und Blitz, damit die Balance unverändert bleibt.
+  space('raumrenner', 'Raumrenner', 'pfeil', { model: 'raumrenner.glb', fig: 'Waschbaer_F1', x: 0.8, z: 1.1, rz: 1.9, plate: 0.05, tail: [0.3, 0.1],
+    flames: [[-0.44, 0, 1.8], [0.44, 0, 1.8]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xc6ff3d, h: 0xc6ff3d, s: 0x1b1830 } }),
+  space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.8, z: 0.7, rz: 1.45, plate: 0.3, tail: [0.5, 0.2],
+    flames: [[-0.3, 0.18, 1.55], [0.3, 0.18, 1.55]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
+  space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 1.0, rz: 2.0, plate: 0.25, tail: [0.3, 0.15],
+    flames: [[-0.17, 0.16, 2.1], [0.17, 0.16, 2.1]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
+]);
+
+// Raumfahrzeug: übernimmt Fahrwerte und Talent von einem bestehenden Typ, schwebt, Fahrer steckt im Modell.
+function space(id, name, base, o) {
+  const B = VEH_BASE[base], rest = 0.6 * MS;
+  const sy = y => (y + 0.6) * MS - rest; // Höhe relativ zur Ruhelage der Karosserie
+  return Object.assign({}, B, { id, name, tag: B.tag + ', Raumfahrt', R: 0.3, w: 0.5, rest, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.45,
+    seat: [0, 0.2, 0.45], sc: 1, lean0: 0.05, ms: MS }, o, {
+    x: o.x * MS, z: o.z * MS, rz: o.rz * MS, plate: sy(o.plate), tail: [o.tail[0] * MS, sy(o.tail[1])], bubble: o.bubble * MS,
+    flames: o.flames.map(f => [f[0] * MS, sy(f[1]), f[2] * MS])
+  });
+}
+
 
 // Karosserie. colA überschreibt die Hauptfarbe (damit gleiche Modelle unterscheidbar bleiben).
 export function buildBody(v, colA, num) {
@@ -251,6 +276,7 @@ export function buildBody(v, colA, num) {
   }
   // gemeinsam: Rücklichter und Startnummer
   [-1, 1].forEach(s => body.add(box(0.2, 0.09, 0.05, M.red, s * v.tail[0], v.tail[1], v.rz + 0.03)));
+  if (v.model) attachModel(v, colA, body);
   if (num != null) { const p = plate(num); p.position.set(0, v.plate, v.rz + 0.05); body.add(p); }
   const flames = v.flames.map(a => {
     const f = new T.Mesh(new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
@@ -262,6 +288,12 @@ export function buildBody(v, colA, num) {
 export function buildWheel(v, colB) {
   const root = new T.Group(), spin = new T.Group(); root.add(spin);
   const mP = glowy(colB != null ? colB : v.pal.b, 0.35);
+  if (v.model) {
+    // Raumfahrzeug: Schwebe-Emitter sind im Modell, hier nur der Lichtfleck auf dem Boden
+    const gl = new T.Mesh(new T.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTex, color: 0x48e8ff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false }));
+    root.add(gl); root.userData.hover = gl;
+    return { root, spin };
+  }
   if (v.hover > 0) {
     const pod = new T.Mesh(new T.SphereGeometry(0.34, 14, 10), toon(v.pal.a)); pod.scale.set(1, 0.55, 1); inked(spin, pod, 0.1);
     const disc = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.04, 14), new T.MeshBasicMaterial({ color: 0x48e8ff })); disc.position.y = -0.12; spin.add(disc);
@@ -277,4 +309,63 @@ export function buildWheel(v, colB) {
   // Bremsscheibe als Detail
   spin.add(new T.Mesh(new T.CylinderGeometry(v.R * 0.5, v.R * 0.5, v.w * 1.02, 14).rotateZ(Math.PI / 2), M.steel));
   return { root, spin };
+}
+
+// ---------- Raumfahrzeuge: GLB-Modelle aus Blender ----------
+// Geladen wird einmal beim Start. Pro Material werden alle Teile zu einem Mesh zusammengefasst (wenige Draw-Calls),
+// die Figur bleibt eigenes Objekt, damit sie sich in Kurven mitneigen kann. Akzentfarbe = Spielerfarbe.
+const MODEL_DIR = new URL('./models/', import.meta.url).href;
+const MODELS = {};
+const INK_N = new T.MeshBasicMaterial({ color: 0x07030f, side: T.BackSide });
+INK_N.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normal * 0.016;'); };
+
+function prepModel(scene, v) {
+  scene.updateMatrixWorld(true);
+  const figRoot = v.fig ? scene.getObjectByName(v.fig) : null;
+  const figInv = figRoot ? new T.Matrix4().copy(figRoot.matrixWorld).invert() : null;
+  const buckets = {};
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    let inFig = false; for (let p = o; p; p = p.parent) if (p === figRoot) { inFig = true; break; }
+    const src = o.material, key = (inFig ? 'f:' : 'v:') + src.name;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    Object.keys(g.attributes).forEach(n => { if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); });
+    g.applyMatrix4(inFig ? new T.Matrix4().multiplyMatrices(figInv, o.matrixWorld) : o.matrixWorld);
+    (buckets[key] = buckets[key] || { fig: inFig, mat: src, geos: [] }).geos.push(g);
+  });
+  const parts = Object.values(buckets).map(b => ({ fig: b.fig, mat: b.mat, geo: T.BufferGeometryUtils.mergeBufferGeometries(b.geos) }));
+  return { parts, figPos: figRoot ? new T.Vector3().setFromMatrixPosition(figRoot.matrixWorld) : null };
+}
+
+export const modelsReady = Promise.all(VEH.filter(v => v.model).map(v => new Promise(res => {
+  if (!T.GLTFLoader || !T.BufferGeometryUtils) { console.warn('GLTFLoader fehlt, Raumfahrzeuge bleiben leer'); return res(); }
+  new T.GLTFLoader().load(MODEL_DIR + v.model, g => { try { MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
+    undefined, e => { console.warn('Modell nicht geladen', v.model, e); res(); });
+})));
+
+const toonCache = {};
+function modelMat(src, colA) {
+  const acc = /^akzent/.test(src.name), glow = src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0.01;
+  const key = src.name + (acc && colA != null ? ':' + colA : '');
+  if (toonCache[key]) return toonCache[key];
+  // GLB-Farben sind linear, das Spiel rendert ohne sRGB-Ausgabe: zurückrechnen
+  const c = acc && colA != null ? new T.Color(colA) : src.color.clone().convertLinearToSRGB();
+  const m = glow ? new T.MeshBasicMaterial({ color: acc && colA != null ? c : src.emissive.clone().convertLinearToSRGB() })
+    : new T.MeshToonMaterial({ color: c, gradientMap: gm });
+  return (toonCache[key] = m);
+}
+
+function attachModel(v, colA, body) {
+  const holder = new T.Group(); holder.rotation.y = Math.PI; holder.position.y = -v.rest; holder.scale.setScalar(v.ms || 1); body.add(holder);
+  const fill = () => {
+    const M0 = MODELS[v.id]; if (!M0) return;
+    let fig = null;
+    if (M0.figPos) { fig = new T.Group(); fig.position.copy(M0.figPos); holder.add(fig); body.userData.fig = fig; }
+    for (const p of M0.parts) {
+      const mesh = new T.Mesh(p.geo, modelMat(p.mat, colA));
+      const parent = p.fig ? fig : holder; parent.add(mesh);
+      if (!(mesh.material instanceof T.MeshBasicMaterial)) parent.add(new T.Mesh(p.geo, INK_N));
+    }
+  };
+  if (MODELS[v.id]) fill(); else modelsReady.then(() => { fill(); if (body.userData.onModel) body.userData.onModel(); });
 }

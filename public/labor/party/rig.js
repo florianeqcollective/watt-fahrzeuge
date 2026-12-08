@@ -61,6 +61,8 @@ export class Rig {
     this.wheelG.position.set(seat[0], seat[1] + 0.36 * sc, seat[2] - 0.55 * sc); this.wheelG.scale.setScalar(sc);
     this.lever.position.set(seat[0] + 0.58 * sc, seat[1] - 0.04 * sc, seat[2] - 0.15 * sc); this.lever.scale.setScalar(sc);
     this.leverTop = V(this.lever.position.x, this.lever.position.y + 0.32 * sc, this.lever.position.z);
+    // Raumfahrzeug: Fahrer und Lenkrad stecken im Modell, eigene Figur und Aufhängung ausblenden
+    if (v.model) { this.driver.visible = false; this.wheelG.visible = false; this.lever.visible = false; this.C.forEach(c => { c.arm.visible = false; }); }
     // Effekte
     this.shadow = new T.Mesh(new T.PlaneGeometry(3.4, 5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
     this.shadow.position.y = 0.04; this.shadow.scale.set(v.x * 1.05, 1, v.z / 1.25); this.root.add(this.shadow);
@@ -81,6 +83,7 @@ export class Rig {
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
     addTeile(this);   // viele weitere Bauteile (teile.js)
     skinShared(); if (!v.custom) texturize(this.body, 1.3, paintTex(wearFor(v.id))); addFeinheiten(this, opts.number, opts.color); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
+    if (v.model) this.body.userData.onModel = () => gloss(this.body);   // Raumfahrzeug: Modell kommt evtl. erst nach dem Laden
     if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
@@ -160,5 +163,8 @@ export class Rig {
       const el = sh.clone().addScaledVector(dir, dist / 2).addScaledVector(pole, hgt);
       link(a.up, sh, el); link(a.fo, el, hand); a.el.position.copy(el); a.hand.position.copy(hand);
     }
+    // Figur im Raumfahrzeug neigt sich mit (Modell ist um 180° gedreht, daher Vorzeichen)
+    const fig = this.body.userData.fig;
+    if (fig) fig.rotation.set(-(tx2 - lean0) * 0.5, ty2 * 1.4, -tz2 * 0.8);
   }
 }
