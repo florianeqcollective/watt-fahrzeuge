@@ -76,7 +76,7 @@ export class Rig {
     this.bumpAt = null;
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
     addTeile(this);   // viele weitere Bauteile (teile.js)
-    skinShared(); if (!v.custom) texturize(this.body, 1.3); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g);   // Texturen (textures.js)
+    skinShared(); if (!v.custom) texturize(this.body, 1.3); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
     if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
