@@ -30,6 +30,8 @@ export const ENGINES = {
   scheibe: { peak: 96, w: 22, top: 0.02, shift: 1, tal: 'Dreht gern hoch: beste Drehzahl 96 rpm.' },
   jetboard: { peak: 100, w: 24, top: 0, shift: 0.7, tal: 'Hohe Trittfrequenz um 100 rpm, am Berg muss es kaum höher drehen.' }
 };
+// Raumfahrzeuge (Stage 0.39.0) fahren mit der Kennlinie ihres Grundtyps
+ENGINES.raumrenner = ENGINES.pfeil; ENGINES.raumlander = ENGINES.koloss; ENGINES.raumjaeger = ENGINES.blitz;
 export const engineFor = id => ENGINES[id] || ENGINES.wattbuggy;
 
 // Beste Drehzahl bei Steigung g (Anteil, 0,06 = 6 %)
