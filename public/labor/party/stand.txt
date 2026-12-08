@@ -1,1 +1,1 @@
-Stand 08.12.2026, 19:45: Version 0.27.0, gedämpfte Fahrzeugfarben, Prüfbild-Werkzeug.
+Stand 08.12.2026, 20:15: Version 0.28.0, detailliertere Fahrer.

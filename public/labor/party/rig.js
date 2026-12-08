@@ -2,6 +2,7 @@
 import { VEH, buildBody, buildWheel, toon, glowy, inked, box, ball, link, V, Zv, Yv, M, clamp, glowTex, shadowTex } from './vehicles.js';
 import { addDetails, animDetails } from './details.js';
 import { addTeile } from './teile.js';
+import { addFahrerDetail } from './fahrer.js';
 import { texturize, tireSkin, skinShared, gloss } from './textures.js';
 import { customBody, legsFor } from './neue-fahrzeuge.js';
 const T = THREE;
@@ -47,6 +48,7 @@ export class Rig {
     this.head.add(box(0.36, 0.15, 0.12, vis, 0, 0.25, -0.22));
     inked(this.head, box(0.07, 0.12, 0.34, trim, 0, 0.5, 0), 0.12);
     inked(this.head, box(0.06, 0.16, 0.16, trim, -0.26, 0.22, 0.02), 0.1); inked(this.head, box(0.06, 0.16, 0.16, trim, 0.26, 0.22, 0.02), 0.1);
+    addFahrerDetail(this, v, !cu || cu.pose === 'sitz');
     this.arms = [-1, 1].map(s => ({ s, up: cylG(0.075, suit), fo: cylG(0.065, suit), el: ball(0.085, suit), hand: ball(0.1, glove) }));
     this.arms.forEach(a => d.add(a.up, a.fo, a.el, a.hand));
     inked(this.wheelG, new T.Mesh(new T.TorusGeometry(0.2, 0.032, 8, 18), M.lime), 0.3);
