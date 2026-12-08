@@ -1,1 +1,1 @@
-Stand 08.12.2026, 19:00: Version 0.25.0, weiche Schatten der Fahrzeuge auf Straße und Boden.
+Stand 08.12.2026, 19:20: Version 0.26.0, abgerundete Karosserien.
