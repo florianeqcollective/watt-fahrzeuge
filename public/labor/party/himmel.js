@@ -63,3 +63,20 @@ export function muteWorld(root, k = WORLD_MUTE) {
   });
   return seen.size;
 }
+// Weichere Schattierung statt Comic-Stufen, keine Konturlinien in den Welten (Stage 0.37.0, Qualitätsziel Satisfactory).
+// Fahrzeuge bleiben unverändert (sie liegen nicht in der Weltgruppe).
+let RAMP = null;
+export function softRamp() {
+  if (RAMP) return RAMP; const n = 48, d = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1), v = Math.round(255 * (0.28 + 0.72 * Math.pow(x, 0.85))); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  RAMP = new T.DataTexture(d, n, 1, T.RGBAFormat); RAMP.minFilter = RAMP.magFilter = T.LinearFilter; RAMP.generateMipmaps = false; RAMP.needsUpdate = true; return RAMP;
+}
+export function softenWorld(root, ink) {
+  const seen = new Set(); let hidden = 0;
+  root.traverse(o => {
+    if (!o.isMesh && !o.isInstancedMesh) return;
+    if (ink && o.material === ink) { o.visible = false; hidden++; return; }
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && m.isMeshToonMaterial && !seen.has(m)) { seen.add(m); m.gradientMap = softRamp(); m.needsUpdate = true; } });
+  });
+  return { materials: seen.size, hidden };
+}

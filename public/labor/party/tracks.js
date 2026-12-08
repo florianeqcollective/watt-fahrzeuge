@@ -1,5 +1,5 @@
 // Rundkurse in verschiedenen Biomen: Neon-Stadt, Märchenwald, Yas Marina, Shanghai. Alles fest platziert, nichts taucht auf oder verschwindet.
-import { makeSky, applySky, muteWorld } from './himmel.js';
+import { makeSky, applySky, muteWorld, softenWorld } from './himmel.js';
 import { pineGeo, broadGeo, trunkGeo, leafTex, barkTex, floorTex } from './wald-real.js';
 import { toon, glowy, inked, M, glowTex, gradientMap, INK, clamp } from './vehicles.js';
 import { yasScenery, yasHeights, shanghaiScenery, shanghaiHeights } from './scenery.js';
@@ -284,6 +284,7 @@ export function buildTrack(def) {
   const ffMat = new T.PointsMaterial({ color: forest ? 0xffe98a : 0xc6ff9a, size: 0.5, map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
   const fireflies = new T.Points(ffGeo, ffMat); fireflies.frustumCulled = false; group.add(fireflies);
 
+  softenWorld(group, INK);   // weiche Schattierung, keine Konturen (Stage 0.37.0)
   muteWorld(group);   // Weltfarben dämpfen, vor dem Himmel (Stage 0.32.0)
   const skyDome = makeSky(); group.add(skyDome.mesh);
   let night = def.defaultNight;

@@ -1,1 +1,1 @@
-Stand 09.12.2026, 00:15: Version 0.36.0, Glühen (Bloom) für Lampen, Fenster und Sonne.
+Stand 09.12.2026, 00:40: Version 0.37.0, weiche Schattierung und keine Konturen in den Welten.

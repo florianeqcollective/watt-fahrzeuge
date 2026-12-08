@@ -20,3 +20,12 @@ describe('Himmel und Weltfarben (Stage 0.32.0)', () => {
     expect(h1.s).toBeLessThan(h0.s); expect(m.emissive.getHex()).toBe(e0);
   });
 });
+
+describe('Weiche Welten (Stage 0.37.0)', () => {
+  it('softenWorld setzt weiche Rampe auf Toon-Materialien und versteckt nur das übergebene Konturmaterial', () => {
+    const ink = new THREE.MeshBasicMaterial(), toon = new THREE.MeshToonMaterial(), g = new THREE.Group();
+    const a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), toon), b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ink), c = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    g.add(a, b, c); const r = H.softenWorld(g, ink);
+    expect(r.hidden).toBe(1); expect(b.visible).toBe(false); expect(a.visible).toBe(true); expect(c.visible).toBe(true); expect(toon.gradientMap).toBe(H.softRamp()); expect(H.softRamp().magFilter).toBe(THREE.LinearFilter);
+  });
+});
