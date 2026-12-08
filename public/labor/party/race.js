@@ -213,7 +213,8 @@ export class Race {
     g.left -= dt;
     if (g.kind === 'sprint') { if (o.r >= 1.2) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = r.veh.sprintNeed; }
     else if (g.kind === 'interval') { if (z === 4) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.7); g.need = 30; }
-    else { const inR = Math.abs(o.cad - g.cadT) <= g.band && r.v > 6; if (inR) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = 18; }
+    else { if (g.kind === 'cadence') { const pk = curveAt(engineFor(r.veh.id), 0, r.grade || 0, null).peak; if (Math.abs(pk - g.cadT) > 3.5) g.cadT = Math.round(pk / 5) * 5; }   // das Ziel wandert mit der Steigung, in 5er-Schritten
+      const inR = Math.abs(o.cad - g.cadT) <= g.band && r.v > 6; if (inR) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = 18; }
     g.ok = g.kind === 'sprint' ? o.r >= 1.2 : g.kind === 'interval' ? z === 4 : Math.abs(o.cad - g.cadT) <= g.band;
     if (g.prog >= g.need) this.reward(r, g);
     else if (g.left <= 0) { r.stats.fails++; if (r.isPlayer) this.emit(def.name + ' verpasst', 'fail', r); r.goal = null; r.cool = FAIL_COOLDOWN; }
@@ -246,7 +247,7 @@ export class Race {
   accept(r, kind) {
     if (!r.offer || r.goal || r.offer.kinds.indexOf(kind) < 0) return false;
     const def = GOALS[kind]; const g = { kind, prog: 0, need: 1, left: def.win, st: r.offer.st, p: r.offer.p, ok: false };
-    if (kind === 'cadence') { g.cadT = Math.round((r.type.cad + rnd(-6, 8)) / 5) * 5; g.band = 8; }
+    if (kind === 'cadence') { g.cadT = Math.round(curveAt(engineFor(r.veh.id), 0, r.grade || 0, null).peak / 5) * 5; g.band = 8; }   // Ziel = beste Drehzahl des Motors (seit 0.20.0)
     if (STEADY_GOALS[kind]) startSteady(g, rnd);
     r.lastKind = kind; r.goal = g; r.offer = null; if (r.isPlayer) this.emit(def.name + ' gestartet', 'goal', r); return true;
   }

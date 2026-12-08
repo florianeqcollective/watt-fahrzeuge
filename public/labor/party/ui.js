@@ -120,7 +120,7 @@ export class Hud {
       key = 'g' + g.kind + (g.kind === 'cadence' ? g.cadT : '') + (g.tgt || '');
       if (this.cache.gk !== key) { this.cache.gk = key; body.innerHTML = `<div style="font-weight:900;font-size:1.15em" id="gN"></div><div class="muted" id="gX" style="color:#cfc8ee"></div><div class="meter" style="background:#2c2063"><i id="gP"></i></div><div class="mini"><span id="gL"></span><span id="gR"></span></div>`; }
       this.setT($('gN'), def.ico + ' ' + def.name + ' → ' + def.reward);
-      const tx = def.hint ? def.hint(g, p) : g.kind === 'cadence' ? `Halte ${g.cadT - g.band}–${g.cadT + g.band} rpm (jetzt ${Math.round(p.last.cad)})` : g.kind === 'sprint' ? `Über 120 % FTP für ${g.need.toFixed(0)} s` : '30 s in Zone 4 bleiben';
+      const tx = def.hint ? def.hint(g, p) : g.kind === 'cadence' ? `Beste Drehzahl halten: ${g.cadT - g.band}–${g.cadT + g.band} rpm (jetzt ${Math.round(p.last.cad)})` : g.kind === 'sprint' ? `Über 120 % FTP für ${g.need.toFixed(0)} s` : '30 s in Zone 4 bleiben';
       this.setT($('gX'), tx); const pb = $('gP'); pb.style.width = pct * 100 + '%'; pb.style.background = g.ok ? '#b6ff3b' : '#ff9a1f';
       this.setT($('gL'), g.prog.toFixed(1) + ' / ' + g.need.toFixed(0) + (def.unit ? ' ' + def.unit : ' s')); this.setT($('gR'), 'noch ' + Math.ceil(g.left) + ' s');
     } else if (of) {
