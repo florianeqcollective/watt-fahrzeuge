@@ -1,1 +1,1 @@
-Stand 08.12.2026, 19:20: Version 0.26.0, abgerundete Karosserien.
+Stand 08.12.2026, 19:45: Version 0.27.0, gedämpfte Fahrzeugfarben, Prüfbild-Werkzeug.
