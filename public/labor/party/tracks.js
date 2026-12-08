@@ -3,7 +3,12 @@ import { toon, glowy, inked, M, glowTex, gradientMap, INK, clamp } from './vehic
 import { yasScenery, yasHeights, shanghaiScenery, shanghaiHeights } from './scenery.js';
 import { addTrackDetail } from './trackdetail.js';
 import { addSprintFinish } from './sprint-finish.js';
-const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery };
+import { tulipScenery, tulipHeights } from './scenery-tulpen.js';
+import { vineScenery, vineHeights } from './scenery-wein.js';
+import { forestAddon } from './scenery-wald.js';
+const ADDONS = { forest: forestAddon }; // Zusätze zu Strecken ohne eigene Landschaftsdatei
+import { lakeScenery, lakeHeights } from './scenery-see.js';
+const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery, lake: lakeScenery, tulips: tulipScenery, vineyard: vineScenery };
 const T = THREE;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -17,7 +22,7 @@ function ctex(w, h, fn, rx, ry) {
 export const TRACKS = [
   { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Lange Runde: Boulevard, Schikane, Haarnadel, Hochhaus-Schlucht und Hügel (bis 6 % Steigung).', scale: 1.45, road: 7, defaultNight: true, lapRef: 132, elev: { a: [9, 5, 3.2, 1.6, 1.0], ph: [0.6, 2.1, 4.0, 1.2, 5.1], g: 0.06 },
     ctrl: [[0, 0], [70, -8], [150, -30], [215, -80], [250, -150], [310, -175], [370, -140], [380, -70], [335, -20], [345, 50], [400, 100], [395, 175], [330, 215], [255, 195], [215, 140], [150, 120], [105, 165], [110, 235], [60, 280], [-20, 270], [-60, 215], [-40, 150], [-95, 115], [-160, 140], [-215, 110], [-205, 40], [-150, 5], [-165, -60], [-110, -105], [-55, -80], [-30, -35]] },
-  { id: 'forest', name: 'Märchenwald', biome: 'forest', blurb: 'Lange Runde: Lichtung, Serpentinen, enge Waldstücke und echte Anstiege (bis 10 %).', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 132, elev: { a: [20, 8, 4.5, 2.2, 1.2], ph: [1.9, 0.4, 3.1, 5.0, 2.2], g: 0.10 },
+  { id: 'forest', name: 'Märchenwald', biome: 'forest', calmKind: 'easy', marks: { calm0: 19, calm1: 22 }, blurb: 'Lange Runde: Serpentinen, enge Waldstücke und echte Anstiege (bis 10 %). Höhepunkt: die Glühwürmchen-Lichtung. Wer dort ganz locker rollt, bekommt Rückenwind für den Schluss.', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 132, elev: { a: [20, 8, 4.5, 2.2, 1.2], ph: [1.9, 0.4, 3.1, 5.0, 2.2], g: 0.10 },
     ctrl: [[0, 0], [80, 15], [160, 0], [230, -50], [300, -60], [350, -120], [330, -190], [260, -215], [230, -280], [270, -350], [200, -400], [120, -380], [90, -320], [30, -300], [-30, -330], [-100, -300], [-120, -230], [-60, -190], [-100, -140], [-180, -150], [-250, -100], [-240, -30], [-170, 10], [-190, 80], [-130, 130], [-60, 100], [-30, 50]] },
   // Frei nach dem Yas-Marina-Circuit (Labor-Entwurf strecken-yas), nicht maßstabsgetreu, auf 3,15 km skaliert. marks: Kontrollpunkte der markanten Stellen.
   { id: 'yas', name: 'Yas Marina', biome: 'yas', blurb: 'Abendrennen am Golf: lange Gerade neben der Achterbahn, Haarnadel, Hafenschleife unter dem Hotel mit Leuchtgitter, Meer und Jachten. Fast flach.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132, gegenwind: true, // Gegenwind-Challenges und Sturm (Idee I-08, Kevin 07.12.2026)
@@ -26,7 +31,22 @@ export const TRACKS = [
   // Frei nach Shanghai (Labor-Entwurf Huangpu-Grand-Tour): Westufer mit alten Fassaden, zwei Brücken über den Huangpu, Ostufer mit der Skyline von Pudong. river: Flussband in x (Entwurfs-Einheiten).
   { id: 'shanghai', name: 'Shanghai bei Nacht', biome: 'shanghai', blurb: 'Promenade am Huangpu, Turbo-Schanze über die Lücke in der Schrägseilbrücke nach Pudong (Sprungweite je nach Watt im Anlauf), Wolkenkratzer, zweite Brücke zurück.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132,
     river: [-70, 30], heights: shanghaiHeights, jump: true,
-    ctrl: [[-125, 20], [-120, -60], [-130, -200], [-60, -280], [60, -280], [140, -220], [120, -140], [200, -100], [240, -20], [180, 40], [220, 120], [160, 200], [60, 260], [-40, 290], [-120, 250], [-130, 100]] }
+    ctrl: [[-125, 20], [-120, -60], [-130, -200], [-60, -280], [60, -280], [140, -220], [120, -140], [200, -100], [240, -20], [180, 40], [220, 120], [160, 200], [60, 260], [-40, 290], [-120, 250], [-130, 100]] },
+  // Grand Prix der Sonntagsfahrt (Idee I-10, Kevin 08.12.2026): friedlich, Landstraße, Tag. country: Landstraße statt Rennstrecke.
+  // Neu (Kevin, 08.12.2026: „strecken sind sau langweilig“): Start im Dorf, Holzbrücke über eine Bucht, Kehren auf die Landzunge, Felsentunnel, Ruhezone am Nordufer.
+  // marks: Kontrollpunkt-Nummern (Brücke, Tunnel, Ruhezone, Kehren); lakes: Seeflächen als Ellipsen in Entwurfs-Einheiten [cx, cz, rx, rz].
+  { id: 'lake', name: 'Seeufer im Morgennebel', biome: 'lake', country: true, quiet: true, calmKind: 'steady', blurb: 'Durchs Dorf, über die Holzbrücke an der Bucht, Kehren hinauf zur Landzunge und durch den Felsentunnel. Höhepunkt: die Ruhezone am nebligen Nordufer. Wer dort gleichmäßig fährt, bekommt Rückenwind. Bis 5 %.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
+    heights: lakeHeights, marks: { bay0: 5, bay1: 6, hair0: 9, hair1: 14, tun0: 15, tun1: 16, calm0: 18, calm1: 22 },
+    lakes: [[0, -10, 275, 170], [330, 75, 125, 42], [-100, -178, 130, 24]], hill: [390, -255, 120, 24],
+    ctrl: [[0, 230], [90, 228], [170, 215], [240, 190], [300, 150], [330, 110], [345, 40], [350, -40], [330, -110], [360, -170], [420, -200], [440, -260], [390, -290], [330, -255], [275, -295], [215, -325], [140, -305], [60, -250], [-40, -222], [-140, -218], [-230, -188], [-300, -128], [-332, -40], [-320, 60], [-280, 140], [-200, 200], [-110, 225]] },
+  // Neu (Kevin, 08.12.2026): Grachtendorf, Klappbrücke, Kurven durch die Felder, Mühlentakt an der großen Mühle. gracht: [z, x0, x1], mill: [x, z] in Entwurfs-Einheiten.
+  { id: 'tulips', name: 'Tulpenfelder', biome: 'tulips', country: true, quiet: true, calmKind: 'cadence', blurb: 'Grachtendorf, Klappbrücke über den Kanal, Kurven durch bunte Blütenfelder. Höhepunkt: der Mühlentakt an der großen Mühle. Wer gleichmäßig tritt, dreht ihre Flügel mit und bekommt Rückenwind. Knapp 2 %.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
+    heights: tulipHeights, marks: { calm0: 6, calm1: 10 }, gracht: [22, -60, 270], mill: [110, -310],
+    ctrl: [[0, 0], [120, 0], [240, -5], [330, -30], [365, -100], [350, -190], [300, -240], [210, -255], [110, -262], [10, -255], [-70, -228], [-125, -180], [-110, -120], [-170, -70], [-150, 10], [-85, 32], [-35, 14]] },
+  // Neu (Kevin, 08.12.2026): Weindorf am Fluss, fünf Kehren durch die Reben, Höhenweg, Abfahrt. river: [z, halbe Breite], cps: Kehren für die Weinlese.
+  { id: 'vineyard', name: 'Weinberg-Runde', biome: 'vineyard', country: true, quiet: true, calmKind: 'climb', blurb: 'Weindorf am Fluss mit Fest am Ziel, fünf Kehren durch die Reben hinauf, Höhenweg mit Blick ins Tal. Höhepunkt: die Weinlese. Wer die Kehren ruhig hinauffährt, bekommt von jedem Winzer eine Traube und oben Rückenwind. Bis 6 %.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
+    heights: vineHeights, hill: [360, -330, 130, 60], maxGrade: 0.06, river: [48, 16], marks: { calm0: 3, calm1: 10, cps: [5, 6, 7, 8, 9] },
+    ctrl: [[0, 0], [140, 5], [260, -10], [330, -60], [300, -120], [385, -150], [305, -190], [390, -225], [310, -265], [395, -300], [340, -350], [230, -365], [120, -335], [20, -355], [-80, -300], [-150, -230], [-120, -150], [-170, -80], [-110, -20]] }
 ];
 // Strecken mit lapLen: Maßstab so, dass eine Runde diese Länge hat
 TRACKS.forEach(d => { if (d.lapLen) d.scale = d.lapLen / new T.CatmullRomCurve3(d.ctrl.map(p => V(p[0], 0, p[1])), true, 'catmullrom', 0.5).getLength(); });
@@ -83,16 +103,20 @@ export function buildTrack(def) {
       uv.push(0, i * DS / vScale, 1, i * DS / vScale);
       if (i < N && !GAPF[k] && !GAPF[(k + 1) % N]) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new T.Mesh(g, mat); m.frustumCulled = false; group.add(m); return m;
   }
   const dsd = { side: T.DoubleSide };
   const basics = []; // Materialien, die nachts abgedunkelt werden
   const basic = (o) => { const m = new T.MeshBasicMaterial(Object.assign({}, o, dsd)); basics.push(m); return m; };
-  const forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai';
+  const forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai', country = !!def.country, rural = forest || country;
+  const GRASS = { lake: '#dfe6d2', tulips: '#6a9a48', vineyard: '#8a8a4a' }[def.biome] || '#5a9a40';
 
   // Straße, Randstreifen
-  const roadTex = (yas || sha)
+  const roadTex = country
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#5c5a5e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.12)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(w * 0.22, 0, w * 0.12, h); x.fillRect(w * 0.66, 0, w * 0.12, h); x.fillStyle = '#f4f2ea'; x.fillRect(5, 0, 3, h); x.fillRect(w - 8, 0, 3, h); x.fillRect(w / 2 - 2, 0, 4, h * 0.4); })
+    : (yas || sha)
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = yas ? '#3a3644' : '#25223a'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 160; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(w * 0.25, 0, w * 0.1, h); x.fillRect(w * 0.65, 0, w * 0.1, h); x.fillStyle = '#f6efe6'; x.fillRect(3, 0, 3, h); x.fillRect(w - 6, 0, 3, h); if (sha) { x.fillRect(w / 2 - 2, 0, 4, h * 0.45); } })
     : forest
@@ -101,16 +125,22 @@ export function buildTrack(def) {
       x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
-  const curbTex = (yas || sha)
+  const curbTex = country // Bankett: Schotter mit Grasflecken
+    ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#9b927c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,50,40,.35)' : 'rgba(230,220,200,.35)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 18; i++) { x.fillStyle = 'rgba(80,120,50,.7)'; x.fillRect(w * 0.6 + Math.random() * w * 0.4, Math.random() * h, 3, 4); } })
+    : (yas || sha)
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#f6efe6'; x.fillRect(0, 0, w, h); x.fillStyle = yas ? '#e8233a' : '#ff2e9a'; x.fillRect(0, 0, w, h / 2); })
     : forest
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#6b4423'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#e8a23a'; x.fillRect(0, h / 2, w, h / 2); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, h / 2 - 2, w, 3); x.fillRect(0, h - 2, w, 3); })
     : ctex(32, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#ff2e9a'; x.fillRect(0, h / 2, w, h / 2); });
-  ribbon(-ROAD, ROAD, 0.03, 16, basic({ map: roadTex }));
-  ribbon(ROAD, ROAD + 1.1, 0.05, 2, basic({ map: curbTex }));
-  ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, basic({ map: curbTex }));
+  const surf = o => (country ? new T.MeshLambertMaterial(Object.assign({}, o, dsd)) : basic(o)); // Landstraße: beleuchtet
+  ribbon(-ROAD, ROAD, 0.03, 16, surf({ map: roadTex }));
+  ribbon(ROAD, ROAD + 1.1, 0.05, 2, surf({ map: curbTex }));
+  ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, surf({ map: curbTex }));
   // Boden
-  const groundTex = yas
+  const groundTex = country
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = GRASS; x.fillRect(0, 0, w, h); for (let i = 0; i < 220; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,200,.10)' : 'rgba(20,50,10,.14)'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
+      for (let i = 0; i < 10; i++) { x.fillStyle = ['#ffe36a', '#ffffff', '#ff9ad2'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 1800 / 12, 1800 / 12)
+    : yas
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#c9a46a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,240,200,.25)' : 'rgba(120,80,40,.18)'; x.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); } }, 1800 / 10, 1800 / 10)
     : sha ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#2a2638'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3a3550'; x.lineWidth = 3; x.strokeRect(1, 1, w - 2, h - 2); x.fillStyle = 'rgba(255,255,255,.03)'; for (let i = 0; i < 80; i++) x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }, 1800 / 6, 1800 / 6)
     : forest
@@ -138,8 +168,10 @@ export function buildTrack(def) {
   {
     const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, wx = bx1 - bx0 + 2 * M0, wz = bz1 - bz0 + 2 * M0, nx = Math.ceil(wx / 7), nz = Math.ceil(wz / 7);
     const g = new T.PlaneGeometry(wx, wz, nx, nz).rotateX(-Math.PI / 2); const pa = g.attributes.position, ua = g.attributes.uv;
-    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz; pa.setXYZ(i, x, groundH(x, z), z); ua.setXY(i, (x - 60) / 1800 + 0.5, 0.5 - (z + 40) / 1800); }
-    g.computeVertexNormals(); const gm = new T.Mesh(g, groundMat); gm.frustumCulled = false; group.add(gm);
+    const gc = land && land.groundColor, col = gc ? new Float32Array(pa.count * 3) : null, cc = new T.Color();
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz, y = groundH(x, z); pa.setXYZ(i, x, y, z); ua.setXY(i, (x - 60) / 1800 + 0.5, 0.5 - (z + 40) / 1800); if (gc) { gc(x, z, y, cc); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; } }
+    if (gc) g.setAttribute('color', new T.BufferAttribute(col, 3));
+    g.computeVertexNormals(); const gm = new T.Mesh(g, gc ? new T.MeshLambertMaterial({ map: groundTex, vertexColors: true }) : groundMat); gm.frustumCulled = false; group.add(gm);
     const far = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), groundMat); far.position.set(60, hMin - 6, -40); if (!land) group.add(far);
   }
   if (land) land.build(groundH);
@@ -160,9 +192,9 @@ export function buildTrack(def) {
   // Bodenwellen (Stadt: Gelb, Wald: Wurzeln)
   const BUMP_H = 0.3, BUMP_R = 1.5;
   const bumpGeo = new T.CylinderGeometry(1, 1, 2 * ROAD, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
-  const bumpMat = forest ? toon(0x6b4423, { emissive: 0x1a0d04 }) : toon(0xffb21a, { emissive: 0x7a4a00 });
+  const bumpMat = rural ? toon(0x6b4423, { emissive: 0x1a0d04 }) : toon(0xffb21a, { emissive: 0x7a4a00 });
   const bumps = [];
-  [0.17, 0.42, 0.68, 0.88].forEach(f => {
+  (country ? [] : [0.17, 0.42, 0.68, 0.88]).forEach(f => { // Landstraßen ohne Bodenwellen (sahen aus wie Balken quer über der Straße)
     let i = Math.floor(N * f); for (let k = 0; k < 40 && KS[(i + k) % N] > 0.004; k++) i = (i + 1) % N;
     if (JUMP && Math.abs(((i - JUMP.g0 + N + N / 2) % N) - N / 2) * DS < 320) return; // keine Bodenwelle im Sprung-Anlauf
     const p = PTS[i], t = TAN[i]; const m = new T.Mesh(bumpGeo, bumpMat); m.scale.set(1, BUMP_H, BUMP_R); m.position.set(p.x, HS[i], p.z); m.rotation.y = Math.atan2(t.x, t.z); group.add(m);
@@ -172,16 +204,22 @@ export function buildTrack(def) {
 
   // Lichter am Rand
   const poleMat = new T.MeshBasicMaterial({ color: 0xffe9a8 }); const posts = [];
-  for (let i = 0; i < N; i += forest ? 20 : 14) {
-    if (GAPF[i]) continue;
+  for (let i = 0; i < N; i += rural ? 20 : 14) {
+    if (GAPF[i] || (country && land)) continue; // Landstraßen mit eigener Landschaft setzen Leitpfosten statt Laternen
     const s = (i / 14 | 0) % 2 ? 1 : -1; const p = PTS[i], l = LEFT[i];
-    const g = new T.Group(); g.position.set(p.x + l.x * (ROAD + 3.2) * s, (forest ? 2.4 : 3.5) + HS[i], p.z + l.z * (ROAD + 3.2) * s);
-    g.add(new T.Mesh(new T.CylinderGeometry(0.1, 0.14, forest ? 4.8 : 7, 6), forest ? toon(0x6b4423) : M.dark));
-    const h = new T.Mesh(new T.SphereGeometry(0.4, 10, 8), poleMat); h.position.y = forest ? 2.6 : 3.7; g.add(h);
-    const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: forest ? 0xffb050 : 0xffd27a, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); gl.scale.set(forest ? 7 : 9, forest ? 7 : 9, 1); gl.position.y = forest ? 2.6 : 3.7; g.add(gl);
+    const g = new T.Group(); g.position.set(p.x + l.x * (ROAD + 3.2) * s, (rural ? 2.4 : 3.5) + HS[i], p.z + l.z * (ROAD + 3.2) * s);
+    g.add(new T.Mesh(new T.CylinderGeometry(0.1, 0.14, rural ? 4.8 : 7, 6), rural ? toon(0x6b4423) : M.dark));
+    const h = new T.Mesh(new T.SphereGeometry(0.4, 10, 8), poleMat); h.position.y = rural ? 2.6 : 3.7; g.add(h);
+    const gl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: rural ? 0xffb050 : 0xffd27a, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); gl.scale.set(rural ? 7 : 9, rural ? 7 : 9, 1); gl.position.y = rural ? 2.6 : 3.7; g.add(gl);
     g.userData.glow = gl; group.add(g); posts.push(g);
   }
 
+  // Ruhiger Höhepunkt (Grand Prix der Sonntagsfahrt): von marks.calm0 bis marks.calm1, Art def.calmKind, Wegmarken marks.cps (z. B. Kehren)
+  let CALMZ = null, CLEAR = null;
+  if (def.marks && def.marks.calm0 != null) { const near = k => { const c = def.ctrl[k]; let mi = 0, m = 1e18; PTS.forEach((p, i) => { const d = (p.x - c[0] * def.scale) ** 2 + (p.z - c[1] * def.scale) ** 2; if (d < m) { m = d; mi = i; } }); return mi; };
+    const a = near(def.marks.calm0), b = near(def.marks.calm1); CALMZ = { s0: a * DS, s1: b * DS, i0: a, i1: b, kind: def.calmKind || 'steady', cps: (def.marks.cps || []).map(k => near(k) * DS).sort((x, y) => x - y) };
+    // Lichtung im Wald: dort keine Bäume
+    const cl = []; for (let i = a - 8; i <= (b < a ? b + N : b) + 8; i += 2) cl.push(PTS[((i % N) + N) % N]); CLEAR = (x, z) => cl.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 55 * 55); }
   // Zonen: langsam wechselnde Landschaft (Stadt: Hochhausviertel und niedrige Viertel, Wald: dichter Forst und Lichtungen)
   const zn = (x, z) => 0.5 + 0.5 * Math.sin(x * 0.0105 + 1.3) * Math.sin(z * 0.0127 + 2.1) + 0.25 * Math.sin((x + z) * 0.021);
   const glowing = []; // Materialien, die nachts leuchten (Pilze, Fenster)
@@ -199,8 +237,8 @@ export function buildTrack(def) {
     const treePos = [], taken = new Map(); const cell = 5;
     const free = (x, z) => { const kx = Math.floor(x / cell), kz = Math.floor(z / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const v = taken.get((kx + a) + ',' + (kz + b)); if (v && v.some(q => Math.hypot(q[0] - x, q[1] - z) < 5.5)) return false; } return true; };
     const take = (x, z) => { const key = Math.floor(x / cell) + ',' + Math.floor(z / cell); if (!taken.has(key)) taken.set(key, []); taken.get(key).push([x, z]); };
-    for (let i = 0; i < N; i += 2) [-1, 1].forEach(s => { for (let k = 0; k < 2; k++) { const l = LEFT[i], p = PTS[i]; const o = (ROAD + 5 + hash(i, s * 3 + k) * 22) * s; const x = p.x + l.x * o, z = p.z + l.z * o; if (dist2Track(x, z) > ROAD + 4.5 && free(x, z) && (zn(x, z) < 0.62 || hash(i, k + 90) < 0.3)) { take(x, z); treePos.push([x, z]); } } });
-    for (let k = 0; k < 14000 && treePos.length < 2400; k++) { const x = bx0 - 160 + hash(k, 11) * (bx1 - bx0 + 320), z = bz0 - 160 + hash(k, 12) * (bz1 - bz0 + 320); if (dist2Track(x, z) > ROAD + 6 && free(x, z) && (zn(x, z) < 0.62 || hash(k, 91) < 0.12)) { take(x, z); treePos.push([x, z]); } }
+    for (let i = 0; i < N; i += 2) [-1, 1].forEach(s => { for (let k = 0; k < 2; k++) { const l = LEFT[i], p = PTS[i]; const o = (ROAD + 5 + hash(i, s * 3 + k) * 22) * s; const x = p.x + l.x * o, z = p.z + l.z * o; if (dist2Track(x, z) > ROAD + 4.5 && free(x, z) && !(CLEAR && CLEAR(x, z)) && (zn(x, z) < 0.62 || hash(i, k + 90) < 0.3)) { take(x, z); treePos.push([x, z]); } } });
+    for (let k = 0; k < 14000 && treePos.length < 2400; k++) { const x = bx0 - 160 + hash(k, 11) * (bx1 - bx0 + 320), z = bz0 - 160 + hash(k, 12) * (bz1 - bz0 + 320); if (dist2Track(x, z) > ROAD + 6 && free(x, z) && !(CLEAR && CLEAR(x, z)) && (zn(x, z) < 0.62 || hash(k, 91) < 0.12)) { take(x, z); treePos.push([x, z]); } }
     const mPine = [], mBroad = [], cPine = [], cBroad = []; const dummy = new T.Object3D(); const inkP = [], inkB = [];
     treePos.forEach((q, i) => {
       const sc = 0.8 + hash(i, 21) * 0.9; dummy.position.set(q[0], groundH(q[0], q[1]) - 0.2, q[1]); dummy.rotation.set(0, hash(i, 22) * 6.28, 0); dummy.scale.set(sc, sc * (0.9 + hash(i, 23) * 0.4), sc); dummy.updateMatrix();
@@ -239,6 +277,8 @@ export function buildTrack(def) {
     group.add(cloudGroup);
   }
 
+  const addon = ADDONS[def.id] ? ADDONS[def.id]({ def, group, PTS, TAN, LEFT, HS, KS, N, DS, ROAD, gap: GAPF, dist2Track, groundH, ground: { x0: bx0 - M0, x1: bx1 + M0, z0: bz0 - M0, z1: bz1 + M0 } }) : null;
+
   // Sterne, Glühwürmchen
   const stars = (() => { const g = new T.BufferGeometry(); const p = new Float32Array(700 * 3); for (let i = 0; i < 700; i++) { const u = Math.random() * Math.PI * 2, v = Math.random() * 1.3, r = 650; p[i * 3] = Math.cos(u) * Math.sin(v) * r; p[i * 3 + 1] = Math.cos(v) * r; p[i * 3 + 2] = Math.sin(u) * Math.sin(v) * r; } g.setAttribute('position', new T.BufferAttribute(p, 3)); return new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })); })();
   group.add(stars);
@@ -262,14 +302,16 @@ export function buildTrack(def) {
     basics.forEach(m => m.color.set(n ? 0x7a7aa8 : 0xffffff));
     poleMat.color.set(n ? 0xffe9a8 : 0xd8d0c0); posts.forEach(p => { p.userData.glow.visible = n; });
     if (land) land.theme(n, ctx);
+    if (addon) addon.theme(n, ctx);
     if (ctx.camera) { ctx.camera.far = land ? land.far : 900; ctx.camera.updateProjectionMatrix(); }
   }
-  function update(px, pz, t, dt, py, duel) {
+  function update(px, pz, t, dt, py, duel, player) {
     stars.position.set(px, 0, pz); fireflies.position.y = py || 0;
     const pa = ffGeo.attributes.position;
     for (let i = 0; i < FF; i++) { let x = pa.array[i * 3], z = pa.array[i * 3 + 2]; x += Math.sin(t * 0.7 + i) * dt * 0.5; const dx = x - px, dz = z - pz; if (dx > 45) x -= 90; else if (dx < -45) x += 90; if (dz > 45) z -= 90; else if (dz < -45) z += 90; pa.array[i * 3] = x; pa.array[i * 3 + 2] = z; pa.array[i * 3 + 1] += Math.sin(t * 1.1 + i * 2) * dt * 0.3; }
     pa.needsUpdate = true;
-    if (land) land.update(px, pz, t, dt, duel);
+    if (land) land.update(px, pz, t, dt, duel, py || 0, player);
+    if (addon) addon.update(px, pz, t, dt, duel, py || 0, player);
   }
   // Minikarte: Umrisse auf 0..1
   let mx0 = 1e9, mx1 = -1e9, mz0 = 1e9, mz1 = -1e9; PTS.forEach(p => { mx0 = Math.min(mx0, p.x); mx1 = Math.max(mx1, p.x); mz0 = Math.min(mz0, p.z); mz1 = Math.max(mz1, p.z); });
@@ -286,7 +328,7 @@ export function buildTrack(def) {
   let SPRINT = null;
   if (def.marks && def.marks.back0 != null) { const near = k => { const c = def.ctrl[k]; let mi = 0, m = 1e18; PTS.forEach((p, i) => { const d = (p.x - c[0] * def.scale) ** 2 + (p.z - c[1] * def.scale) ** 2; if (d < m) { m = d; mi = i; } }); return mi; };
     const a = near(def.marks.back0), b = near(def.marks.back1); SPRINT = { s0: a * DS, s1: (b < a ? b + N : b) * DS, i0: a, i1: b }; }
-  addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def });
+  if (!country) addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def }); // Landstraßen der Sonntagsfahrt bringen ihre eigenen Details mit
   if (SPRINT) addSprintFinish(group, at, SPRINT, ROAD); // Ziellinie für den Sprint gegen die Achterbahn
-  return { def, group, jump: JUMP, sprint: SPRINT, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

@@ -153,3 +153,24 @@ Quelle: Kevin, 07.12.2026 („temporäre baustellen. sodass z.B. ein Fahrer der 
 - Wie lang und wie steil ist die Umleitung? Fester Umweg oder nur Anstieg auf gleicher Länge?
 - Sehen die anderen die Baustelle auch (für sie offen), oder nur der Führende?
 - Wie verträgt sich das mit den Belastungsgrenzen (ADR-0008), wenn der Führende schon am Limit fährt?
+
+## I-10 Grand Prix: vier Serien zu je vier Strecken (Party-Modus)
+Quelle: Kevin, 08.12.2026 („pro grand prix 4 strecken … jeder grand prix sollte ein bisschen ein eigenes motto haben von friedlich bis wild“). Entwurf: [`public/labor/grand-prix-entwurf/`](../../public/labor/grand-prix-entwurf/index.html).
+
+**Idee:** Ein Grand Prix besteht aus vier Rennen in fester Reihenfolge mit eigenem Motto. Die Serien werden von friedlich bis wild immer lebhafter, auch innerhalb einer Serie steigt es zum Finale hin an.
+
+**Vorschlag Claude (nicht entschieden):**
+- Sonntagsfahrt (friedlich): Seeufer im Morgennebel, Tulpenfelder, Weinberg-Runde, Märchenwald. Keine Störer, Aufgaben nur Kadenz.
+- Lichter (lebhaft): Neon-Stadt, Riviera-Hafen (neu), Shanghai bei Nacht, Yas Marina. Drei Strecken gibt es schon.
+- Naturgewalten (stürmisch): Dünenmeer, Monsun-Dschungel, Gletscherpass, Vulkaninsel. Gegenwind, Wetter, Schanzen.
+- Chaos-Cup (wild): Kirmes-Achterbahn, Baustellen-Metropole (I-09), Gewitter-Schrottplatz, Raketenbasis. Alle Störer, stärkstes Aufholen.
+- „Wild“ heißt mehr Ereignisse und Aufholmechanik, nicht mehr Watt: Steigungen in den Belastungsgrenzen (ADR-0008), Störer treffen vor allem die Führenden.
+- Alle Strecken rund 3,15 km (Runde ca. 132 s). Ablauf je Strecke: Steckbrief, Skizze (`ctrl`-Liste), 3D-Probefahrt im Labor, Übernahme in `party/tracks.js`.
+- Reihenfolge: zuerst die Serie Lichter samt Grand-Prix-Rahmen (Seriewahl, Gesamtwertung, Pokal), dann Sonntagsfahrt, Naturgewalten, Chaos-Cup.
+
+**Stand 08.12.2026:** Die Serie Sonntagsfahrt ist auf der Stage gebaut (FR-26, Stage 0.21.0, Kevin: „bau mal den ersten Grand Prix bitte“). Der Märchenwald bleibt vorerst unverändert das Finale. Nach Kevins Kritik (Verlauf zu brav, kein Höhepunkt, Grafik schwach) ist das Seeufer als Muster neu gebaut, mit ruhigem Höhepunkt (Ruhezone, Rückenwind für gleichmäßiges Fahren). Danach (Kevin: „Ja, umsetzen“) auch Tulpenfelder und Weinberg neu, jede Strecke mit eigenem ruhigem Höhepunkt: Mühlentakt, Weinlese, Glühwürmchen-Lichtung im Märchenwald.
+
+**Offene Fragen:**
+- Passen die Mottos? Gehört der Märchenwald (bis 10 %) in die friedliche Serie, oder braucht es eine sanftere Variante?
+- Freischalten der Serien oder alle sofort wählbar? Bleiben Einzelrennen mit freier Streckenwahl?
+- Wie stark darf der Chaos-Cup am echten Trainer wirken, und gibt es einen Schalter „nur im Spiel“?

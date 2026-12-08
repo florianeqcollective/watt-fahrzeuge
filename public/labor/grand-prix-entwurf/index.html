@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Prix · Streckenentwurf</title>
+<style>
+  :root { --bg:#0d0b18; --card:#171427; --line:#2c2742; --text:#f3ecf7; --dim:#a99fbd; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,Segoe UI,sans-serif; }
+  main { max-width:1240px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:30px; margin:0 0 4px; letter-spacing:.3px; }
+  .lead { color:var(--dim); max-width:780px; margin:0 0 22px; }
+  .scale { position:relative; height:12px; border-radius:6px; background:linear-gradient(90deg,#6fd39a,#ffd166 38%,#ff8a3a 66%,#ff3d6e); margin:10px 0 4px; }
+  .scale-l { display:flex; justify-content:space-between; color:var(--dim); font-size:13px; margin-bottom:28px; }
+  .rules { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-bottom:34px; }
+  .rules div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:14px; }
+  .rules b { display:block; margin-bottom:2px; }
+  section.gp { border:1px solid var(--line); border-radius:18px; padding:20px; margin-bottom:26px; background:linear-gradient(180deg,color-mix(in srgb,var(--c) 12%,transparent),transparent 140px); }
+  .gp-head { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:baseline; margin-bottom:4px; }
+  .gp-head h2 { margin:0; font-size:22px; color:var(--c); }
+  .wild { display:flex; gap:4px; }
+  .wild i { width:22px; height:8px; border-radius:4px; background:var(--line); }
+  .wild i.on { background:var(--c); box-shadow:0 0 8px var(--c); }
+  .motto { color:var(--text); margin:2px 0 6px; font-style:italic; }
+  .mech { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 16px; }
+  .chip { font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
+  .chip.c { border-color:var(--c); color:var(--c); }
+  .tracks { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  @media (min-width:1000px) { .tracks { grid-template-columns:repeat(4,1fr); } }
+  .t { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; display:flex; flex-direction:column; }
+  .t-top { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--dim); }
+  .badge { padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+  .badge.da { background:#1f4d36; color:#8ff0bd; }
+  .badge.ent { background:#4d3a1f; color:#ffd27a; }
+  .badge.neu { background:#2c2742; color:var(--dim); }
+  .t h3 { margin:4px 0 0; font-size:17px; }
+  .t svg { width:100%; height:auto; display:block; margin:6px 0 2px; }
+  .t ul { margin:4px 0 8px; padding-left:18px; font-size:13.5px; color:#dcd3e8; }
+  .t .meta { margin-top:auto; display:flex; gap:12px; font-size:12px; color:var(--dim); border-top:1px solid var(--line); padding-top:6px; }
+  h2.sec { font-size:22px; margin:40px 0 12px; }
+  ol.steps { padding-left:20px; max-width:860px; }
+  ol.steps li { margin-bottom:8px; }
+  table { border-collapse:collapse; font-size:14px; margin:6px 0 10px; }
+  td, th { border:1px solid var(--line); padding:5px 10px; text-align:left; }
+  th { color:var(--dim); font-weight:600; }
+  .q li { margin-bottom:6px; }
+  .foot { color:var(--dim); font-size:12px; margin-top:30px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Grand Prix: vier Serien zu je vier Strecken</h1>
+  <p class="lead">Entwurf für den Party-Modus. Jeder Grand Prix besteht aus vier Rennen in fester Reihenfolge und hat ein eigenes Motto. Von Serie zu Serie wird es wilder: mehr Ereignisse, mehr Störer, mehr Aufholmechanik. Auch innerhalb einer Serie steigt es an, das vierte Rennen ist das Finale. Grundrisse und Höhenprofile unten sind nur Skizzen.</p>
+
+  <div class="scale"></div>
+  <div class="scale-l"><span>friedlich</span><span>lebhaft</span><span>stürmisch</span><span>wild</span></div>
+
+  <div class="rules">
+    <div><b>Gleiches Maß für alle Strecken</b>Rund 3,15 km pro Runde, etwa 132 s, Straße 7 m breit, alles fest platziert. So bleiben Renndauer (5/7/10 min) und Rundenzahl überall gleich.</div>
+    <div><b>Wild heißt nicht härter</b>„Wild“ bedeutet mehr Ereignisse und Chaos, nicht mehr Watt. Steigungen bleiben in den Belastungsgrenzen (ADR-0008), Störer treffen vor allem die Führenden. Jeder soll gewinnen können.</div>
+    <div><b>Grand Prix als Trainingseinheit</b>Vier Rennen ergeben 20 bis 40 Minuten. Rennen 1 dient zum Einrollen, Rennen 2 und 3 sind der Hauptteil, Rennen 4 das Finale.</div>
+    <div><b>Wertung</b>Punkte pro Rennen, im Finale doppelt. Am Ende gibt es einen Pokal je Serie. Wer eine Serie gewinnt, schaltet die nächste frei (Vorschlag).</div>
+  </div>
+
+  <div id="gps"></div>
+
+  <h2 class="sec">So gehen wir es an</h2>
+  <ol class="steps">
+    <li><b>Steckbrief pro Strecke:</b> Name, Motto-Bezug, drei markante Stellen, Höhenprofil (max. Steigung), Tageszeit, Wetter, Mechaniken. Kevin gibt die Steckbriefe frei.</li>
+    <li><b>Skizze:</b> Grundriss mit Kontrollpunkten und Höhenprofil, wie hier, nur genauer. Der Grundriss kommt direkt als <code>ctrl</code>-Liste in <code>party/tracks.js</code>.</li>
+    <li><b>3D-Entwurf im Labor:</b> eine Probefahrt pro Strecke (so wie <code>strecken-yas</code> und <code>strecken-shanghai</code>), im detailreichen Stil, ohne Filter-Looks.</li>
+    <li><b>Übernahme auf die Stage:</b> Eintrag in <code>TRACKS</code> (<code>lapLen: 3150</code>, <code>heights</code>), Landschaft als eigenes Modul je Biom (<code>scenery.js</code>), Mechaniken über Schalter (<code>jump</code>, <code>gegenwind</code>, später <code>baustelle</code>).</li>
+    <li><b>Grand-Prix-Rahmen</b> einmal bauen: Seriewahl statt Streckenwahl, Gesamtwertung über vier Rennen, Pokal-Bildschirm.</li>
+  </ol>
+
+  <p><b>Reihenfolge (Vorschlag):</b></p>
+  <table>
+    <tr><th>Schritt</th><th>Was</th><th>Warum</th></tr>
+    <tr><td>1</td><td>Grand Prix der Lichter: Riviera-Hafen bauen, dazu der Grand-Prix-Rahmen</td><td>Drei von vier Strecken gibt es schon. Damit ist eine ganze Serie schnell spielbar.</td></tr>
+    <tr><td>2</td><td>Grand Prix der Sonntagsfahrt</td><td>Wenig Mechanik, viel Landschaft. Gut, um den Stil zu festigen.</td></tr>
+    <tr><td>3</td><td>Grand Prix der Naturgewalten</td><td>Nutzt Sturm, Regen und Pfützen aus Gegenwind und Weltreise weiter.</td></tr>
+    <tr><td>4</td><td>Chaos-Cup</td><td>Braucht die Baustellen (I-09) und die Achterbahn, also den meisten neuen Code.</td></tr>
+  </table>
+
+  <h2 class="sec">Offene Fragen</h2>
+  <ul class="q">
+    <li>Passen die vier Mottos, oder lieber andere Themen (z. B. Länder, Jahreszeiten)?</li>
+    <li>Soll der Märchenwald in die friedliche Serie, obwohl er bis 10 % steigt? Alternative: eine sanftere Variante mit max. 6 %.</li>
+    <li>Schaltet man Serien frei, oder sind alle von Anfang an wählbar?</li>
+    <li>Gibt es zusätzlich Einzelrennen (freie Streckenwahl wie heute)?</li>
+    <li>Wie wild darf der Chaos-Cup am echten Trainer werden (Widerstand), und gibt es dafür einen Schalter „nur im Spiel“?</li>
+  </ul>
+
+  <p class="foot">Entwurf von Claude, 08.12.2026, nach Wunsch von Kevin. Alle Strecken sind frei erfunden bzw. frei nach Vorbildern, kein Nachbau.</p>
+</main>
+
+<script>
+// Daten der Serien. status: da = auf der Stage, ent = Labor-Entwurf vorhanden, neu = noch zu bauen
+const GPS = [
+  { name: 'Grand Prix der Sonntagsfahrt', c: '#6fd39a', wild: 1,
+    motto: 'Einrollen, Landschaft genießen, niemand ärgert dich.',
+    mech: ['Windschatten', 'Aufgaben nur Kadenz', 'keine Störer', 'Tag', 'max. 6 % (Märchenwald offen)'],
+    tracks: [
+      { n: 'Seeufer im Morgennebel', s: 'neu', g: 2, time: 'Morgen', h: ['Holzsteg am Wasser, Ruderboote', 'Nebel lichtet sich Runde für Runde', 'Uferallee mit Pappeln'] },
+      { n: 'Tulpenfelder', s: 'neu', g: 1, time: 'Mittag', h: ['bunte Blütenstreifen bis zum Horizont', 'Windmühlen drehen sich mit deiner Kadenz', 'Grachtenbrücke'] },
+      { n: 'Weinberg-Runde', s: 'neu', g: 6, time: 'Nachmittag', h: ['Serpentinen durch die Reben', 'Aussicht über das Tal', 'Dorffest an der Zielgeraden'] },
+      { n: 'Märchenwald', s: 'da', g: 10, time: 'Abend', h: ['Lichtung, Serpentinen, enge Waldstücke', 'schon spielbar', 'Finale der Serie'] }
+    ] },
+  { name: 'Grand Prix der Lichter', c: '#ffd166', wild: 2,
+    motto: 'Großstadt bei Nacht: Glanz, Tempo, enge Kurven.',
+    mech: ['Windschatten', 'alle Aufgaben', 'Turbo-Schanze', 'Gegenwind im Finale', 'Nacht', 'max. 6 %'],
+    tracks: [
+      { n: 'Neon-Stadt', s: 'da', g: 6, time: 'Nacht', h: ['Boulevard, Schikane, Haarnadel', 'Hochhaus-Schlucht', 'schon spielbar'] },
+      { n: 'Riviera-Hafen', s: 'neu', g: 5, time: 'Dämmerung', h: ['Tunnel mit Lichterband', 'Hafenschikane zwischen Jachten', 'Anstieg zur Altstadt am Fels'] },
+      { n: 'Shanghai bei Nacht', s: 'da', g: 3, time: 'Nacht', h: ['Turbo-Schanze über die Brückenlücke', 'Skyline von Pudong', 'schon spielbar'] },
+      { n: 'Yas Marina', s: 'da', g: 1, time: 'Abend', h: ['lange Gerade neben der Achterbahn', 'Hotel mit Leuchtgitter', 'Gegenwind und Sturm im Finale'] }
+    ] },
+  { name: 'Grand Prix der Naturgewalten', c: '#ff8a3a', wild: 3,
+    motto: 'Das Wetter fährt mit, und es ist nicht auf deiner Seite.',
+    mech: ['Gegenwind und Sturm', 'Wetterereignisse', 'Schanzen', 'Pfützen', 'max. 10 %'],
+    tracks: [
+      { n: 'Dünenmeer', s: 'neu', g: 5, time: 'Mittag', h: ['Sandsturm-Wand rollt über die Strecke', 'Dünen-Schanze', 'Karawane am Rand der Oase'] },
+      { n: 'Monsun-Dschungel', s: 'neu', g: 7, time: 'Regen', h: ['Platzregen, Pfützen spritzen', 'Hängebrücke über die Schlucht', 'Tunnel hinter dem Wasserfall'] },
+      { n: 'Gletscherpass', s: 'neu', g: 10, time: 'Schneetreiben', h: ['Serpentinen bis zum Pass', 'Eistunnel mit blauem Licht', 'Lawinensperre mit Umleitung'] },
+      { n: 'Vulkaninsel', s: 'neu', g: 8, time: 'Dämmerung', h: ['Brücke über den Lavastrom', 'Ascheregen beim Ausbruch', 'Abfahrt zum schwarzen Strand'] }
+    ] },
+  { name: 'Chaos-Cup', c: '#ff3d6e', wild: 4,
+    motto: 'Alles ist erlaubt. Wer vorn liegt, hat es am schwersten.',
+    mech: ['alle Störer', 'Baustellen mit Umleitung (I-09)', 'Achterbahn', 'Schanzen', 'stärkstes Aufholen', 'max. 10 %'],
+    tracks: [
+      { n: 'Kirmes-Achterbahn', s: 'ent', g: 8, time: 'Abend', h: ['Fahrt durch die Achterbahn-Schienen', 'Riesenrad und Losbuden', 'Labor-Entwurf vorhanden'] },
+      { n: 'Baustellen-Metropole', s: 'neu', g: 7, time: 'Tag', h: ['Sperrungen wechseln jede Runde', 'Umleitung über die Rampe', 'Kräne schwenken über die Straße'] },
+      { n: 'Gewitter-Schrottplatz', s: 'neu', g: 6, time: 'Gewitter', h: ['Blitze schlagen neben der Strecke ein', 'Schrottberg als Schanze', 'Magnetkran hebt Autos'] },
+      { n: 'Raketenbasis', s: 'neu', g: 9, time: 'Nacht', h: ['Startrampe als riesige Schanze', 'Countdown zum Raketenstart im Finale', 'Hangar mit Leuchtbahnen'] }
+    ] }
+];
+
+// Pseudo-Zufall pro Strecke, damit die Skizzen stabil bleiben
+function rng(seed) { let s = 0; for (const ch of seed) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+// Grundriss: geschlossene Schleife, je wilder, desto mehr Haken
+function loopPath(name, wild) {
+  const r = rng(name), harm = [];
+  for (let k = 2; k <= 2 + wild + 1; k++) harm.push({ k, a: (0.08 + r() * 0.12) * (k <= 3 ? 1.6 : 1) / Math.sqrt(k - 1), p: r() * 6.28 });
+  const pts = [];
+  for (let i = 0; i < 160; i++) {
+    const t = i / 160 * Math.PI * 2;
+    let rad = 1; harm.forEach(h => rad += h.a * Math.sin(h.k * t + h.p));
+    pts.push([Math.cos(t) * rad * (1.25 + r() * 0.002), Math.sin(t) * rad * 0.85]);
+  }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const mx = Math.min(...xs), Mx = Math.max(...xs), my = Math.min(...ys), My = Math.max(...ys);
+  const sc = Math.min(220 / (Mx - mx), 110 / (My - my));
+  const P = pts.map(p => [20 + (p[0] - mx) * sc + (220 - (Mx - mx) * sc) / 2, 12 + (p[1] - my) * sc + (110 - (My - my) * sc) / 2]);
+  return { d: 'M' + P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z', start: P[0] };
+}
+
+// Höhenprofil: Ausschlag nach maximaler Steigung
+function elevPath(name, grade) {
+  const r = rng(name + 'h'), a = [r(), r(), r()], ph = [r() * 6, r() * 6, r() * 6];
+  const amp = 4 + grade * 2.4, pts = [];
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60 * Math.PI * 2;
+    const y = a[0] * Math.sin(t + ph[0]) + 0.5 * a[1] * Math.sin(2 * t + ph[1]) + 0.25 * a[2] * Math.sin(4 * t + ph[2]);
+    pts.push([i / 60 * 260, y]);
+  }
+  const ys = pts.map(p => p[1]), mn = Math.min(...ys), mxv = Math.max(...ys);
+  const P = pts.map(p => [p[0], 40 - 4 - (p[1] - mn) / ((mxv - mn) || 1) * amp]);
+  return 'M0,40L' + P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'L260,40Z';
+}
+
+const STATUS = { da: ['da', 'auf der Stage'], ent: ['ent', 'Labor-Entwurf'], neu: ['neu', 'neu'] };
+const host = document.getElementById('gps');
+GPS.forEach((gp, gi) => {
+  const sec = document.createElement('section');
+  sec.className = 'gp'; sec.style.setProperty('--c', gp.c);
+  sec.innerHTML = `
+    <div class="gp-head"><h2>${gi + 1}. ${gp.name}</h2>
+      <div class="wild">${[1, 2, 3, 4].map(i => `<i class="${i <= gp.wild ? 'on' : ''}"></i>`).join('')}</div></div>
+    <div class="motto">„${gp.motto}“</div>
+    <div class="mech">${gp.mech.map(m => `<span class="chip c">${m}</span>`).join('')}</div>
+    <div class="tracks">${gp.tracks.map((t, ti) => {
+      const lp = loopPath(t.n, gp.wild), st = STATUS[t.s];
+      return `<div class="t">
+        <div class="t-top"><span>Rennen ${ti + 1}${ti === 3 ? ' · Finale' : ''}</span><span class="badge ${st[0]}">${st[1]}</span></div>
+        <h3>${t.n}</h3>
+        <svg viewBox="0 0 260 134"><path d="${lp.d}" fill="none" stroke="${gp.c}" stroke-opacity=".25" stroke-width="9" stroke-linejoin="round"/>
+          <path d="${lp.d}" fill="none" stroke="${gp.c}" stroke-width="2.2" stroke-linejoin="round"/>
+          <circle cx="${lp.start[0]}" cy="${lp.start[1]}" r="4.5" fill="#fff"/></svg>
+        <svg viewBox="0 0 260 40"><path d="${elevPath(t.n, t.g)}" fill="${gp.c}" fill-opacity=".22" stroke="${gp.c}" stroke-width="1.4"/></svg>
+        <ul>${t.h.map(h => `<li>${h}</li>`).join('')}</ul>
+        <div class="meta"><span>max. ${t.g} %</span><span>${t.time}</span><span>≈ 3,15 km</span></div>
+      </div>`;
+    }).join('')}</div>`;
+  host.appendChild(sec);
+});
+</script>
+</body>
+</html>

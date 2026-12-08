@@ -39,7 +39,7 @@ export class Hud {
     c.fillStyle = '#a9a2cc'; c.font = '700 20px sans-serif'; c.fillText('Höhe ' + Math.round(hi - lo) + ' m', 14, 288); this.prof = { X, Y, H, n };
   }
   set(id, key, val) { if (this.cache[id + key] !== val) { this.cache[id + key] = val; $(id)[key] = val; } }
-  setAll(race) {
+  setAll(race) { this.quiet = !!race.quiet;
     $('rkRows').innerHTML = ''; this.rows = race.R.map(r => { const d = document.createElement('div'); d.className = 'rk' + (r.isPlayer ? ' me' : ''); d.innerHTML = `<span class="n"></span><span class="d" style="background:${r.color}"></span><span class="nm">${r.name}</span><span class="gap"></span><span class="fxs"></span>`; $('rkRows').appendChild(d); return d; });
     $('tags').innerHTML = ''; this.tagEls = {};
     race.R.forEach(r => { if (!r.isPlayer) { const d = document.createElement('div'); d.className = 'ntag'; d.innerHTML = `${r.name}<i></i>`; $('tags').appendChild(d); this.tagEls[r.id] = d; } });
@@ -82,7 +82,7 @@ export class Hud {
       mc.beginPath(); mc.arc(q[0], q[1], r.isPlayer ? 11 : 8, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 4; mc.strokeStyle = '#07030f'; mc.stroke();
       if (r.isPlayer) { mc.beginPath(); mc.arc(q[0], q[1], 16, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#fff'; mc.stroke(); }
       if (gws) { mc.beginPath(); mc.arc(q[0], q[1], 17 + Math.sin(race.t * 9) * 2, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#b04aff'; mc.stroke(); }
-      if (r.fx.boost > 0 || r.fx.shield > 0 || r.fx.sog > 0 || r.fx.calm > 0) { mc.beginPath(); mc.arc(q[0], q[1], 14, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#ffd21f'; mc.stroke(); }
+      if (r.fx.boost > 0 || r.fx.shield > 0 || r.fx.sog > 0 || r.fx.calm > 0 || r.fx.tail > 0) { mc.beginPath(); mc.arc(q[0], q[1], 14, 0, 6.3); mc.lineWidth = 3; mc.strokeStyle = '#ffd21f'; mc.stroke(); }
     });
     // Punkte im Höhenprofil
     if (this.prof) { const P = this.prof; race.R.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)).forEach(r => { const f = ((r.s / T.LEN) % 1 + 1) % 1, i = Math.floor(f * P.n), wb = race.inStorm && r.gw && race.inStorm(r) ? Math.sin(race.t * 22 + r.num) * 3 : 0; mc.beginPath(); mc.arc(P.X(f * P.n) + wb, P.Y(P.H[i]) + wb * 0.6, r.isPlayer ? 8 : 5, 0, 6.3); mc.fillStyle = r.color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = '#07030f'; mc.stroke(); }); }
@@ -130,8 +130,8 @@ export class Hud {
         body.querySelectorAll('button').forEach(b => b.onclick = () => this.onPick && this.onPick(b.dataset.k));
       }
     } else {
-      key = 'n' + (p.p01 < 0.25 ? 'f' : p.p01 < 0.5 ? 'm' : 'b');
-      if (this.cache.gk !== key) { this.cache.gk = key; const gl = p.p01 < 0.25 ? 'Du führst: nur schwache Hilfen (Kadenz).' : p.p01 < 0.5 ? 'Mittelfeld: Kadenz und Intervall möglich.' : 'Du liegst zurück: alle Aufgaben, volle Stärke.'; body.innerHTML = `<div class="muted" style="color:#cfc8ee">${gl}</div><div class="muted" style="color:#cfc8ee">Nächste Aufgabe in Kürze …</div>`; }
+      key = 'n' + (this.quiet ? 'q' : '') + (p.p01 < 0.25 ? 'f' : p.p01 < 0.5 ? 'm' : 'b');
+      if (this.cache.gk !== key) { this.cache.gk = key; const gl = this.quiet ? 'Ruhige Serie: nur ruhige Aufgaben und Kadenz, keine Sprints.' : p.p01 < 0.25 ? 'Du führst: nur schwache Hilfen (Kadenz).' : p.p01 < 0.5 ? 'Mittelfeld: Kadenz und Intervall möglich.' : 'Du liegst zurück: alle Aufgaben, volle Stärke.'; body.innerHTML = `<div class="muted" style="color:#cfc8ee">${gl}</div><div class="muted" style="color:#cfc8ee">Nächste Aufgabe in Kürze …</div>`; }
     }
   }
 }

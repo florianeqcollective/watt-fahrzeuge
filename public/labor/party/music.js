@@ -14,6 +14,10 @@ const STYLES = {
   // Shanghai bei Nacht: Synthwave in der Pentatonik (A C D E G), Gong für große Momente
   shanghai: { bpm: 128, bass: [33, 29, 36, 31], arp: [12, 15, 19, 24], wave: 'square', drum: 'four', gong: true, lead: [[0, 76, 3], [3, 74, 1], [4, 72, 2], [6, 74, 2], [8, 76, 4], [12, 79, 2], [14, 76, 2], [16, 74, 3], [19, 72, 1], [20, 69, 4], [24, 67, 2], [26, 69, 2], [28, 72, 4], [32, 76, 3], [35, 79, 1], [36, 81, 4], [40, 79, 2], [42, 76, 2], [44, 74, 4], [48, 72, 2], [50, 74, 2], [52, 76, 2], [54, 74, 2], [56, 69, 8]] }
 };
+// Grand Prix der Sonntagsfahrt: ruhige Abwandlungen des Waldstils (langsamer, ohne harte Trommeln), bis eigene Stücke da sind
+STYLES.lake = Object.assign({}, STYLES.forest, { bpm: 88 });
+STYLES.tulips = Object.assign({}, STYLES.forest, { bpm: 100, arp: [0, 7, 12, 16] });
+STYLES.vineyard = Object.assign({}, STYLES.forest, { bpm: 96, bass: [33, 38, 40, 33] });
 
 export class Music {
   constructor() { this.ac = null; this.on = false; this.want = localStorage.getItem('wf_musik') !== '0'; this.style = STYLES.city; this.speed = 0; this.step = 0; this.loop = 0; this.timer = null; }
