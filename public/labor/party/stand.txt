@@ -1,1 +1,1 @@
-Stand 08.12.2026, 17:10: Version 0.20.0, Kennlinie als Fahrzeug-Talent, Kadenz-Aufgabe zielt auf die beste Drehzahl.
+Stand 08.12.2026: Version 0.21.0, vier neue Schwebe-Fahrzeuge (Retro-Rakete, Ente, Scheibengleiter, Jetboard).

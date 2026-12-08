@@ -3,6 +3,7 @@ import { VEH, buildBody, buildWheel, toon, glowy, inked, box, ball, link, V, Zv,
 import { addDetails, animDetails } from './details.js';
 import { addTeile } from './teile.js';
 import { texturize, tireSkin, skinShared } from './textures.js';
+import { customBody, legsFor } from './neue-fahrzeuge.js';
 const T = THREE;
 
 class Sp { constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; } step(t, dt) { this.v += ((t - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } }
@@ -16,7 +17,7 @@ export class Rig {
     this.vi = vi; this.v = VEH[vi]; this.soft = opts.soft != null ? opts.soft : 0.15; this.drv = opts.drv != null ? opts.drv : 1;
     const v = this.v;
     this.root = new T.Group(); this.chassis = new T.Group(); this.root.add(this.chassis);
-    const b = buildBody(v, opts.color, opts.number);
+    const b = v.custom ? customBody(v, opts.color) : buildBody(v, opts.color, opts.number); this.cu = v.custom ? b : null;   // neue Schwebe-Fahrzeuge bringen eigene Karosserie und Fahrerhaltung mit
     this.body = b.body; this.flames = b.flames; this.chassis.add(this.body);
     this.hw = new T.Group(); this.root.add(this.hw);
     this.C = [];
@@ -24,7 +25,7 @@ export class Rig {
       const c = { x: q[0] * v.x, z: q[1] * v.z, front: q[1] < 0, gh: 0, vgh: 0 };
       const w = buildWheel(v); c.root = w.root; c.spin = w.spin; c.glow = w.root.userData.hover;
       this.hw.add(c.root);
-      c.arm = cylG(0.05, M.dark); c.rod = cylG(0.035, M.lime); this.hw.add(c.arm); if (v.rings > 0) this.hw.add(c.rod);
+      c.arm = cylG(0.05, M.dark); c.rod = cylG(0.035, M.lime); if (!v.custom) this.hw.add(c.arm); if (v.rings > 0) this.hw.add(c.rod); if (v.custom) c.root.visible = false;
       c.rings = []; for (let k = 0; k < v.rings; k++) { const r = new T.Mesh(new T.TorusGeometry(v.ringR, v.ringR * 0.3, 6, 12), glowy(v.pal.b, 0.35)); this.hw.add(r); c.rings.push(r); }
       this.C.push(c);
     });
@@ -34,9 +35,10 @@ export class Rig {
     this.driver = new T.Group(); this.chassis.add(this.driver);
     this.wheelG = new T.Group(); this.chassis.add(this.wheelG);
     this.lever = new T.Group(); this.chassis.add(this.lever);
-    const d = this.driver;
-    inked(d, box(0.5, 0.2, 0.34, suit, 0, 0.04, 0));
-    [-1, 1].forEach(s => { inked(d, box(0.2, 0.18, 0.62, suit, s * 0.14, 0.1, -0.3)); inked(d, box(0.2, 0.2, 0.3, M.dark, s * 0.14, 0.06, -0.66)); });
+    const d = this.driver, cu = this.cu;
+    if (cu && cu.pose !== 'sitz') d.add(legsFor(cu.pose, suit, inked, box));
+    else { inked(d, box(0.5, 0.2, 0.34, suit, 0, 0.04, 0));
+    [-1, 1].forEach(s => { inked(d, box(0.2, 0.18, 0.62, suit, s * 0.14, 0.1, -0.3)); inked(d, box(0.2, 0.2, 0.3, M.dark, s * 0.14, 0.06, -0.66)); }); }
     this.torso = new T.Group(); this.torso.position.set(0, 0.12, 0); d.add(this.torso);
     inked(this.torso, box(0.54, 0.64, 0.3, suit, 0, 0.32, 0)); inked(this.torso, box(0.5, 0.1, 0.32, trim, 0, 0.12, 0), 0.1);
     this.head = new T.Group(); this.head.position.set(0, 0.7, 0); this.torso.add(this.head);
@@ -50,8 +52,8 @@ export class Rig {
     inked(this.wheelG, new T.Mesh(new T.TorusGeometry(0.2, 0.032, 8, 18), M.lime), 0.3);
     this.wheelG.add(box(0.4, 0.04, 0.04, M.dark));
     this.lever.add(box(0.045, 0.3, 0.045, M.lime, 0, 0.15, 0)); this.lever.add(ball(0.06, glove, 0, 0.31, 0));
-    const sc = v.sc, seat = v.seat;
-    d.position.set(seat[0], seat[1], seat[2]); d.scale.setScalar(sc);
+    const sc = cu ? cu.sc : v.sc, seat = cu ? cu.seat : v.seat;
+    d.position.set(seat[0], seat[1], seat[2]); d.scale.setScalar(sc); if (cu) { d.rotation.y = cu.rotY; this.wheelG.visible = false; this.lever.visible = false; }
     this.wheelG.position.set(seat[0], seat[1] + 0.36 * sc, seat[2] - 0.55 * sc); this.wheelG.scale.setScalar(sc);
     this.lever.position.set(seat[0] + 0.58 * sc, seat[1] - 0.04 * sc, seat[2] - 0.15 * sc); this.lever.scale.setScalar(sc);
     this.leverTop = V(this.lever.position.x, this.lever.position.y + 0.32 * sc, this.lever.position.z);
@@ -74,7 +76,7 @@ export class Rig {
     this.bumpAt = null;
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
     addTeile(this);   // viele weitere Bauteile (teile.js)
-    skinShared(); texturize(this.body, 1.3); if (this.det && this.det.g) texturize(this.det.g, 1.3);   // Texturen (textures.js)
+    skinShared(); if (!v.custom) texturize(this.body, 1.3); if (this.det && this.det.g) texturize(this.det.g, 1.3);   // Texturen (textures.js)
     if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
@@ -140,11 +142,12 @@ export class Rig {
     let env = 0; if (this.shiftT >= 0) { this.shiftT += dt; const u = this.shiftT / 0.55; if (u >= 1) this.shiftT = -1; else env = Math.sin(Math.PI * u); }
     this.lever.rotation.x = -0.5 * env;
     this.wheelG.rotation.set(-0.62, 0, st.steer * 1.2); this.wheelG.updateMatrix();
-    const sc = v.sc, dr = this.driver;
+    const cu = this.cu, sc = cu ? cu.sc : v.sc, dr = this.driver, ch = cu ? cu.hands(this.t) : null;
+    if (cu) { cu.anim(this.t); this.head.rotation.y += cu.yaw; this.torso.rotation.y += cu.yaw * 0.3; if (cu.sway) this.torso.rotation.z += Math.sin(this.t * 2) * 0.08; this.torso.updateMatrix(); }
     for (const a of this.arms) {
       const ang = (a.s < 0 ? 2.6 : 0.54) + st.steer * 1.2;
-      const hand = V(0.2 * Math.cos(ang), 0.2 * Math.sin(ang), 0).applyMatrix4(this.wheelG.matrix).sub(dr.position).divideScalar(sc);
-      if (a.s > 0 && env > 0) { const lv = this.leverTop.clone().add(V(0, 0.02, -0.15 * env)).sub(dr.position).divideScalar(sc); hand.lerp(lv, env); }
+      const hand = ch ? ch[a.s < 0 ? 0 : 1].clone() : V(0.2 * Math.cos(ang), 0.2 * Math.sin(ang), 0).applyMatrix4(this.wheelG.matrix).sub(dr.position).divideScalar(sc);
+      if (!cu && a.s > 0 && env > 0) { const lv = this.leverTop.clone().add(V(0, 0.02, -0.15 * env)).sub(dr.position).divideScalar(sc); hand.lerp(lv, env); }
       const sh = V(a.s * 0.3, 0.5, 0).applyMatrix4(this.torso.matrix);
       const dv = hand.clone().sub(sh); let dist = dv.length(); const L = 0.42; dist = clamp(dist, 0.05, 2 * L - 0.015);
       const dir = dv.clone().normalize(); const hgt = Math.sqrt(Math.max(0, L * L - (dist / 2) * (dist / 2)));
