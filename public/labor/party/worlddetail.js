@@ -46,23 +46,32 @@ const rgb = h => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 2
 // ---------- Texturen ----------
 // Fassade: Kachel aus 8 Achsen (je 3 m) und 16 Geschossen (je 3,6 m); Tag und Nacht (leuchtende Fenster) decken sich
 function facadeTex() {
-  const cw = 16, cols = 8, rows = 16, W = cw * cols, H = cw * rows;
-  const lit = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const q = Math.random(); lit.push(q < 0.42 ? (q < 0.22 ? '#48e8ff' : q < 0.34 ? '#ffd27a' : '#ff2e9a') : null); }
-  const blind = lit.map(() => Math.random() < 0.18);
+  // Stage 0.35.0 (Qualitätsziel Flo, 08.12.2026: Satisfactory-Fassade): Stahlpaneele mit Fugen, Nieten und Kantenlicht, durchgehende Fensterbänder,
+  // senkrechte Rohrstränge und einzelne orange Wartungsfelder. Gleiche Kachel wie vorher (8 Achsen x 16 Geschosse), nur feiner gezeichnet.
+  const cw = 32, cols = 8, rows = 16, W = cw * cols, H = cw * rows;
+  const band = r => r % 4 === 1 || r % 4 === 2;                       // Fensterband über zwei Geschosse, dann zwei Geschosse Paneele
+  const pipeCols = [2, 5];
+  const lit = []; for (let r = 0; r < rows; r++) { let run = 0, on = false, colr = null; for (let c = 0; c < cols; c++) { if (run <= 0) { run = 1 + Math.floor(Math.random() * 3); const q = Math.random(); on = q < 0.62; colr = q < 0.34 ? '#e4f4ff' : q < 0.5 ? '#ffe0a8' : q < 0.58 ? '#58e8ff' : '#ff9040'; } lit.push(on ? colr : null); run--; } }
+  const orange = []; for (let i = 0; i < rows * cols; i++) orange.push(Math.random() < 0.05);
   const day = canvasTex(W, H, g => {
-    g.fillStyle = '#e6e1f7'; g.fillRect(0, 0, W, H);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const x = c * cw, y = r * cw, k = r * cols + c;
-      g.fillStyle = '#bdb5dd'; g.fillRect(x, y + cw - 3, cw, 3); g.fillStyle = '#d3cdef'; g.fillRect(x, y, 2, cw);
-      g.fillStyle = '#34305c'; g.fillRect(x + 3, y + 2, 10, 10);
-      g.fillStyle = blind[k] ? '#a99fcd' : '#6f84bd'; g.fillRect(x + 4, y + 3, 8, 8);
-      if (!blind[k]) { g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x + 4, y + 3, 8, 3); }
-      g.fillStyle = '#34305c'; g.fillRect(x + 7, y + 3, 1, 8);
+      const x = c * cw, y = r * cw, k = r * cols + c, tone = 86 + Math.floor(hash(k, 3) * 22);
+      g.fillStyle = `rgb(${tone - 12},${tone + 2},${tone + 30})`; g.fillRect(x, y, cw, cw);                       // Paneel (kühles Stahlblau)
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x + 1, y + 1, cw - 2, 2); g.fillRect(x + 1, y + 1, 2, cw - 2);  // Kantenlicht oben links
+      g.fillStyle = 'rgba(0,0,20,.45)'; g.fillRect(x, y + cw - 2, cw, 2); g.fillRect(x + cw - 2, y, 2, cw);            // Fuge unten rechts
+      g.fillStyle = 'rgba(20,24,40,.55)'; [[4, 4], [cw - 6, 4], [4, cw - 6], [cw - 6, cw - 6]].forEach(p => g.fillRect(x + p[0], y + p[1], 2, 2));  // Nieten
+      if (band(r)) {                                                                                               // Fensterband
+        g.fillStyle = '#1a2036'; g.fillRect(x, y + (r % 4 === 1 ? 7 : 0), cw, r % 4 === 1 ? cw - 7 : cw - 7);
+        g.fillStyle = lit[k] ? '#3a4a6e' : '#27304c'; g.fillRect(x + 1, y + (r % 4 === 1 ? 9 : 2), cw - 2, cw - 13);
+        g.fillStyle = 'rgba(190,215,255,.22)'; g.fillRect(x + 1, y + (r % 4 === 1 ? 9 : 2), cw - 2, 4);
+        g.fillStyle = '#10142a'; g.fillRect(x + cw - 2, y + (r % 4 === 1 ? 7 : 0), 2, cw - 7);                      // Pfosten
+      } else if (orange[k]) { g.fillStyle = 'rgba(196,104,52,.85)'; g.fillRect(x + 4, y + 5, cw - 8, cw - 11); g.fillStyle = 'rgba(40,20,10,.6)'; g.fillRect(x + 4, y + 5, cw - 8, 2); }
+      if (pipeCols.includes(c) && !band(r)) { g.fillStyle = '#20263c'; g.fillRect(x + 11, y, 10, cw); g.fillStyle = 'rgba(160,185,230,.35)'; g.fillRect(x + 13, y, 2, cw); g.fillStyle = '#12162a'; g.fillRect(x + 9, y + 12, 14, 3); }
     }
   });
   const night = canvasTex(W, H, g => {
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const k = r * cols + c; if (lit[k] && !blind[k]) { g.fillStyle = lit[k]; g.fillRect(c * cw + 4, r * cw + 3, 8, 8); } }
+    for (let r = 0; r < rows; r++) { if (!band(r)) continue; for (let c = 0; c < cols; c++) { const k = r * cols + c; if (!lit[k]) continue; g.fillStyle = lit[k]; g.fillRect(c * cw + 1, r * cw + (r % 4 === 1 ? 9 : 2), cw - 2, cw - 13); } }
   });
   return { day, night };
 }
