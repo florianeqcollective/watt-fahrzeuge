@@ -125,7 +125,18 @@ export const VEH = BASE_LIST.concat([
   space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.78, z: 0.6, rz: 1.12, plate: 0.42, tail: [0.55, 0.3],
     flames: [[-0.32, 0.2, 1.25], [0.32, 0.2, 1.25]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
   space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 0.9, rz: 1.87, plate: 0.45, tail: [0.38, 0.2],
-    flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
+    flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } }),
+  // Fünf Rennmaschinen für den Raumfahrt-Modus (Stage 0.42.0), erzeugt aus labor/raumstrecke/funships.js. Fahrwerte vom jeweiligen Grundtyp.
+  space('viper', 'Viper', 'pfeil', { model: 'viper.glb', fig: 'Pilot', x: 0.96, z: 1.01, rz: 1.63, plate: -0.05, tail: [0.27, 0.04],
+    flames: [[0.22, -0.05, 1.64], [-0.22, -0.05, 1.64]], bubble: 2.69, pal: { a: 0xf3f2f8, b: 0xe8233a, h: 0xe8233a, s: 0x1b1830 } }),
+  space('hornisse', 'Hornisse', 'blitz', { model: 'hornisse.glb', fig: 'Pilot', x: 1.48, z: 0.99, rz: 1.75, plate: -0.08, tail: [0.15, 0],
+    flames: [[0, -0.08, 1.75]], bubble: 2.65, pal: { a: 0xf3f2f8, b: 0xffc81f, h: 0xffc81f, s: 0x1b1830 } }),
+  space('diskus', 'Diskus', 'gleiter', { model: 'diskus.glb', fig: 'Pilot', x: 1.21, z: 0.73, rz: 1.22, plate: -0.1, tail: [0.48, -0.04],
+    flames: [[0, 0.07, 0.96], [0.63, -0.13, 1.11], [-0.63, -0.13, 1.11]], bubble: 2.22, pal: { a: 0xf3f2f8, b: 0x2fd5ff, h: 0x2fd5ff, s: 0x1b1830 } }),
+  space('brecher', 'Brecher', 'koloss', { model: 'brecher.glb', fig: 'Pilot', x: 0.89, z: 0.99, rz: 1.67, plate: -0.07, tail: [0.43, 0.06],
+    flames: [[0.31, -0.07, 1.64], [-0.31, -0.07, 1.64]], bubble: 2.65, pal: { a: 0xf3f2f8, b: 0xff7a1f, h: 0xff7a1f, s: 0x1b1830 } }),
+  space('komet', 'Komet', 'wattbuggy', { model: 'komet.glb', fig: 'Pilot', x: 0.44, z: 0.78, rz: 1.44, plate: 0.01, tail: [0.16, 0.09],
+    flames: [[0, 0.01, 1.41]], bubble: 2.3, pal: { a: 0xf3f2f8, b: 0x8a5cff, h: 0x8a5cff, s: 0x1b1830 } })
 ]);
 
 // Raumfahrzeug: übernimmt Fahrwerte und Talent von einem bestehenden Typ, schwebt, Fahrer steckt im Modell.

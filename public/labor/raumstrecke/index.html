@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raumfahrt-Modus</title>
+<style>
+  @font-face { font-family: "Faster One"; src: url(../party/fonts/faster-one-latin.woff2) format("woff2"); font-display: swap; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060c; font-family: "Segoe UI", system-ui, sans-serif; }
+  canvas { display: block; }
+  .comic { color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,.65); font-weight: 600; letter-spacing: .04em; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel { background: linear-gradient(180deg, rgba(14,20,34,.55), rgba(8,10,20,.38)); border: 1px solid rgba(160,210,255,.22); border-radius: 14px; backdrop-filter: blur(8px); box-shadow: 0 8px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+  #speed { position: absolute; right: 22px; bottom: 18px; text-align: right; padding: 12px 18px 14px; min-width: 190px; }
+  #speed .v { font-size: 58px; line-height: 1; font-weight: 300; font-variant-numeric: tabular-nums; }
+  #speed .u { font-size: 13px; opacity: .75; text-transform: uppercase; letter-spacing: .14em; }
+  #watt { margin-top: 4px; color: #9fe8ff; opacity: 1 !important; }
+  #boostbar { height: 5px; background: rgba(255,255,255,.12); border-radius: 4px; margin-top: 10px; overflow: hidden; }
+  #boostbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb35c, #ffe27a); border-radius: 4px; box-shadow: 0 0 10px #ffb35c; }
+  #place { position: absolute; left: 22px; top: 18px; padding: 10px 18px 12px; }
+  #place .p { font-size: 46px; line-height: 1; font-weight: 300; }
+  #place .p small { font-size: 20px; opacity: .6; }
+  #place .r { font-size: 13px; margin-top: 6px; opacity: .8; letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+  #orbs { position: absolute; left: 22px; bottom: 20px; font-size: 20px; padding: 8px 16px; }
+  #orbs b { color: #7affc8; font-weight: 600; }
+  #zone { position: absolute; left: 50%; top: 16%; transform: translate(-50%, -50%) translateY(-14px); font-size: 34px; font-weight: 300; letter-spacing: .32em; text-transform: uppercase; opacity: 0; transition: transform .6s ease, opacity .6s; text-align: center; white-space: nowrap; }
+  #zone small { display: block; font-size: 12px; letter-spacing: .5em; color: #9fe8ff; margin-bottom: 6px; }
+  #zone.on { opacity: 1; transform: translate(-50%, -50%); }
+  #pop { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.85); font-size: 40px; font-weight: 700; letter-spacing: .18em; color: #ffe27a; opacity: 0; transition: transform .25s ease-out, opacity .25s; text-shadow: 0 0 24px currentColor, 0 2px 10px rgba(0,0,0,.6); white-space: nowrap; }
+  #pop.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #tag { position: absolute; right: 24px; bottom: 150px; font-size: 16px; font-weight: 700; letter-spacing: .14em; opacity: 0; transform: translateX(20px); transition: opacity .2s, transform .25s ease-out; text-shadow: 0 0 14px currentColor, 0 1px 6px rgba(0,0,0,.7); }
+  #tag.on { opacity: 1; transform: none; }
+  #ufo { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); width: 360px; padding: 10px 16px 12px; text-align: center; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; opacity: 0; transition: opacity .3s; }
+  #ufo.on { opacity: 1; }
+  #ufo .bar { height: 6px; background: rgba(255,255,255,.12); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  #ufo .bar i { display: block; height: 100%; width: 0; background: #7affc8; box-shadow: 0 0 12px #7affc8; }
+  #help { position: absolute; right: 22px; top: 18px; font-size: 12px; text-align: right; line-height: 1.7; font-weight: 500; opacity: .75; letter-spacing: .03em; }
+  #fps { position: absolute; left: 24px; top: 110px; font: 500 12px system-ui; color: #fff; opacity: .7; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; background: #05060c; font-size: 20px; font-weight: 300; letter-spacing: .3em; text-transform: uppercase; transition: opacity .6s; z-index: 5; }
+  .hidden { opacity: 0; pointer-events: none; }
+  #menu { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 30%, #1a1840 0%, #05060c 70%); z-index: 4; }
+  #menu.on { display: flex; }
+  #menu h1 { font-size: 40px; font-weight: 200; letter-spacing: .4em; text-transform: uppercase; margin: 0; }
+  #menu .sub { opacity: .6; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; margin: 0 0 18px; }
+  #menu .hint { opacity: .6; font-size: 12px; margin-top: 22px; }
+  #cards { display: grid; grid-template-columns: repeat(2, 300px); gap: 16px; }
+  .card { display: block; padding: 18px 20px; color: #fff; text-decoration: none; transition: transform .2s, border-color .2s; }
+  .card:hover { transform: translateY(-3px); border-color: rgba(160,230,255,.7); }
+  .card small { display: block; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #9fe8ff; }
+  .card b { display: block; font-size: 22px; font-weight: 400; margin: 6px 0; }
+  .card span { font-size: 13px; opacity: .7; }
+  #speed .w { margin-top: 8px; font-size: 15px; } #speed .w b { font-weight: 600; }
+  #speed .lbl { font-size: 10px; opacity: .55; letter-spacing: .14em; text-transform: uppercase; margin-top: 8px; }
+  #boostbar i { background: linear-gradient(90deg, #58e8ff, #7affc8) !important; box-shadow: none !important; }
+  #boostbar { margin-top: 4px !important; }
+  #fx { position: absolute; right: 24px; bottom: 208px; font-size: 14px; color: #ffe27a; letter-spacing: .1em; }
+  #goal { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); min-width: 340px; padding: 10px 18px 13px; text-align: center; opacity: 0; transition: opacity .3s; }
+  #goal.on { opacity: 1; }
+  #goal small { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
+  #goal b { font-size: 17px; font-weight: 500; }
+  #goal .bar, #ufo .bar { height: 6px; background: rgba(255,255,255,.12); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+  #goal .bar i { display: block; height: 100%; }
+  #goal .pick { display: inline-block; margin: 2px 8px; font-size: 15px; }
+  kbd { display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px solid rgba(255,255,255,.4); border-radius: 5px; font: 600 12px system-ui; }
+  #ufo { bottom: auto !important; top: 112px; } #ufotxt { display: block; margin-top: 6px; font-size: 11px; opacity: .8; }
+  #tag { bottom: auto !important; top: 64%; right: auto !important; left: 50%; transform: translateX(-50%) !important; max-width: 640px; text-align: center; font-size: 15px !important; white-space: nowrap; }
+  #fx { bottom: 268px !important; }
+  #result { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 22px 30px; min-width: 360px; display: none; z-index: 3; }
+  #result.on { display: block; }
+  #result h2 { margin: 0 0 12px; font-weight: 300; letter-spacing: .2em; text-transform: uppercase; font-size: 20px; }
+  #result .row { display: grid; grid-template-columns: 28px 1fr 90px 50px; padding: 5px 0; font-size: 15px; border-top: 1px solid rgba(255,255,255,.1); }
+  #result .row.me { color: #7affc8; } #result .row i { opacity: .6; font-style: normal; } #result .row em { font-style: normal; text-align: right; }
+  #result a { color: #9fe8ff; } #result p { margin: 14px 0 0; text-align: center; }
+  #menu { justify-content: flex-start !important; overflow-y: auto; padding: 26px 0 40px; }
+  #menu h3 { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; font-weight: 500; color: #9fe8ff; margin: 16px 0 4px; }
+  #ships { display: grid; grid-template-columns: repeat(auto-fill, 108px); gap: 6px; width: 94vw; max-width: 1140px; justify-content: center; }
+  .ship { border: 1px solid rgba(160,210,255,.16); border-radius: 10px; background: rgba(14,20,34,.5); cursor: pointer; text-align: center; padding: 2px 2px 5px; transition: border-color .15s, transform .15s; }
+  .ship:hover { transform: translateY(-2px); border-color: rgba(160,230,255,.6); } .ship.on { border-color: #7affc8; box-shadow: 0 0 14px rgba(122,255,200,.35); }
+  .ship img { width: 104px; height: 61px; display: block; } .ship span { font-size: 11px; color: #fff; } .ship i { font-style: normal; color: #9fe8ff; font-size: 10px; }
+  #shipinfo { font-size: 12px; opacity: .85; max-width: 1100px; text-align: center; min-height: 16px; margin-top: 4px; }
+  #avatars button { background: rgba(14,20,34,.5); color: #fff; border: 1px solid rgba(160,210,255,.25); border-radius: 8px; padding: 6px 16px; margin: 0 4px; font: 500 13px "Segoe UI", system-ui; cursor: pointer; } #avatars button.on { border-color: #7affc8; color: #7affc8; }
+  #cards { grid-template-columns: repeat(auto-fit, 262px) !important; width: 94vw; max-width: 1140px; justify-content: center; }
+  #kenn { display: block; margin: 8px 0 0 auto; width: 220px; height: 62px; }
+  #eta { white-space: normal; max-width: 220px; margin-left: auto; font-size: 10px !important; opacity: 1 !important; line-height: 1.4; }
+  #speed { width: 224px; }
+  #sc { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); padding: 10px 20px 12px; text-align: center; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: 0; transition: opacity .3s; border-color: rgba(255,176,32,.6) !important; }
+  #sc.on { opacity: 1; } #sc .big { font-size: 26px; font-weight: 300; letter-spacing: .04em; margin: 4px 0; text-transform: none; } #sc b { color: #ffb020; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 2; }
+  body.nohud #hud { display: none; }
+</style>
+</head>
+<body>
+<div id="load" class="comic">Raumfahrt-Modus lädt</div>
+<div id="menu">
+  <h1 class="comic">Raumfahrt-Modus</h1>
+  <p class="comic sub">Vier Strecken · Entwurf · <a href="../party/" style="color:#9fe8ff">zurück zum Spiel</a></p>
+  <h3 class="comic">1 · Fahrzeug wählen (5 neue + 50 Renner)</h3>
+  <div id="ships"></div>
+  <div id="shipinfo" class="comic"></div>
+  <h3 class="comic">2 · Fahrer</h3>
+  <div id="avatars"></div>
+  <h3 class="comic">3 · Strecke starten</h3>
+  <div id="cards"></div>
+  <p class="comic hint">Tastatur ersetzt den Trainer: ↑ ↓ Watt · Leertaste Antritt · 1 2 3 Aufgabe wählen · A Auto-Fahrer · C Kamera · M Musik</p>
+</div>
+<div id="hud">
+  <div id="place" class="comic panel"><div class="p"><span id="pos">1</span><small>/6</small></div><div class="r">Runde <span id="lap">1/3</span> · <span id="time">0:00,0</span></div></div>
+  <div id="speed" class="comic panel">
+    <div class="v" id="kmh">0</div><div class="u">km/h</div>
+    <div class="w"><b id="watt">0 W</b> <span id="ftp">0 % FTP</span></div>
+    <div class="u" id="motor"></div>
+    <div class="lbl">Reserve (W′)</div><div id="boostbar"><i id="wbal"></i></div>
+    <canvas id="kenn" width="220" height="62"></canvas><div class="lbl" id="eta"></div>
+  </div>
+  <div id="fx" class="comic"></div>
+  <div id="goal" class="comic panel"></div>
+  <div id="zone" class="comic"></div>
+  <div id="pop" class="comic"></div>
+  <div id="tag" class="comic"></div>
+  <div id="ufo" class="comic panel"><b>UFO-Jagd</b> · mindestens 100 % FTP halten<div class="bar"><i id="ufobar"></i></div><span id="ufotxt"></span></div>
+  <div id="sc" class="comic panel"><b>Section-Control</b> · Limit 70 km/h<div class="big">Schnitt <span id="scavg">0</span> km/h</div><span id="schint"></span> · noch <span id="screst"></span></div>
+  <div id="help" class="comic">↑ ↓ Watt · ← → Gang · Leertaste Antritt · 1 2 3 Aufgabe<br>A Auto-Fahrer · C Kamera · M Musik · H Anzeigen<br>Test: U UFO-Jagd · B Blitzer · <a href="?" style="color:inherit;pointer-events:auto">Strecken</a></div>
+  <div id="fps"></div>
+</div>
+<div id="result" class="comic panel"></div>
+<div id="flash"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
