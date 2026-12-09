@@ -13,11 +13,11 @@ export function desertScenery(env) {
   const tmp = new T.Color();
   const groundColor = (x, z, y, c) => {
     const n = vnoise(x * 0.9, z * 0.9), m = vnoise(x * 0.02, z * 0.02);
-    c.setRGB(0.55 + 0.14 * n - 0.1 * m, 0.26 + 0.07 * n - 0.06 * m, 0.14 + 0.04 * n);
-    const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.34, 0.17, 0.1), 0.55 * (1 - d / (ROAD + 6)));
+    c.setRGB(0.66 + 0.12 * n - 0.1 * m, 0.6 + 0.1 * n - 0.08 * m, 0.52 + 0.08 * n);
+    const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.5, 0.42, 0.34), 0.5 * (1 - d / (ROAD + 6)));
   };
-  let sky, sunG, farM, dust = null;
-  const DAY = { bg: 0xc8864e, fog: 0xc07c48, near: 140, far: 1700, hemi: 0.7, sky: 0xffc890, ground: 0x6a3418, sunI: 1.9, sun: 0xffb878 };
+  let sky, sunG, farM, dust = null, cloudMats = [];
+  const DAY = { bg: 0xc8864e, fog: 0xb87a4c, near: 90, far: 1300, hemi: 0.7, sky: 0xffc890, ground: 0x6a3418, sunI: 1.9, sun: 0xffb878 };
   const NIGHT = { bg: 0x1a1020, fog: 0x2a1c2c, near: 60, far: 700, hemi: 0.5, sky: 0x8a7ab0, ground: 0x2a1810, sunI: 0.4, sun: 0xb0a0ff };
 
   function strata() {   // Schichtung der Tafelberge: Bänder, senkrechte Erosionsrillen, Risse, Körnung
@@ -75,13 +75,17 @@ export function desertScenery(env) {
     for (let k = 0; k < 16; k++) { const i = ((Math.floor(rnd() * N) % N) + N) % N, s = rnd() < 0.5 ? 1 : -1, [x, z] = side(i, s * (ROAD + 9 + rnd() * 25)); if (!free(x, z, 4, 6)) continue; take(x, z, 4); wreck(x, groundH(x, z) - 0.1, z, rnd() * 6, k); }
     // Felsbrocken und Dornbüsche (Instanzen)
     { const rg = new T.DodecahedronGeometry(1, 0), rm = lam(0x8a5638), R = [], RC = [];
-      for (let k = 0; k < 4000 && R.length < 420; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 4) continue; const s = 0.5 + rnd() * rnd() * 3.5; R.push(M4(x, groundH(x, z) + s * 0.2, z, rnd() * 6, s * (1 + rnd() * 0.6), s * 0.7, s)); RC.push(new T.Color().setHSL(0.05 + rnd() * 0.03, 0.45, 0.22 + rnd() * 0.14)); }
+      for (let k = 0; k < 9000 && R.length < 900; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 4) continue; const s = 0.5 + rnd() * rnd() * 3.5; R.push(M4(x, groundH(x, z) + s * 0.2, z, rnd() * 6, s * (1 + rnd() * 0.6), s * 0.7, s)); RC.push(new T.Color().setHSL(0.05 + rnd() * 0.03, 0.45, 0.22 + rnd() * 0.14)); }
       inst(rg, rm, R, RC);
       const bg = new T.IcosahedronGeometry(1, 0), bm = lam(0x8a7a40), Bq = [], BC = [];
-      for (let k = 0; k < 6000 && Bq.length < 700; k++) { const x = B.bx0 - 300 + rnd() * (B.bx1 - B.bx0 + 600), z = B.bz0 - 300 + rnd() * (B.bz1 - B.bz0 + 600); if (dist2Track(x, z) < ROAD + 2.5) continue; const s = 0.35 + rnd() * 0.8; Bq.push(M4(x, groundH(x, z) + s * 0.4, z, rnd() * 6, s * 1.4, s * 0.8, s * 1.4)); BC.push(new T.Color().setHSL(0.13 + rnd() * 0.05, 0.35, 0.28 + rnd() * 0.12)); }
+      for (let k = 0; k < 14000 && Bq.length < 2600; k++) { const x = B.bx0 - 300 + rnd() * (B.bx1 - B.bx0 + 600), z = B.bz0 - 300 + rnd() * (B.bz1 - B.bz0 + 600); if (dist2Track(x, z) < ROAD + 2.5) continue; const s = 0.35 + rnd() * 0.8; Bq.push(M4(x, groundH(x, z) + s * 0.4, z, rnd() * 6, s * 1.4, s * 0.8, s * 1.4)); BC.push(new T.Color().setHSL(0.13 + rnd() * 0.05, 0.35, 0.28 + rnd() * 0.12)); }
       inst(bg, bm, Bq, BC); }
-    C.clouds(24, 220);
-    const dm = new T.SpriteMaterial({ map: C.X.mist, color: 0xc27a44, transparent: true, opacity: 0.0, depthWrite: false, fog: true }), N_D = 80, ds = [];
+    { const ct = canvasTex(256, 128, (x, w, h) => { for (let k = 0; k < 70; k++) { const cx = 30 + Math.random() * 196, cy = 30 + Math.random() * 60, r = 14 + Math.random() * 30, g = x.createRadialGradient(cx, cy - r * 0.3, 2, cx, cy, r);
+          g.addColorStop(0, 'rgba(255,238,215,.95)'); g.addColorStop(0.6, 'rgba(236,216,205,.8)'); g.addColorStop(1, 'rgba(120,130,160,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }
+        const sh = x.createLinearGradient(0, 0, 0, h); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.65, 'rgba(70,80,120,0)'); sh.addColorStop(1, 'rgba(70,80,120,.55)'); x.globalCompositeOperation = 'source-atop'; x.fillStyle = sh; x.fillRect(0, 0, w, h); });
+      cloudMats = [0xffffff, 0xffe6cc, 0xf0d0c0].map(c => new T.SpriteMaterial({ map: ct, color: c, transparent: true, depthWrite: false, fog: false }));
+      for (let k = 0; k < 38; k++) { const sp = new T.Sprite(cloudMats[k % 3]), ang = rnd() * 6.283, r = 2200 + rnd() * 900, sc = 700 + rnd() * 1300; sp.position.set(B.cx + Math.cos(ang) * r, 260 + rnd() * 700, B.cz + Math.sin(ang) * r); sp.scale.set(sc, sc * 0.45, 1); group.add(sp); } }
+    const dm = new T.SpriteMaterial({ map: C.X.mist, color: 0xc27a44, transparent: true, opacity: 0.0, depthWrite: false, fog: true }), N_D = 36, ds = [];
     for (let k = 0; k < N_D; k++) { const sp = new T.Sprite(dm.clone()); sp.visible = false; group.add(sp); ds.push({ sp, age: k / N_D, lat: (rnd() - 0.5) * 3, sc: 0.7 + rnd() * 0.8 }); }
     let lx = null, lz = null, dx = 0, dz = -1;
     dust = { update(px, pz, py, t, dt) {
@@ -89,13 +93,13 @@ export function desertScenery(env) {
       const sp = Math.hypot(dx, dz) || 1, fx = dx / sp, fz = dz / sp;
       ds.forEach(u => { u.age += dt * 0.28; if (u.age > 1) { u.age -= 1; u.lat = (rnd() - 0.5) * 3; } const a = u.age, back = 3 + a * 34;
         u.sp.visible = true; u.sp.position.set(px - fx * back - fz * u.lat * (1 + a * 3), py + 0.5 + a * 4.5, pz - fz * back + fx * u.lat * (1 + a * 3));
-        const s = (4 + a * 16) * u.sc; u.sp.scale.set(s, s * 0.8, 1); u.sp.material.opacity = Math.sin(Math.PI * Math.min(1, a * 1.15)) * 0.5; });
+        const s = (3 + a * 10) * u.sc; u.sp.scale.set(s, s * 0.8, 1); u.sp.material.opacity = Math.sin(Math.PI * Math.min(1, a * 1.15)) * 0.2; });
     } };
     C.finish();
   }
   return {
     groundMod, groundColor, build, far: 3600,
-    theme(n, ctx) { sky.set(n); sunG.visible = !n; C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
+    theme(n, ctx) { sky.set(n); sunG.visible = !n; cloudMats.forEach(m => { m.opacity = n ? 0.15 : 1; }); C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
     update(px, pz, t, dt, duel, py) { if (dust) dust.update(px, pz, py || 0, t, dt, true); }
   };
 }

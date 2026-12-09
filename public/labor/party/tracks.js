@@ -125,7 +125,7 @@ export function buildTrack(def) {
 
   // Straße, Randstreifen
   const roadTex = desert
-    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#7a4a2e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1100; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(220,170,120,.18)' : 'rgba(35,16,8,.34)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(25,12,6,.5)'; x.fillRect(Math.random() * w, Math.random() * h, 1, 4 + Math.random() * 10); }
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#5e3a24'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1100; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(200,150,105,.1)' : 'rgba(30,14,7,.26)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(25,12,6,.5)'; x.fillRect(Math.random() * w, Math.random() * h, 1, 4 + Math.random() * 10); }
       x.fillStyle = 'rgba(30,14,8,.45)'; x.fillRect(w * 0.2, 0, w * 0.13, h); x.fillRect(w * 0.67, 0, w * 0.13, h); x.fillStyle = 'rgba(190,140,95,.2)'; x.fillRect(w * 0.45, 0, w * 0.1, h); })
     : country
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#5c5a5e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.12)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -153,7 +153,7 @@ export function buildTrack(def) {
   ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, surf({ map: curbTex }));
   // Boden
   const groundTex = desert
-    ? ctex(256, 256, (x, w, h) => { x.fillStyle = '#a8603a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(235,175,115,.18)' : 'rgba(55,25,12,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
+    ? ctex(256, 256, (x, w, h) => { x.fillStyle = '#8a5c3c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(235,175,115,.18)' : 'rgba(55,25,12,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
       for (let i = 0; i < 160; i++) { const px = Math.random() * w, py = Math.random() * h, r = 1.5 + Math.random() * 3.5; x.fillStyle = 'rgba(30,14,8,.4)'; x.beginPath(); x.ellipse(px + 1, py + 1, r, r * .7, 0, 0, 7); x.fill(); x.fillStyle = ['#8a5a3c', '#b8845a', '#6a4430', '#a07050'][i % 4]; x.beginPath(); x.ellipse(px, py, r, r * .7, 0, 0, 7); x.fill(); }
       for (let i = 0; i < 14; i++) { x.strokeStyle = 'rgba(25,10,5,.5)'; x.lineWidth = 1; x.beginPath(); let cx = Math.random() * w, cy = Math.random() * h; x.moveTo(cx, cy); for (let j = 0; j < 6; j++) { cx += (Math.random() - 0.5) * 24; cy += (Math.random() - 0.5) * 24; x.lineTo(cx, cy); } x.stroke(); } }, 1800 / 14, 1800 / 14)
     : country
