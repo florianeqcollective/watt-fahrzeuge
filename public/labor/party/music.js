@@ -19,6 +19,9 @@ STYLES.lake = Object.assign({}, STYLES.forest, { bpm: 88 });
 STYLES.tulips = Object.assign({}, STYLES.forest, { bpm: 100, arp: [0, 7, 12, 16] });
 STYLES.vineyard = Object.assign({}, STYLES.forest, { bpm: 96, bass: [33, 38, 40, 33] });
 
+// Grand Prix Raumfahrt: schwebender Synth in Moll, treibender Bass
+STYLES.space = { bpm: 116, bass: [33, 36, 31, 29], arp: [0, 7, 12, 19], wave: 'triangle', drum: 'four', lead: [[0, 69, 4], [4, 72, 2], [6, 76, 6], [12, 74, 4], [16, 72, 4], [20, 67, 2], [22, 69, 6], [32, 76, 4], [36, 79, 2], [38, 81, 6], [44, 79, 4], [48, 76, 4], [52, 74, 2], [54, 72, 6]] };
+
 export class Music {
   constructor() { this.ac = null; this.on = false; this.want = localStorage.getItem('wf_musik') !== '0'; this.style = STYLES.city; this.speed = 0; this.step = 0; this.loop = 0; this.timer = null; }
   init() {

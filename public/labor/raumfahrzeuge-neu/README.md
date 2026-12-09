@@ -1,7 +1,7 @@
 # Fünf Raumfahrzeuge für das bestehende Spiel (Entwurf 3: Rennmaschinen mit Charakter)
 
 Fertige Modelle im selben Format wie `party/models/raumrenner.glb` usw. Ansehen: `labor/raumfahrzeuge-neu/` (einzeln: `?i=0` bis `?i=4`, Drehung `&a=1.15`).
-Im Raumfahrt-Modus (`labor/raumstrecke/`) stehen sie als erste fünf in der Fahrzeugwahl.
+Sie stehen in der Fahrzeugwahl des Spiels.
 
 | Datei | Name | Idee | Fahrwerte und Kennlinie wie | Größe |
 |---|---|---|---|---|
@@ -22,4 +22,4 @@ Im Raumfahrt-Modus (`labor/raumstrecke/`) stehen sie als erste fünf in der Fahr
 Seit Stage 0.42.0 eingebaut: Die fünf `.glb` liegen in `public/labor/party/models/`, die Einträge stehen in `party/vehicles.js` (Liste `VEH`), die Kennlinien in `party/engine.js`, der Zustand in `party/feinheiten.js`.
 
 Die Zahlen für Flammen, Kennzeichen und Rücklichter sind aus den Modellen berechnet und in einem Testrennen (Viper, Neon-Stadt, Auto-Fahrer) angesehen; die anderen vier nur in der Fahrzeugwahl.
-Quelle der Formen: `labor/raumstrecke/funships.js`, erzeugt mit `labor/raumstrecke/export.html`.
+Quelle der Formen: `funships.js` in diesem Ordner, erzeugt mit `export.html` (braucht zum Speichern einen kleinen lokalen Annahme-Dienst auf Port 5199, nicht im Repo).

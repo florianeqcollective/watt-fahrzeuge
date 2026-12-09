@@ -126,7 +126,7 @@ export const VEH = BASE_LIST.concat([
     flames: [[-0.32, 0.2, 1.25], [0.32, 0.2, 1.25]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
   space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 0.9, rz: 1.87, plate: 0.45, tail: [0.38, 0.2],
     flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } }),
-  // Fünf Rennmaschinen für den Raumfahrt-Modus (Stage 0.42.0), erzeugt aus labor/raumstrecke/funships.js. Fahrwerte vom jeweiligen Grundtyp.
+  // Fünf Rennmaschinen (Stage 0.42.0), erzeugt aus labor/raumfahrzeuge-neu/funships.js. Fahrwerte vom jeweiligen Grundtyp.
   space('viper', 'Viper', 'pfeil', { model: 'viper.glb', fig: 'Pilot', x: 0.96, z: 1.01, rz: 1.63, plate: -0.05, tail: [0.27, 0.04],
     flames: [[0.22, -0.05, 1.64], [-0.22, -0.05, 1.64]], bubble: 2.69, pal: { a: 0xf3f2f8, b: 0xe8233a, h: 0xe8233a, s: 0x1b1830 } }),
   space('hornisse', 'Hornisse', 'blitz', { model: 'hornisse.glb', fig: 'Pilot', x: 1.48, z: 0.99, rz: 1.75, plate: -0.08, tail: [0.15, 0],
