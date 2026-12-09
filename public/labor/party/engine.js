@@ -30,6 +30,8 @@ export const ENGINES = {
 };
 // Raumfahrzeuge (Stage 0.39.0) fahren mit der Kennlinie ihres Grundtyps
 ENGINES.raumrenner = ENGINES.pfeil; ENGINES.raumlander = ENGINES.koloss; ENGINES.raumjaeger = ENGINES.blitz;
+// Rennmaschinen des Raumfahrt-Modus (Stage 0.42.0)
+ENGINES.viper = ENGINES.pfeil; ENGINES.hornisse = ENGINES.blitz; ENGINES.diskus = ENGINES.gleiter; ENGINES.brecher = ENGINES.koloss; ENGINES.komet = ENGINES.wattbuggy;
 export const engineFor = id => ENGINES[id] || ENGINES.wattbuggy;
 
 // Beste Drehzahl bei Steigung g (Anteil, 0,06 = 6 %)
