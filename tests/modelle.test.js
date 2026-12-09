@@ -10,7 +10,7 @@ describe('Wattbuggy-Modell', () => {
   const j = glb('../public/labor/party/models/wattbuggy.glb');
   const names = j.nodes.map(n => n.name);
   it('hat die Knoten, die das Spiel sucht', () => {
-    for (const n of ['karosse', 'rad', 'torso', 'kopf']) expect(names).toContain(n);
+    for (const n of ['karosse', 'rad', 'torso_a', 'torso_b', 'torso_c', 'torso_d', 'kopf_a', 'kopf_d']) expect(names).toContain(n);
   });
   it('hat Spielerfarbe und Leuchten über Materialnamen', () => {
     const m = j.materials.map(x => x.name);

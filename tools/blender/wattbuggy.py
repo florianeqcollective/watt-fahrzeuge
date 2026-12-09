@@ -140,13 +140,17 @@ def build():
     # Schweißnähte an den unteren Rohren und Hakenöse vorn
     P(torus('abschlepphaken', 0.06, 0.012, (0, 2.04, 0.5), stahl, rot=(math.pi / 2, 0, 0), major=16, minor=5))
     bpy.context.view_layer.update()
-    torso = empty('torso'); torso.location = (0, -0.7, 1.35); kopf = empty('kopf'); kopf.location = (0, -0.68, 2.05)
-    bpy.context.view_layer.update(); kopf.parent = torso; kopf.matrix_parent_inverse = torso.matrix_world.inverted()
+    import fahrer_cel
     def an(knoten):
         def f(o):
             P(o); bpy.context.view_layer.update(); o.parent = knoten; o.matrix_parent_inverse = knoten.matrix_world.inverted(); return o
         return f
-    baue_fahrer(P, K, hexc(0xb8321f), an(torso), an(kopf))
+    keys = os.environ.get('FAHRER', 'abcd'); torsos = []
+    for i, fk in enumerate(keys):   # vier Comic-Fahrer, je ein Knoten torso_<k> mit Kind kopf_<k>; das Spiel zeigt pro Rennfahrer genau einen
+        torso = empty('torso_' + fk); torso.location = (0, -0.7, 1.35); kopf = empty('kopf_' + fk); kopf.location = (0, -0.68, 2.05)
+        bpy.context.view_layer.update(); kopf.parent = torso; kopf.matrix_parent_inverse = torso.matrix_world.inverted()
+        if i == 0: baue_fahrer(P, K, hexc(0xb8321f), an(torso), an(kopf), cel=dict(k='x', hose=0x1d1d21))
+        fahrer_cel.baue_figur(fk, an(torso), an(kopf)); torsos.append(torso)
     # --- Rad: dicker Reifen, dunkle Felge, Radmuttern ---
     R, W = 0.52, 0.5
     rad = empty('rad'); wparts = []
@@ -172,10 +176,10 @@ def build():
     for i in range(40):
         a_ = i / 40 * math.tau; off = (0.2 if i % 2 else -0.2) * W
         RP(box(f'profil{i}', (W * 0.4, 0.045, 0.035), (off, math.cos(a_) * (R - 0.025), math.sin(a_) * (R - 0.025)), gummi, bevel=0.006, seg=1, rot=(a_, 0, 0)))
-    return K, parts, rad, wparts, torso
+    return K, parts, rad, wparts, torsos
 
 if __name__ == '__main__':
-    K, parts, rad, wparts, torso = build()
+    K, parts, rad, wparts, torsos = build()
     out = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'labor', 'party', 'models', 'wattbuggy.glb')
     a = args()
     print('Dreiecke Karosse', stats(parts), 'Rad', stats(wparts))
@@ -197,4 +201,4 @@ if __name__ == '__main__':
             cam.rotation_euler = (Vector((0, 0, 1.2)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             bpy.context.scene.render.filepath = os.path.join(outdir, f'wattbuggy_{name}.png'); bpy.ops.render.render(write_still=True)
     else:
-        export(out, [K, rad, torso]); print('geschrieben', out)
+        export(out, [K, rad] + torsos); print('geschrieben', out)

@@ -157,7 +157,7 @@ export function buildBody(v, colA, num) {
   const add = (m, k) => inked(body, m, k);
   const P = { a: toon(colA != null ? colA : v.pal.a), b: glowy(v.pal.b, 0.35), d: M.dark, l: M.lime };
   const id = v.id;
-  if (v.gmodel) attachGround(v, colA, body);
+  if (v.gmodel) attachGround(v, colA, body, num);
   else if (id === 'wattbuggy') {
     add(box(1.5, 0.42, 3.1, P.a)); add(box(1.25, 0.26, 1.1, P.a, 0, -0.04, -1.95)); add(box(1.8, 0.07, 0.55, P.b, 0, -0.2, -2.3), 0.12);
     [-1, 1].forEach(s => {
@@ -402,16 +402,16 @@ function groundMat(src, colA) {
   m.customProgramCacheKey = () => 'kantenlinie2';
   return m;
 }
-function attachGround(v, colA, body) {
+function attachGround(v, colA, body, num) {
   const holder = new T.Group(); holder.position.y = -v.rest; body.add(holder);
   const fill = () => {
     const G = GROUND[v.id]; if (!G) return;
     const k = G.karosse.clone(true);
     k.traverse(o => { if (o.isMesh) { o.material = groundMat(o.material, colA); o.castShadow = true; } });
     holder.add(k);
-    if (G.torso) {   // Oberkörper und Kopf des Fahrers hängen an eigenen Knoten, damit das Rig sie extra federn lassen kann
-      const t = G.torso.clone(true); t.traverse(o => { if (o.isMesh) { o.material = groundMat(o.material, colA); o.castShadow = true; } });
-      t.userData.y0 = t.position.y; t.userData.kopf = t.getObjectByName('kopf'); holder.add(t); body.userData.gT = t;
+    if (G.torso && G.torso.length) {   // Oberkörper und Kopf des Fahrers hängen an eigenen Knoten, damit das Rig sie extra federn lassen kann; vier Comic-Fahrer, einer je Startnummer
+      const t = G.torso[(Math.abs(parseInt(num, 10) || 0)) % G.torso.length].clone(true); t.traverse(o => { if (o.isMesh) { o.material = groundMat(o.material, colA); o.castShadow = true; } });
+      t.userData.y0 = t.position.y; t.userData.kopf = t.children.find(c => /^kopf/.test(c.name)); holder.add(t); body.userData.gT = t;
     }
   };
   if (GROUND[v.id]) fill(); else modelsReady.then(() => { fill(); if (body.userData.onModel) body.userData.onModel(); });
@@ -429,7 +429,7 @@ export const groundReady = (v) => !!GROUND[v.id];
 
 export const modelsReady = Promise.all(VEH.filter(v => v.model || v.gmodel).map(v => new Promise(res => {
   if (!T.GLTFLoader || !T.BufferGeometryUtils) { console.warn('GLTFLoader fehlt, Raumfahrzeuge bleiben leer'); return res(); }
-  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'), t = g.scene.getObjectByName('torso'); if (k && r) { k.parent.remove(k); r.parent.remove(r); if (t) t.parent.remove(t); addInk(k); addInk(r); if (t) addInk(t); GROUND[v.id] = { karosse: k, rad: r, torso: t }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
+  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'), t = ['a', 'b', 'c', 'd'].map(c => g.scene.getObjectByName('torso_' + c)).filter(Boolean); if (k && r) { k.parent.remove(k); r.parent.remove(r); t.forEach(x => { x.parent.remove(x); addInk(x); }); addInk(k); addInk(r); GROUND[v.id] = { karosse: k, rad: r, torso: t }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
     undefined, e => { console.warn('Modell nicht geladen', v.model, e); res(); });
 })));
 
