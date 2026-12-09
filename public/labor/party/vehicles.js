@@ -376,11 +376,30 @@ function prepModel(scene, v) {
 
 // ---------- Bodenfahrzeuge: GLB aus tools/blender (Knoten 'karosse' und 'rad', Z hoch gebaut, Front nach -Z im Spiel) ----------
 const GROUND = {};
+// Kontur für Bodenfahrzeuge: je Netz eine Rückseiten-Hülle, Breite nach Größe des Teils (Stacheln, Schrauben dünn, Karosserie kräftig).
+const HULLS = new Map(), INK_W = {};
+function inkWidth(w) { const k = Math.round(w * 2000); return INK_W[k] || (INK_W[k] = INK_N.clone()), INK_W[k].uniforms = { w: { value: k / 2000 } }, INK_W[k]; }
+function addInk(root) {
+  const list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
+  for (const o of list) {
+    const m = o.material; if (!m || /^licht|^glas|^visier/.test(m.name) || m.transparent) continue;
+    let h = HULLS.get(o.geometry);
+    if (!h) {
+      const g = o.geometry.clone(); ['uv', 'uv2', 'color'].forEach(n => g.deleteAttribute(n)); g.computeBoundingSphere();
+      h = { geo: smoothHull(g), w: Math.min(0.016, Math.max(0.005, 0.004 + g.boundingSphere.radius * 0.012)) }; HULLS.set(o.geometry, h);
+    }
+    const hull = new T.Mesh(h.geo, inkWidth(h.w)); hull.castShadow = false; o.add(hull);
+  }
+}
 function groundMat(src, colA) {
   const acc = /^akzent/.test(src.name);
   const m = src.clone();
   if (acc && colA != null) m.color.set(colA);
   m.envMapIntensity = 0.6;
+  // Linien auf den Flächen: wo sich die Normale auf kleinem Raum stark ändert (Fasen, Kanten, Wülste), wird die Farbe dunkel
+  m.extensions = { derivatives: true };
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.08, 0.5, length(fwidth(normal)));'); };
+  m.customProgramCacheKey = () => 'kantenlinie';
   return m;
 }
 function attachGround(v, colA, body) {
@@ -406,7 +425,7 @@ export const groundReady = (v) => !!GROUND[v.id];
 
 export const modelsReady = Promise.all(VEH.filter(v => v.model || v.gmodel).map(v => new Promise(res => {
   if (!T.GLTFLoader || !T.BufferGeometryUtils) { console.warn('GLTFLoader fehlt, Raumfahrzeuge bleiben leer'); return res(); }
-  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'); if (k && r) { k.parent.remove(k); r.parent.remove(r); GROUND[v.id] = { karosse: k, rad: r }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
+  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'); if (k && r) { k.parent.remove(k); r.parent.remove(r); addInk(k); addInk(r); GROUND[v.id] = { karosse: k, rad: r }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
     undefined, e => { console.warn('Modell nicht geladen', v.model, e); res(); });
 })));
 
