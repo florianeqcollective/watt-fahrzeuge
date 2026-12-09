@@ -86,7 +86,7 @@ const BASE_LIST = [
     top: 1, acc: 1, hand: 1, mass: 1, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 1,
     R: 0.52, w: 0.46, x: 1, z: 1.25, rest: 0.82, sx: 0.62, sy: 0.26, rings: 7, ringR: 0.058, lugs: false, hover: 0,
     seat: [0, 0.3, 0.6], sc: 1, lean0: 0, pal: { a: 0x12c9b5, b: 0xff2e9a, h: 0xf3f0ff, s: 0x3b2a8f }, bubble: 2.8,
-    rz: 1.55, plate: 0.1, tail: [0.55, 0.2], flames: [[-0.35, 0.26, 1.95], [0.35, 0.26, 1.95]] },
+    rz: 1.55, plate: 0.1, tail: [0.55, 0.2], flames: [[-0.55, 0.93, 1.62], [0.55, 0.93, 1.62]] },
   { id: 'gleiter', name: 'Gleiter', tag: 'Schwebend', tal: 'Talent: Bodenwellen stören kaum, sehr gute Lenkung. Sonst mittlere Werte.',
     top: 1, acc: 0.9, hand: 1.35, mass: 0.85, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 0.2,
     R: 0.3, w: 0.5, x: 1.05, z: 1.3, rest: 0.98, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.45,
@@ -398,8 +398,8 @@ function groundMat(src, colA) {
   m.envMapIntensity = 0.6;
   // Linien auf den Flächen: wo sich die Normale auf kleinem Raum stark ändert (Fasen, Kanten, Wülste), wird die Farbe dunkel
   m.extensions = { derivatives: true };
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.08, 0.5, length(fwidth(normal)));'); };
-  m.customProgramCacheKey = () => 'kantenlinie';
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.08, 0.5, length(fwidth(normal)));\n  { float hh = clamp(1.0 - vWorldH * 0.9, 0.0, 1.0); float dn = clamp(0.5 - normal.y * 0.5, 0.0, 1.0); float dirt = clamp(hh * hh * 0.7 + dn * 0.35, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.5, 0.4) + vec3(0.05, 0.03, 0.015), dirt * 0.55); }\n'); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWorldH; varying vec3 vWorldP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWorldH = max(0.0, vWorldP.y - modelMatrix[3].y);'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWorldH; varying vec3 vWorldP;'); };
+  m.customProgramCacheKey = () => 'kantenlinie2';
   return m;
 }
 function attachGround(v, colA, body) {

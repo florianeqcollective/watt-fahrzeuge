@@ -2,7 +2,7 @@
 import './look.js';   // Farbpipeline, muss zuerst geladen werden
 import { createBloom } from './bloom.js';
 import { createUmwelt } from './umwelt.js';
-import { initShadows, setShadows, markReceivers, markCasters, followSun } from './shadows.js';
+import { initShadows, setShadows, markReceivers, markCasters, followSun, setSunOffset } from './shadows.js';
 import { Rig } from './rig.js';
 import { VEH, modelsReady } from './vehicles.js';
 import { TRACKS, buildTrack } from './tracks.js';
@@ -195,7 +195,7 @@ function startRace(lobby, ti) {
   stopRace();
   const track = getTrack(ti), def = track.def;
   scene.add(track.group); env = track.space ? null : createUmwelt({ scene, hemi, sun, camera, track, S });   // Raumstrecken bringen Himmel und Licht selbst mit   // Tageszeit, Wetter, Regen (umwelt.js); ruft track.theme selbst auf
-  setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group);
+  setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group); setSunOffset(track.look && track.look.sun); if (bloom) bloom.setLook(track.look && track.look.grade);
   const laps = LAPS;   // feste Renndistanz: 3 Runden zu je rund 3,15 km (Kevin, 09.12.2026; Rundenlänge Vorgabe Flo)
   race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
   lobby.members.forEach((m, i) => {
@@ -222,7 +222,7 @@ function startRace(lobby, ti) {
   requestAnimationFrame(frame);
 }
 function stopRace() {
-  calmEl.style.display = 'none';
+  calmEl.style.display = 'none'; if (bloom) bloom.setLook(null); setSunOffset(null);
   music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
