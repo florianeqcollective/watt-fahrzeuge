@@ -60,6 +60,16 @@ def build():
     for i in range(9):
         x = -0.72 + i * 0.18; z = 0.62 + (0.06 if i % 2 else 0.0)
         P(cyl(f'stachel{i}', 0.045, 0.34, (x, 2.2, z), stahl, axis='Y', verts=10, r2=0.005))
+    # --- Beschriftung: Plaketten außen auf den Seitenblechen (eigene UV, Schablonenschrift) ---
+    schrift = mat('schrift_blech', hexc(0xffffff), 0.3, 0.7, tex='schrift', tint=False)
+    for s in (-1, 1):
+        pl = box(f'plakette_{s}', (0.006, 0.78, 0.29), (s * 0.589, -0.9, 0.82), schrift, bevel=0.0)
+        me = pl.data; uvl = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                uvl.data[li].uv = ((co.y / 0.78 + 0.5) if s > 0 else (0.5 - co.y / 0.78), co.z / 0.29 + 0.5)
+        P(pl)
     # --- Heck: Motor mit Auspuffrohren ---
     P(box('motorblock', (0.7, 0.55, 0.42), (0, -1.45, 1.0), dunkel, bevel=0.04))
     for s in (-0.18, 0.18):

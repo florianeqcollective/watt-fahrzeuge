@@ -139,7 +139,7 @@ export function buildTrack(def) {
       x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
-  const curbTex = desert ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#6a4a36'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const r = 1 + Math.random() * 3; x.fillStyle = ['#8a6a50', '#4a3224', '#a08060', '#3a2418'][i % 4]; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, r, r * 0.7, 0, 0, 7); x.fill(); } })
+  const curbTex = desert ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#3e2c20'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const r = 1 + Math.random() * 3; x.fillStyle = ['#4a3628', '#2e2018', '#5a4232', '#241610'][i % 4]; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, r, r * 0.7, 0, 0, 7); x.fill(); } })
     : country // Bankett: Schotter mit Grasflecken
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#9b927c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,50,40,.35)' : 'rgba(230,220,200,.35)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 18; i++) { x.fillStyle = 'rgba(80,120,50,.7)'; x.fillRect(w * 0.6 + Math.random() * w * 0.4, Math.random() * h, 3, 4); } })
     : (yas || sha)
@@ -153,7 +153,7 @@ export function buildTrack(def) {
   ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, surf({ map: curbTex }));
   // Boden
   const groundTex = desert
-    ? ctex(256, 256, (x, w, h) => { x.fillStyle = '#8a5c3c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(235,175,115,.18)' : 'rgba(55,25,12,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
+    ? ctex(256, 256, (x, w, h) => { x.fillStyle = '#86634a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(235,175,115,.18)' : 'rgba(55,25,12,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
       for (let i = 0; i < 160; i++) { const px = Math.random() * w, py = Math.random() * h, r = 1.5 + Math.random() * 3.5; x.fillStyle = 'rgba(30,14,8,.4)'; x.beginPath(); x.ellipse(px + 1, py + 1, r, r * .7, 0, 0, 7); x.fill(); x.fillStyle = ['#8a5a3c', '#b8845a', '#6a4430', '#a07050'][i % 4]; x.beginPath(); x.ellipse(px, py, r, r * .7, 0, 0, 7); x.fill(); }
       for (let i = 0; i < 14; i++) { x.strokeStyle = 'rgba(25,10,5,.5)'; x.lineWidth = 1; x.beginPath(); let cx = Math.random() * w, cy = Math.random() * h; x.moveTo(cx, cy); for (let j = 0; j < 6; j++) { cx += (Math.random() - 0.5) * 24; cy += (Math.random() - 0.5) * 24; x.lineTo(cx, cy); } x.stroke(); } }, 1800 / 14, 1800 / 14)
     : country

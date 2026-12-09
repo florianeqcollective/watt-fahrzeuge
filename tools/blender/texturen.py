@@ -39,8 +39,24 @@ def save(name, rgb, out):
 def tint(img, col):
     return img[..., None] * np.array(col, np.float32)
 
+def schrift(out):
+    """Schablonenschrift auf abgeblättertem Rostblech: Plakette mit Namen und Startnummer-Feld."""
+    from PIL import ImageDraw, ImageFont
+    w, h = 512, 192
+    base = np.zeros((h, w, 3), np.float32); n = fbm(201, 4, 5)[:h, :w]
+    base[:] = (np.array([0.45, 0.2, 0.1]) * (0.6 + 0.6 * n[..., None]))
+    im = Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8), 'RGB'); d = ImageDraw.Draw(im)
+    try: f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 120)
+    except Exception: f = ImageFont.load_default()
+    d.rectangle((6, 6, w - 7, h - 7), outline=(235, 225, 200), width=6)
+    d.text((w // 2, h // 2), 'WATT', font=f, fill=(238, 228, 205), anchor='mm')
+    arr = np.asarray(im, np.float32) / 255
+    wear = np.clip((fbm(202, 10, 5)[:h, :w] - 0.45) * 3, 0, 1)[..., None]
+    arr = arr * (1 - wear * 0.65) + wear * np.array([0.3, 0.14, 0.07]) * 0.65
+    save('schrift', arr, out)
+
 def make(out):
-    os.makedirs(out, exist_ok=True)
+    os.makedirs(out, exist_ok=True); schrift(out)
     # 1. Lack (Graustufen-Tönung, wird mit der Spielerfarbe multipliziert): Schmutz, Kratzer, Rost, Läufer, Flecken
     base = 0.9 + 0.1 * (fbm(1, 3, 4) - 0.5)
     dirt = np.clip((fbm(2, 6, 5) - 0.52) * 3.2, 0, 1)

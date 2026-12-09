@@ -56,14 +56,15 @@ Diese Anforderungen sind umgesetzt, aber nicht automatisch getestet. Jede Lücke
 | FR-11 | Nur Code-Review | Test der Speicherlogik, sobald sie aus `main.js` in ein Modul wandert |
 | QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI (nur erlaubte Adressen: Annahmestelle, Raum-Server) |
 
-## Offene Punkte Optik gegen die Videovorlage (Stand 09.12.2026, Stage 0.49.1)
+## Offene Punkte Optik gegen die Videovorlage (Stand 09.12.2026, Stage 0.50.0)
+In 0.50.0 umgesetzt: O-02, O-04 (Taste V), O-05 teilweise (Sonnenscheibe), O-06, O-07, O-09 (Randunschärfe), O-12; teilweise O-08 (Beschriftung) und O-11 (weniger Instanzen).
 Erkenntnisse aus dem Bildvergleich Staubpiste gegen das Wüsten-Video (Flo schätzt rund 20 % des Wegs, Ziel 60 %). Details und Begründung: `claude/wuesten-look-analyse.md` im Projekt. Reihenfolge nach Hebel.
 
 | Nr | Befund | Geplanter Schritt |
 |---|---|---|
-| O-01 | Gegner (Koloss, Gleiter, Rakete usw.) sind bunte Spielzeugfahrzeuge in einer rauen Welt, der Stilbruch ist auf der Strecke das Auffälligste | Fahrzeuge nacheinander in Blender nach dem Muster des Wattbuggys; bis dahin Gegner im Wüstenlook abdunkeln und mit Staub überziehen |
+| O-01 | Gegner (Koloss, Gleiter, Rakete usw.) sind bunte Spielzeugfahrzeuge in einer rauen Welt, der Stilbruch ist auf der Strecke das Auffälligste | Fahrzeuge nacheinander in Blender nach dem Muster des Wattbuggys, jedes im eigenen Stil (Flo, 09.12.: nicht abdunkeln oder angleichen) |
 | O-02 | Boden zu gesättigt blutrot und gleichmäßig; das Video hat gedämpftes Braunorange mit großen hellen und dunklen Flecken und Dunst zur Ferne | Bodenfarbe entsättigen, Flecken größer und kontrastreicher, Dunstfarbe zur Ferne heller |
-| O-03 | Piste zu sauber: gleichbleibend breit, weiße Leitlinien, Schotterrand mit gelbem Muster; im Video ist es ein ausgefahrener Weg mit Spurrinnen und ausgefranstem Rand | Leitlinien entfernen, Spurrinnen als Textur und Geometrie, Rand mit Geröll und Büscheln verwischen, Breite variieren |
+| O-03 | Piste zu sauber: gleichbleibend breit, Schotterrand mit gelbem Muster (die weißen Linien im Bild sind die Tempolinien des Spiels, keine Fahrbahnmarkierung; in 0.50.0 Rand dunkler); im Video ist es ein ausgefahrener Weg mit Spurrinnen und ausgefranstem Rand | Leitlinien entfernen, Spurrinnen als Textur und Geometrie, Rand mit Geröll und Büscheln verwischen, Breite variieren |
 | O-04 | Fahrzeug im Rennbild klein und von hinten: die meisten Details (Seiten, Motor, Beschriftung) sind nie zu sehen | Silhouette, Farbe und Licht vor Kleinteilen; Foto-Kamera oder Zeitlupe mit Dreiviertelansicht als eigene Kamera (Entscheidung Flo) |
 | O-05 | Wolken wirken als runde Blasen; Video: faserige Struktur, Lichtkanten, blaue Lücken; Sonne ohne Glanz | mehrlagige gerichtete Wolken, Sonnenscheibe mit Lichthof und Strahlen |
 | O-06 | Berge: gleichmäßige waagerechte Streifen und Zylinderform; Video: senkrechte Erosionsfalten, dunkle Sockel, Geröll | Gesteinstextur mit senkrechten Rinnen und Sockelschatten, Form per Rauschen stärker zerklüften |
