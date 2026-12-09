@@ -130,7 +130,7 @@ export class Rig {
     // Effekte
     // Raumfahrzeuge: Düsen zeigen auch beim normalen Beschleunigen Feuer (Kevin, 08.12.2026), beim Boost am stärksten
     if (v.model) this.accLvl = (this.accLvl || 0) + (clamp((st.ax - 0.15) / 1.5, 0, 1) - (this.accLvl || 0)) * Math.min(1, dt * 6);
-    const fl = v.model ? Math.max(this.boostLvl, (this.accLvl || 0) * 0.85) : this.boostLvl;
+    const fl = (v.model || v.gmodel) ? Math.max(this.boostLvl, (this.accLvl || 0) * 0.85) : this.boostLvl;
     this.flames.forEach((f, i) => { f.visible = fl > 0.05; const l = fl * (1.2 + 0.5 * Math.random() + 0.3 * Math.sin(this.t * 60 + i)); const n = f.userData.len || 2, wd = f.userData.big ? 0.8 + 0.2 * fl : 1; f.scale.set(wd, wd, Math.max(0.01, l * n)); f.position.z = f.userData.z0 + l * n / 2; });
     this.bubble.visible = !!st.shield;
     if (st.shield) this.bubble.material.opacity = 0.12 + 0.08 * Math.sin(this.t * 6) + ((st.shieldT || 9) < 3 ? 0.1 * Math.sin(this.t * 20) : 0);

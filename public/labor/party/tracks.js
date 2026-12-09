@@ -139,7 +139,7 @@ export function buildTrack(def) {
       x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
-  const curbTex = desert ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#9a6a44'; x.fillRect(0, 0, w, h); for (let i = 0; i < 100; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(40,20,10,.35)' : 'rgba(230,190,140,.22)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } })
+  const curbTex = desert ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#6a4a36'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const r = 1 + Math.random() * 3; x.fillStyle = ['#8a6a50', '#4a3224', '#a08060', '#3a2418'][i % 4]; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, r, r * 0.7, 0, 0, 7); x.fill(); } })
     : country // Bankett: Schotter mit Grasflecken
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#9b927c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,50,40,.35)' : 'rgba(230,220,200,.35)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 18; i++) { x.fillStyle = 'rgba(80,120,50,.7)'; x.fillRect(w * 0.6 + Math.random() * w * 0.4, Math.random() * h, 3, 4); } })
     : (yas || sha)
@@ -348,5 +348,5 @@ export function buildTrack(def) {
     const a = near(def.marks.back0), b = near(def.marks.back1); SPRINT = { s0: a * DS, s1: (b < a ? b + N : b) * DS, i0: a, i1: b }; }
   if (!country) addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def }); // Landstraßen der Sonntagsfahrt bringen ihre eigenen Details mit
   if (SPRINT) addSprintFinish(group, at, SPRINT, ROAD); // Ziellinie für den Sprint gegen die Achterbahn
-  return { def, group, skyDome, stars, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, skyDome, stars, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, look: (land && land.look) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }
