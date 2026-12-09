@@ -27,7 +27,7 @@ export class Rig {
       const c = { x: q[0] * v.x, z: q[1] * v.z, front: q[1] < 0, gh: 0, vgh: 0 };
       const w = buildWheel(v); c.root = w.root; c.spin = w.spin; c.glow = w.root.userData.hover;
       this.hw.add(c.root);
-      c.arm = cylG(0.05, M.dark); c.rod = cylG(0.035, M.lime); if (!v.custom) this.hw.add(c.arm); if (v.rings > 0) this.hw.add(c.rod); if (v.custom) c.root.visible = false;
+      c.arm = cylG(0.05, M.dark); c.rod = cylG(0.035, M.lime); if (!v.custom && !v.gmodel) this.hw.add(c.arm); if (v.rings > 0) this.hw.add(c.rod); if (v.custom) c.root.visible = false;
       c.rings = []; for (let k = 0; k < v.rings; k++) { const r = new T.Mesh(new T.TorusGeometry(v.ringR, v.ringR * 0.3, 6, 12), glowy(v.pal.b, 0.35)); this.hw.add(r); c.rings.push(r); }
       this.C.push(c);
     });
@@ -82,8 +82,8 @@ export class Rig {
     this.bumpAt = null;
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
     addTeile(this);   // viele weitere Bauteile (teile.js)
-    skinShared(); if (!v.custom) texturize(this.body, 1.3, paintTex(wearFor(v.id))); addFeinheiten(this, opts.number, opts.color); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
-    if (v.model) this.body.userData.onModel = () => gloss(this.body);   // Raumfahrzeug: Modell kommt evtl. erst nach dem Laden
+    skinShared(); if (!v.custom && !v.gmodel) texturize(this.body, 1.3, paintTex(wearFor(v.id))); addFeinheiten(this, opts.number, opts.color); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
+    if (v.model || v.gmodel) this.body.userData.onModel = () => gloss(this.body);   // Raumfahrzeug: Modell kommt evtl. erst nach dem Laden
     if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
