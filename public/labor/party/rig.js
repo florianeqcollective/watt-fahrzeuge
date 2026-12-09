@@ -62,7 +62,7 @@ export class Rig {
     this.lever.position.set(seat[0] + 0.58 * sc, seat[1] - 0.04 * sc, seat[2] - 0.15 * sc); this.lever.scale.setScalar(sc);
     this.leverTop = V(this.lever.position.x, this.lever.position.y + 0.32 * sc, this.lever.position.z);
     // Raumfahrzeug: Fahrer und Lenkrad stecken im Modell, eigene Figur und Aufhängung ausblenden
-    if (v.model) { this.driver.visible = false; this.wheelG.visible = false; this.lever.visible = false; this.C.forEach(c => { c.arm.visible = false; }); }
+    if (v.model || v.gmodel) { this.driver.visible = false; this.wheelG.visible = false; this.lever.visible = false; this.C.forEach(c => { c.arm.visible = false; }); }
     // Effekte
     this.shadow = new T.Mesh(new T.PlaneGeometry(3.4, 5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
     this.shadow.position.y = 0.04; this.shadow.scale.set(v.x * 1.05, 1, v.z / 1.25); this.root.add(this.shadow);
