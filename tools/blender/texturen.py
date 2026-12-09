@@ -46,9 +46,16 @@ def make(out):
     dirt = np.clip((fbm(2, 6, 5) - 0.52) * 3.2, 0, 1)
     sc = scratches(3, 140); rust = np.clip((fbm(4, 8, 5) - 0.62) * 5, 0, 1) * np.clip(fbm(5, 3, 3) * 1.6 - 0.45, 0, 1)
     dr = drips(6, 40)
-    v = base * (1 - 0.3 * dirt) * (1 - 0.25 * dr) * (1 + 0.45 * sc)
-    rgb = tint(v, (1, 1, 1)); rgb = rgb * (1 - rust[..., None] * np.array([0.1, 0.55, 0.85]))
+    v = base * (1 - 0.5 * dirt) * (1 - 0.4 * dr) * (1 + 0.45 * sc)
+    rust = np.clip((fbm(4, 6, 6) - 0.38) * 3.0, 0, 1) * np.clip(fbm(5, 3, 3) * 1.8 - 0.4, 0, 1)
+    rgb = tint(v, (1, 1, 1)); rgb = rgb * (1 - rust[..., None]) + rust[..., None] * np.array([0.34, 0.15, 0.07])
     save('lack', rgb, out)
+    # 1b. Rostblech: orange-braune Flecken, dunkle Pickel, Reste von Lack, Kratzer, Läufer
+    r1 = fbm(101, 4, 6); r2 = fbm(102, 9, 5); pit = np.clip((fbm(103, 30, 3) - 0.62) * 7, 0, 1)
+    base = tint(0.45 + 0.5 * r1, (0.62, 0.3, 0.12)); orange = np.clip((r2 - 0.45) * 3, 0, 1)[..., None] * np.array([0.35, 0.2, 0.05])
+    flake = np.clip((fbm(104, 6, 5) - 0.6) * 5, 0, 1)[..., None]
+    rgb = base + orange; rgb = rgb * (1 - 0.7 * pit[..., None]) * (1 - 0.35 * dr[..., None]); rgb = rgb * (1 - flake) + flake * np.array([0.25, 0.1, 0.06])
+    rgb += sc[..., None] * 0.18; save('rost', np.clip(rgb, 0, 1), out)
     # 2. Gestrichenes Weiß/Creme: abgeplatzt, schmutzig
     c = np.array([0.94, 0.9, 0.8], np.float32); v = 0.9 + 0.15 * (fbm(11, 5, 5) - 0.5)
     chips = np.clip((fbm(12, 10, 5) - 0.66) * 6, 0, 1)

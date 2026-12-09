@@ -8,9 +8,10 @@ import { addSprintFinish } from './sprint-finish.js';
 import { tulipScenery, tulipHeights } from './scenery-tulpen.js';
 import { vineScenery, vineHeights } from './scenery-wein.js';
 import { forestAddon } from './scenery-wald.js';
+import { desertScenery, desertHeights } from './scenery-wueste.js';
 const ADDONS = { forest: forestAddon }; // Zusätze zu Strecken ohne eigene Landschaftsdatei
 import { lakeScenery, lakeHeights } from './scenery-see.js';
-const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery, lake: lakeScenery, tulips: tulipScenery, vineyard: vineScenery };
+const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery, lake: lakeScenery, tulips: tulipScenery, vineyard: vineScenery, desert: desertScenery };
 const T = THREE;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -47,6 +48,10 @@ export const TRACKS = [
     heights: tulipHeights, marks: { calm0: 6, calm1: 10 }, gracht: [22, -60, 270], mill: [110, -310],
     ctrl: [[0, 0], [120, 0], [240, -5], [330, -30], [365, -100], [350, -190], [300, -240], [210, -255], [110, -262], [10, -255], [-70, -228], [-125, -180], [-110, -120], [-170, -70], [-150, 10], [-85, 32], [-35, 14]] },
   // Neu (Kevin, 08.12.2026): Weindorf am Fluss, fünf Kehren durch die Reben, Höhenweg, Abfahrt. river: [z, halbe Breite], cps: Kehren für die Weinlese.
+  // Neu (Flo, 09.12.2026, nach seinem Wüsten-Video): Staubpiste durch rote Tafelberge, Strommasten, Wracks, tiefe Sonne.
+  { id: 'desert', name: 'Staubpiste', biome: 'desert', country: true, lapLen: 3150, road: 8, lapRef: 135, blurb: 'Staubpiste durch rote Tafelberge: Strommasten, Wracks am Rand, Dornbüsche, tiefe warme Sonne und aufgewirbelter Staub. Lang, schnell, weit.',
+    heights: desertHeights, hill: [-80, -120, 150, 6], maxGrade: 0.04,
+    ctrl: [[0, 0], [130, 12], [250, -15], [345, -85], [350, -190], [285, -265], [180, -295], [75, -250], [-20, -295], [-125, -265], [-195, -185], [-155, -100], [-215, -30], [-150, 45], [-65, 30]] },
   { id: 'vineyard', name: 'Weinlese-Kehren', biome: 'vineyard', country: true, quiet: true, calmKind: 'climb', blurb: 'Weindorf am Fluss mit Fest am Ziel, fünf Kehren durch die Reben hinauf, Höhenweg mit Blick ins Tal. Höhepunkt: die Weinlese. Wer die Kehren ruhig hinauffährt, bekommt von jedem Winzer eine Traube und oben Rückenwind. Bis 6 %.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
     heights: vineHeights, hill: [360, -330, 130, 60], maxGrade: 0.06, river: [48, 16], marks: { calm0: 3, calm1: 10, cps: [5, 6, 7, 8, 9] },
     ctrl: [[0, 0], [140, 5], [260, -10], [330, -60], [300, -120], [385, -150], [305, -190], [390, -225], [310, -265], [395, -300], [340, -350], [230, -365], [120, -335], [20, -355], [-80, -300], [-150, -230], [-120, -150], [-170, -80], [-110, -20]] }
@@ -115,11 +120,14 @@ export function buildTrack(def) {
   const dsd = { side: T.DoubleSide };
   const basics = []; // Materialien, die nachts abgedunkelt werden
   const basic = (o) => { const m = new T.MeshBasicMaterial(Object.assign({}, o, dsd)); basics.push(m); return m; };
-  const forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai', country = !!def.country, rural = forest || country;
+  const desert = def.biome === 'desert', forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai', country = !!def.country, rural = forest || country;
   const GRASS = { lake: '#dfe6d2', tulips: '#6a9a48', vineyard: '#8a8a4a' }[def.biome] || '#5a9a40';
 
   // Straße, Randstreifen
-  const roadTex = country
+  const roadTex = desert
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#b98558'; x.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,225,180,.16)' : 'rgba(90,50,25,.22)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      x.fillStyle = 'rgba(80,45,22,.30)'; x.fillRect(w * 0.2, 0, w * 0.13, h); x.fillRect(w * 0.67, 0, w * 0.13, h); x.fillStyle = 'rgba(230,190,140,.25)'; x.fillRect(w * 0.45, 0, w * 0.1, h); })
+    : country
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#5c5a5e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.12)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
       x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(w * 0.22, 0, w * 0.12, h); x.fillRect(w * 0.66, 0, w * 0.12, h); x.fillStyle = '#f4f2ea'; x.fillRect(5, 0, 3, h); x.fillRect(w - 8, 0, 3, h); x.fillRect(w / 2 - 2, 0, 4, h * 0.4); })
     : (yas || sha)
@@ -131,7 +139,8 @@ export function buildTrack(def) {
       x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
-  const curbTex = country // Bankett: Schotter mit Grasflecken
+  const curbTex = desert ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#c99a68'; x.fillRect(0, 0, w, h); for (let i = 0; i < 100; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,30,15,.3)' : 'rgba(255,230,190,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } })
+    : country // Bankett: Schotter mit Grasflecken
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#9b927c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,50,40,.35)' : 'rgba(230,220,200,.35)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 18; i++) { x.fillStyle = 'rgba(80,120,50,.7)'; x.fillRect(w * 0.6 + Math.random() * w * 0.4, Math.random() * h, 3, 4); } })
     : (yas || sha)
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#f6efe6'; x.fillRect(0, 0, w, h); x.fillStyle = yas ? '#e8233a' : '#ff2e9a'; x.fillRect(0, 0, w, h / 2); })
@@ -143,7 +152,9 @@ export function buildTrack(def) {
   ribbon(ROAD, ROAD + 1.1, 0.05, 2, surf({ map: curbTex }));
   ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, surf({ map: curbTex }));
   // Boden
-  const groundTex = country
+  const groundTex = desert
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#c98c58'; x.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,225,170,.18)' : 'rgba(110,60,30,.2)'; x.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); } }, 1800 / 14, 1800 / 14)
+    : country
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = GRASS; x.fillRect(0, 0, w, h); for (let i = 0; i < 220; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,200,.10)' : 'rgba(20,50,10,.14)'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
       for (let i = 0; i < 10; i++) { x.fillStyle = ['#ffe36a', '#ffffff', '#ff9ad2'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 1800 / 12, 1800 / 12)
     : yas

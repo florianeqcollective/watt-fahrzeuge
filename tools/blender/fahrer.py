@@ -3,7 +3,10 @@ Strahlenzeichen auf der Brust, Handschuhe, Stiefel, dazu Lenkrad, Lenksäule und
 import math
 from common import *
 
-def baue(P, K, farbe_helm_streifen):
+def baue(P, K, farbe_helm_streifen, Pt=None, Pk=None):
+    """Pt: Funktion für Teile am Oberkörper (Knoten 'torso'), Pk: für Teile am Kopf (Knoten 'kopf'). Ohne sie hängt alles an P."""
+    Pt = Pt or P; Pk = Pk or P
+    P0 = P
     anzug = mat('anzug', hexc(0xf2e21a), 0.0, 0.7, tex='anzug')
     anzug_d = mat('anzug_dunkel', hexc(0xc9b812), 0.0, 0.75, tex='anzug')
     strahl = mat('abzeichen', (1, 1, 1), 0.0, 0.6, tex='strahlung', tint=False)
@@ -17,33 +20,35 @@ def baue(P, K, farbe_helm_streifen):
     led = mat('licht_dosis', hexc(0x66ff66), 0.0, 0.3, emit=hexc(0x66ff66), emit_k=3.0)
     # Becken, Oberkörper (leicht nach hinten gelehnt), Schultern
     P(ball('becken', 0.3, (0, -0.62, 1.22), anzug, scale=(1.05, 0.85, 0.7)))
-    P(ball('rumpf', 0.34, (0, -0.76, 1.68), anzug, scale=(1.0, 0.8, 1.22)))
-    P(tube('kragen', [(-0.26, -0.7, 2.0), (0, -0.62, 2.05), (0.26, -0.7, 2.0)], 0.07, anzug_d))
+    Pt(ball('rumpf', 0.34, (0, -0.76, 1.64), anzug, scale=(1.0, 0.8, 1.08)))
+    Pt(ball('weste', 0.34, (0, -0.66, 1.66), mat('weste', hexc(0x3a2a1c), 0.0, 0.7, tex='leder'), scale=(1.04, 0.5, 0.95)))
+    Pt(cyl('hals', 0.12, 0.2, (0, -0.7, 2.0), anzug_d, verts=14))
+    Pt(tube('kragen', [(-0.26, -0.7, 2.0), (0, -0.62, 2.05), (0.26, -0.7, 2.0)], 0.07, anzug_d))
     for s in (-1, 1):
-        P(ball(f'schulter_{s}', 0.14, (s * 0.35, -0.78, 1.88), anzug_d))
+        Pt(ball(f'schulter_{s}', 0.14, (s * 0.35, -0.78, 1.88), anzug_d))
     # Kopf: Helm, Visier, Filter, Schlauch, Schnallen
-    P(ball('helm', 0.29, (0, -0.68, 2.2), anzug, scale=(1.0, 1.05, 1.05)))
-    P(ball('visier', 0.2, (0, -0.48, 2.22), visier, scale=(1.15, 0.5, 0.78)))
-    P(torus('visierrand', 0.22, 0.02, (0, -0.47, 2.22), dunkel, rot=(math.pi / 2, 0, 0)))
-    P(cyl('filter', 0.075, 0.12, (0, -0.36, 2.06), stahl, axis='Y', verts=16, bevel=0.01))
-    P(cyl('filterring', 0.085, 0.03, (0, -0.31, 2.06), dunkel, axis='Y', verts=16))
-    P(tube('schlauch_l', [(-0.07, -0.4, 2.04), (-0.3, -0.5, 1.8), (-0.4, -0.85, 1.7), (-0.25, -1.0, 1.5)], 0.028, gummi))
-    P(tube('schlauch_r', [(0.07, -0.4, 2.04), (0.3, -0.5, 1.8), (0.4, -0.85, 1.7), (0.25, -1.0, 1.5)], 0.028, gummi))
-    P(box('helmstreifen', (0.07, 0.5, 0.03), (0, -0.7, 2.47), mat('akzent_helm', farbe_helm_streifen, 0.1, 0.4, tex='lack'), bevel=0.012))
-    P(ball('ohr_l', 0.07, (-0.28, -0.7, 2.18), dunkel, scale=(0.5, 1, 1))); P(ball('ohr_r', 0.07, (0.28, -0.7, 2.18), dunkel, scale=(0.5, 1, 1)))
+    Pk(ball('helm', 0.29, (0, -0.68, 2.3), anzug, scale=(1.0, 1.05, 1.05)))
+    Pk(ball('visier', 0.2, (0, -0.48, 2.32), visier, scale=(1.2, 0.5, 0.8)))
+    Pk(torus('visierrand', 0.22, 0.02, (0, -0.47, 2.32), dunkel, rot=(math.pi / 2, 0, 0)))
+    Pk(cyl('filter', 0.075, 0.12, (0, -0.36, 2.16), stahl, axis='Y', verts=16, bevel=0.01))
+    Pk(cyl('filterring', 0.085, 0.03, (0, -0.31, 2.16), dunkel, axis='Y', verts=16))
+    Pk(tube('schlauch_l', [(-0.07, -0.4, 2.14), (-0.3, -0.5, 1.85), (-0.4, -0.85, 1.7), (-0.25, -1.0, 1.5)], 0.028, gummi))
+    Pk(tube('schlauch_r', [(0.07, -0.4, 2.14), (0.3, -0.5, 1.85), (0.4, -0.85, 1.7), (0.25, -1.0, 1.5)], 0.028, gummi))
+    Pk(torus('helmband', 0.285, 0.022, (0, -0.68, 2.42), mat('akzent_helm', farbe_helm_streifen, 0.1, 0.4, tex='lack'), rot=(math.radians(8), 0, 0)))
+    Pk(ball('ohr_l', 0.07, (-0.28, -0.7, 2.28), dunkel, scale=(0.5, 1, 1))); Pk(ball('ohr_r', 0.07, (0.28, -0.7, 2.28), dunkel, scale=(0.5, 1, 1)))
     # Brust: Abzeichen, Dosimeter, Gurte, Gürtel mit Taschen
-    ab = cyl('abzeichen', 0.12, 0.02, (0.0, -0.46, 1.75), strahl, axis='Y', verts=32); ab.rotation_euler = (math.radians(100), 0, 0); P(ab)
-    P(box('dosimeter', (0.1, 0.05, 0.12), (0.22, -0.5, 1.64), dunkel, bevel=0.012)); P(ball('dosisled', 0.015, (0.22, -0.48, 1.68), led))
+    ab = cyl('abzeichen', 0.12, 0.02, (0.0, -0.46, 1.75), strahl, axis='Y', verts=32); ab.rotation_euler = (math.radians(100), 0, 0); Pt(ab)
+    Pt(box('dosimeter', (0.1, 0.05, 0.12), (0.22, -0.5, 1.64), dunkel, bevel=0.012)); Pt(ball('dosisled', 0.015, (0.22, -0.48, 1.68), led))
     for s in (-1, 1):
-        P(tube(f'gurt_{s}', [(s * 0.22, -0.55, 1.95), (s * 0.15, -0.46, 1.62), (s * 0.12, -0.5, 1.32)], 0.025, leder))
-    P(tube('guertel', [(-0.3, -0.62, 1.38), (0, -0.4, 1.38), (0.3, -0.62, 1.38)], 0.04, leder))
-    P(box('schnalle', (0.07, 0.03, 0.07), (0, -0.41, 1.38), messing, bevel=0.01))
-    for s in (-1, 1): P(box(f'tasche_{s}', (0.11, 0.07, 0.13), (s * 0.27, -0.52, 1.34), leder, bevel=0.02))
+        Pt(tube(f'gurt_{s}', [(s * 0.22, -0.55, 1.95), (s * 0.15, -0.46, 1.62), (s * 0.12, -0.5, 1.32)], 0.025, leder))
+    Pt(tube('guertel', [(-0.3, -0.62, 1.38), (0, -0.4, 1.38), (0.3, -0.62, 1.38)], 0.04, leder))
+    Pt(box('schnalle', (0.07, 0.03, 0.07), (0, -0.41, 1.38), messing, bevel=0.01))
+    for s in (-1, 1): Pt(box(f'tasche_{s}', (0.11, 0.07, 0.13), (s * 0.27, -0.52, 1.34), leder, bevel=0.02))
     # Arme zum Lenkrad, Handschuhe
     for s in (-1, 1):
-        P(tube(f'arm_{s}', [(s * 0.36, -0.78, 1.88), (s * 0.44, -0.4, 1.62), (s * 0.22, 0.0, 1.6)], 0.085, anzug))
-        P(ball(f'hand_{s}', 0.1, (s * 0.2, 0.02, 1.6), gummi, scale=(1, 1, 0.9)))
-        P(ball(f'manschette_{s}', 0.1, (s * 0.24, -0.05, 1.6), anzug_d, scale=(1.0, 0.7, 1.0)))
+        Pt(tube(f'arm_{s}', [(s * 0.36, -0.78, 1.88), (s * 0.44, -0.4, 1.62), (s * 0.22, 0.0, 1.6)], 0.085, anzug))
+        Pt(ball(f'hand_{s}', 0.1, (s * 0.2, 0.02, 1.6), gummi, scale=(1, 1, 0.9)))
+        Pt(ball(f'manschette_{s}', 0.1, (s * 0.24, -0.05, 1.6), anzug_d, scale=(1.0, 0.7, 1.0)))
     # Beine, Knieschützer, Stiefel
     for s in (-1, 1):
         P(tube(f'oberschenkel_{s}', [(s * 0.17, -0.65, 1.22), (s * 0.18, -0.35, 1.38), (s * 0.18, -0.12, 1.42)], 0.1, anzug))
