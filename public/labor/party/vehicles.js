@@ -268,13 +268,25 @@ export function buildBody(v, colA, num) {
   if (v.model) attachModel(v, colA, body);
   if (num != null) { const p = plate(num); p.position.set(0, v.plate, v.rz + 0.05); body.add(p); }
   const flames = v.flames.map(a => {
-    // Raumfahrzeuge: breitere Flamme mit hellem Kern, damit sie aus der Fahrkamera gut zu sehen ist.
-    const big = !!v.model, fm = o => new T.MeshBasicMaterial(Object.assign({ transparent: true, blending: T.AdditiveBlending, depthWrite: false }, o));
-    const f = new T.Mesh(new T.ConeGeometry(big ? 0.21 : 0.15, 1, 12).rotateX(Math.PI / 2), fm({ color: big ? 0xff7424 : 0xff9a3c, opacity: big ? .6 : .85 }));
-    if (big) { const core = new T.Mesh(new T.ConeGeometry(0.09, 0.7, 10).rotateX(Math.PI / 2), fm({ color: 0xffb050, opacity: .55 })); core.position.z = -0.12; f.add(core); }
-    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; f.userData.len = big ? 2.4 : 2; body.add(f); return f;
+    // Raumfahrzeuge: Flamme mit Farbverlauf, blau an der Düse, nach hinten orange (Kevin: „etwas blau in die flamme mischen“).
+    const big = !!v.model;
+    const f = new T.Mesh(big ? flameGeo() : new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2),
+      new T.MeshBasicMaterial(big ? { vertexColors: true, transparent: true, opacity: .8, depthWrite: false }
+        : { color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
+    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; f.userData.len = 2; f.userData.big = big; body.add(f); return f;
   });
   return { body, flames };
+}
+
+// Kegel für Raumfahrzeug-Flammen: Spitze zeigt nach hinten (+z), Farbe von Blau an der Düse zu Orange.
+let FLAME_GEO = null;
+function flameGeo() {
+  if (FLAME_GEO) return FLAME_GEO;
+  const g = new T.ConeGeometry(0.17, 1, 12, 6).rotateX(Math.PI / 2), p = g.attributes.position, c = [];
+  const blue = new T.Color(0x3d8bff), orange = new T.Color(0xff7424), k = new T.Color();
+  for (let i = 0; i < p.count; i++) { const t = Math.min(1, Math.max(0, (p.getZ(i) + 0.5 - 0.1) / 0.45)); k.copy(blue).lerp(orange, t * t * (3 - 2 * t)); c.push(k.r, k.g, k.b); }
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+  return (FLAME_GEO = g);
 }
 
 export function buildWheel(v, colB) {

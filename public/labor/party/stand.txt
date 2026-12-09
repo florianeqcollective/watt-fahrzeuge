@@ -1,1 +1,1 @@
-Stand 09.12.2026: Version 0.41.1, Düsenfeuer der Raumfahrzeuge aus der Fahrkamera besser sichtbar.
+Stand 09.12.2026: Version 0.41.2, Düsenfeuer der Raumfahrzeuge kleiner, blau an der Düse, nach hinten orange.
