@@ -1,7 +1,7 @@
 // Raumstrecken (Grand Prix Raumfahrt): vier Strecken aus space-world.js als normale Strecken des Spiels.
 // Gefahren wird mit den Fahrzeugen und der Rennlogik des Spiels. Nur hier: Raketenstart (50 bis 70 % FTP), Section-Control mit Polizei,
 // ein Boost-Streifen je Runde, UFO-Jagd auf der Mondbasis (ab 100 % FTP entkommt man). Testtasten im Solo-Rennen: U (UFO), B (Blitzer).
-import { W, ZONES, TRACKS as SPACE, SUN_DIR, buildTrack as buildPath, buildTrackMesh, buildSky, buildZones, buildUfo, buildSection, buildBoostPad, UPDATERS, SECTION, SHARED, SPIN_TIME } from './space-world.js';
+import { LAP_M, W, ZONES, TRACKS as SPACE, SUN_DIR, buildTrack as buildPath, buildTrackMesh, buildSky, buildZones, buildUfo, buildSection, buildBoostPad, UPDATERS, SECTION, SHARED, SPIN_TIME } from './space-world.js';
 import { Ship } from './space-ships.js';
 import { strength } from './config.js';
 import { SUN_OFFSET } from './shadows.js';
@@ -19,8 +19,8 @@ const BLURB = {
 };
 export const SPACE_DEFS = SPACE.map((d, i) => {
   const S = d.shape, ctrl = [];
-  for (let k = 0; k < 28; k++) { const a = -k / 28 * Math.PI * 2, w = 1 + S.m * Math.sin(S.p * a + S.ph); ctrl.push([S.a * Math.sin(a) * w, -S.b * Math.cos(a) * w + S.b]); }
-  return { id: 'space-' + d.id, space: i, name: d.name, biome: 'space', blurb: BLURB[d.id] || d.sub, road: W / 2, lapRef: 105, defaultNight: true, ctrl };
+  for (let k = 0; k < 28; k++) { const a = -k / 28 * Math.PI * 2, w = 1 + S.m * Math.sin(S.p * a + S.ph); ctrl.push([S.a * Math.sin(a) * w, -S.b * Math.cos(a) * w + S.b]); }   // nur der Umriss für die kleine Karte, Maßstab egal
+  return { id: 'space-' + d.id, space: i, name: d.name, biome: 'space', blurb: BLURB[d.id] || d.sub, road: W / 2, lapLen: LAP_M, lapRef: 132, easyEngine: true, defaultNight: true, ctrl };
 });
 
 export function buildSpaceTrack(def) {

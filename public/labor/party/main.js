@@ -7,7 +7,7 @@ import { Rig } from './rig.js';
 import { VEH, modelsReady } from './vehicles.js';
 import { TRACKS, buildTrack } from './tracks.js';
 import { Race, Racer, STEP } from './race.js';
-import { RIDERS, loadSettings } from './config.js';
+import { RIDERS, loadSettings, LAPS } from './config.js';
 import { Hud } from './ui.js';
 import { Menu } from './menu.js';
 import { Trainer } from './trainer.js';
@@ -196,7 +196,7 @@ function startRace(lobby, ti) {
   const track = getTrack(ti), def = track.def;
   scene.add(track.group); env = track.space ? null : createUmwelt({ scene, hemi, sun, camera, track, S });   // Raumstrecken bringen Himmel und Licht selbst mit   // Tageszeit, Wetter, Regen (umwelt.js); ruft track.theme selbst auf
   setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group);
-  const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
+  const laps = LAPS;   // feste Renndistanz: 3 Runden zu je rund 3,15 km (Kevin, 09.12.2026; Rundenlänge Vorgabe Flo)
   race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
@@ -245,6 +245,8 @@ function buildCtl() {
   document.getElementById('kEnd').onclick = () => { stopRace(); menu.go('start'); };
   document.getElementById('help').textContent = (race && race.gwOn ? 'G Gegenwind-Challenge · S Test-Sturm · ' : '') + '↑/↓ ±5 % · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
 }
+// Zahlentaste 1 bis 4 (auch Ziffernblock): wählt die Aufgabe mit dieser Nummer in der Anzeige (vorher fest 1 Sprint, 2 Intervall, 3 Kadenz)
+const pickNo = e => { const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || ''); return m ? +m[1] : '1234'.includes(e.key) && e.key.length === 1 ? +e.key : 0; };
 addEventListener('keydown', e => {
   if (!race || !player) return; const k = e.key;
   // ↑/↓: Leistung in 5-%-Schritten der FTP, Halten wiederholt; nie, solange der Trainer gewählt und verbunden ist
@@ -252,7 +254,7 @@ addEventListener('keydown', e => {
   if (race.track.key && race.track.key(k)) return; // Raumstrecken: U (UFO-Jagd) und B (Blitzer) zum Ausprobieren
   if ((k === 'g' || k === 'G') && race.gwOn) { window.__party.gwForce(); return; } // Test: Gegenwind-Challenge sofort holen
   if ((k === 's' || k === 'S') && race.gwOn) { race.gwSelfTest(player); return; } // Test: Sturm auf dich selbst (sehen und am Trainer spüren)
-  if (k === ' ') { e.preventDefault(); if (!(ctl.mode === 'trainer' && trainer.connected)) { if (ctl.mode === 'trainer') setMode('keys'); ctl.sprint = true; } } else if (k === 'a' || k === 'A') { setMode('auto'); } else if (k === 't' || k === 'T') { setMode('trainer'); } else if (k === 'f' || k === 'F') { toggleFull(); } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
+  if (k === ' ') { e.preventDefault(); if (!(ctl.mode === 'trainer' && trainer.connected)) { if (ctl.mode === 'trainer') setMode('keys'); ctl.sprint = true; } } else if (k === 'a' || k === 'A') { setMode('auto'); } else if (k === 't' || k === 'T') { setMode('trainer'); } else if (k === 'f' || k === 'F') { toggleFull(); } else if (pickNo(e)) { const kd = player.offer && player.offer.kinds[pickNo(e) - 1]; if (kd) race.accept(player, kd); } else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
   keys.add(k);
 });
 addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.sprint = false; });

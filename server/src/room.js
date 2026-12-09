@@ -29,7 +29,7 @@ export class Room {
         this.pushState(); return;
       case 'track':
         if (conn.id !== this.host || this.phase !== 'lobby') return;
-        this.track = Math.round(num(msg.i, 0, 9, this.track)); if (msg.minutes !== undefined) this.minutes = Math.round(num(msg.minutes, 3, 15, this.minutes));
+        this.track = Math.round(num(msg.i, 0, 31, this.track)); if (msg.minutes !== undefined) this.minutes = Math.round(num(msg.minutes, 3, 15, this.minutes));
         for (const m of this.members.values()) m.ready = false; this.pushState(); return;
       case 'start': {
         if (conn.id !== this.host || this.phase !== 'lobby') return;

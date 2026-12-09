@@ -101,16 +101,16 @@ export class Hud {
   setT(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
   // Motorkennlinie (Stage 0.19.0): Wirkungsgrad über der Drehzahl, mit Markierung für den besten Punkt (verschiebt sich am Berg) und deiner aktuellen Drehzahl
   drawEngine(p, o) {
-    const cv = $('engC'); if (!cv) return; const c = cv.getContext('2d'), W = 300, H = 104, eng = engineFor(p.veh.id), cu = curveAt(eng, o.cad, p.grade || 0, p.fx);
+    const cv = $('engC'); if (!cv) return; const c = cv.getContext('2d'), W = 300, H = 104, eng = engineFor(p.veh.id), easy = !!(this.track && this.track.def.easyEngine), cu = curveAt(eng, o.cad, p.grade || 0, p.fx, easy);
     const x0 = 34, x1 = 130, X = rpm => 8 + (rpm - x0) / (x1 - x0) * (W - 16), yMin = 0.62, yMax = 1.2, Y = e => 12 + (1 - (e - yMin) / (yMax - yMin)) * (H - 34);
     c.clearRect(0, 0, W, H);
-    c.fillStyle = 'rgba(27,18,64,.07)'; c.fillRect(X(cu.peak - cu.w * 0.55), 6, X(cu.peak + cu.w * 0.55) - X(cu.peak - cu.w * 0.55), H - 22);   // grünes Fenster um den besten Punkt
-    c.strokeStyle = '#1b1240'; c.lineWidth = 3; c.beginPath(); for (let r = x0; r <= x1; r += 2) { const e = curveAt(eng, r, p.grade || 0, p.fx).eta; r === x0 ? c.moveTo(X(r), Y(e)) : c.lineTo(X(r), Y(e)); } c.stroke();
+    c.fillStyle = 'rgba(27,18,64,.07)'; { const hw = cu.plateau + cu.w * (cu.plateau ? 0.3 : 0.55); c.fillRect(X(cu.peak - hw), 6, X(cu.peak + hw) - X(cu.peak - hw), H - 22); }   // grünes Fenster um den besten Punkt
+    c.strokeStyle = '#1b1240'; c.lineWidth = 3; c.beginPath(); for (let r = x0; r <= x1; r += 2) { const e = curveAt(eng, r, p.grade || 0, p.fx, easy).eta; r === x0 ? c.moveTo(X(r), Y(e)) : c.lineTo(X(r), Y(e)); } c.stroke();
     c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = '#e0742b'; c.beginPath(); c.moveTo(X(cu.peak), 6); c.lineTo(X(cu.peak), H - 16); c.stroke(); c.setLineDash([]);
     const rp = clamp(o.cad, x0, x1), e = cu.eta, col = e > 0.93 ? '#2fb457' : e > 0.82 ? '#e6a400' : '#d6312b';
     if (o.cad > 20) { c.fillStyle = col; c.strokeStyle = '#1b1240'; c.lineWidth = 3; c.beginPath(); c.arc(X(rp), Y(e), 8, 0, 6.3); c.fill(); c.stroke(); }
     c.fillStyle = '#1b1240'; c.font = '800 17px sans-serif'; c.textAlign = 'left'; c.fillText('Motor ' + Math.round(e * 100) + ' %', 6, H - 3);
-    c.textAlign = 'right'; const d = o.cad - cu.peak; c.fillText(o.cad > 20 ? (Math.abs(d) < 5 ? 'passt' : d < 0 ? 'mehr Drehzahl' : 'weniger Drehzahl') : 'Optimum ' + Math.round(cu.peak) + ' rpm', W - 6, H - 3); c.textAlign = 'left';
+    c.textAlign = 'right'; const d = o.cad - cu.peak; c.fillText(o.cad > 20 ? (Math.abs(d) < 5 + cu.plateau ? 'passt' : d < 0 ? 'mehr Drehzahl' : 'weniger Drehzahl') : 'Optimum ' + Math.round(cu.peak) + ' rpm', W - 6, H - 3); c.textAlign = 'left';
   }
   goalSign(race, p) {
     const body = $('gBody'); let key = '', html = '';
