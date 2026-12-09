@@ -4,17 +4,19 @@ Aufruf: python3 wattbuggy.py [--render ordner]. Erzeugt public/labor/party/model
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
+from fahrer import baue as baue_fahrer
+import texturen
 
 def build():
-    reset()
-    lack = mat('akzent_lack', hexc(0xc8261e), 0.15, 0.32)          # Spielerfarbe
-    weiss = mat('streifen_weiss', hexc(0xf0ece4), 0.0, 0.45)
-    stahl = mat('stahl', hexc(0x9aa0a8), 0.9, 0.35)
-    dunkel = mat('metall_dunkel', hexc(0x2c2e34), 0.8, 0.45)
+    reset(); texturen.make(TEXDIR)
+    lack = mat('akzent_lack', hexc(0xc8261e), 0.15, 0.4, tex='lack')          # Spielerfarbe
+    weiss = mat('streifen_weiss', hexc(0xf0ece4), 0.0, 0.55, tex='weiss')
+    stahl = mat('stahl', hexc(0x9aa0a8), 0.9, 0.35, tex='stahl')
+    dunkel = mat('metall_dunkel', hexc(0x2c2e34), 0.8, 0.45, tex='dunkel')
     messing = mat('messing', hexc(0xc79a45), 0.9, 0.3)
-    leder = mat('leder', hexc(0x6b4126), 0.0, 0.55)
-    gummi = mat('gummi', hexc(0x1b1b1d), 0.0, 0.85)
-    felge = mat('felge', hexc(0x7a5434), 0.4, 0.5)
+    leder = mat('leder', hexc(0x6b4126), 0.0, 0.55, tex='leder')
+    gummi = mat('gummi', hexc(0x1b1b1d), 0.0, 0.85, tex='gummi')
+    felge = mat('felge', hexc(0x7a5434), 0.4, 0.5, tex='felge')
     licht = mat('licht_front', hexc(0xfff2c0), 0.0, 0.3, emit=hexc(0xfff2c0), emit_k=3.0)
     rotlicht = mat('licht_rot', hexc(0xff2a1a), 0.0, 0.3, emit=hexc(0xff2a1a), emit_k=2.0)
     K = empty('karosse'); parts = []
@@ -75,6 +77,7 @@ def build():
             P(tube(f'kf_stuetze_a_{sx}_{sy}', [(sx * 0.6, y + 0.3, 1.0), (sx * 0.9, y + 0.3, 1.12)], 0.05, dunkel))
             P(tube(f'kf_stuetze_b_{sx}_{sy}', [(sx * 0.6, y - 0.3, 1.0), (sx * 0.9, y - 0.3, 1.12)], 0.05, dunkel))
             P(tube(f'achsarm_{sx}_{sy}', [(sx * 0.6, y * 0.9, 0.8), (sx * 0.95, y, 0.55)], 0.05, dunkel))
+    baue_fahrer(P, K, hexc(0xc8261e))
     # --- Rad ---
     R, W = 0.52, 0.46
     rad = empty('rad'); wparts = []

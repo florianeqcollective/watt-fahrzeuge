@@ -9,7 +9,10 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 _mats = {}
-def mat(name, color, metal=0.0, rough=0.5, emit=None, emit_k=1.0, alpha=None):
+TEXDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_tex')
+
+def mat(name, color, metal=0.0, rough=0.5, emit=None, emit_k=1.0, alpha=None, tex=None, tint=True):
+    """tex = Name einer Textur aus texturen.py; tint=True: Farbe wird mit der Textur multipliziert (Spielerfarbe bleibt wirksam)."""
     if name in _mats: return _mats[name]
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = m.node_tree.nodes['Principled BSDF']
@@ -19,6 +22,12 @@ def mat(name, color, metal=0.0, rough=0.5, emit=None, emit_k=1.0, alpha=None):
         b.inputs['Emission Color'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = emit_k
     if alpha is not None:
         b.inputs['Alpha'].default_value = alpha; m.blend_method = 'BLEND' if hasattr(m, 'blend_method') else None
+    if tex:
+        nt = m.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(TEXDIR, tex + '.png')); t.image.colorspace_settings.name = 'sRGB'
+        if tint:
+            mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+            mx.inputs['A'].default_value = (*color, 1); nt.links.new(t.outputs['Color'], mx.inputs['B']); nt.links.new(mx.outputs['Result'], b.inputs['Base Color'])
+        else: nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
     _mats[name] = m; return m
 
 def hexc(h):
@@ -99,7 +108,24 @@ def stats(objs):
             me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); tris += sum(len(p.vertices) - 2 for p in me.polygons)
     return tris
 
+def uvs(objs, size=1.6):
+    """Würfelprojektion für alle Netze (gleichmäßige Texeldichte, size = Meter je Texturkachel)."""
+    for o in objs:
+        if o.type != 'MESH': continue
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.cube_project(cube_size=size); bpy.ops.object.mode_set(mode='OBJECT')
+
+def all_objs(roots):
+    out = []
+    def w(o):
+        out.append(o)
+        for c in o.children: w(c)
+    for r in roots: w(r)
+    return out
+
 def export(path, root_objs):
+    uvs(all_objs(root_objs))
     for o in bpy.data.objects: o.select_set(False)
     def sel(o):
         o.select_set(True)
