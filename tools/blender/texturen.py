@@ -57,6 +57,7 @@ def schrift(out):
 
 def make(out):
     os.makedirs(out, exist_ok=True); schrift(out)
+    import gesichter; gesichter.make(out)
     # 1. Lack (Graustufen-Tönung, wird mit der Spielerfarbe multipliziert): Schmutz, Kratzer, Rost, Läufer, Flecken
     base = 0.9 + 0.1 * (fbm(1, 3, 4) - 0.5)
     dirt = np.clip((fbm(2, 6, 5) - 0.52) * 3.2, 0, 1)

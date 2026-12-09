@@ -1,11 +1,13 @@
-"""Fahrer im Stil der Videovorlage: gelber Schutzanzug, geschlossener Helm mit Visier und Filter, Schläuche, Gürtel mit Taschen,
+"""Ab Stage 0.52.0 baut fahrer_cel.py die vier Comic-Fahrer (Oberkörper, Kopf); hier bleiben im Modus cel nur Becken, Beine und Lenkrad. Ältere Fassung: Fahrer im Stil der ersten Videovorlage: gelber Schutzanzug, geschlossener Helm mit Visier und Filter, Schläuche, Gürtel mit Taschen,
 Strahlenzeichen auf der Brust, Handschuhe, Stiefel, dazu Lenkrad, Lenksäule und Schalthebel. Sitzt im Wattbuggy-Koordinatensystem (Z hoch, Front +Y)."""
 import math
 from common import *
 
-def baue(P, K, farbe_helm_streifen, Pt=None, Pk=None):
+def baue(P, K, farbe_helm_streifen, Pt=None, Pk=None, cel=None):
     """Pt: Funktion für Teile am Oberkörper (Knoten 'torso'), Pk: für Teile am Kopf (Knoten 'kopf'). Ohne sie hängt alles an P."""
     Pt = Pt or P; Pk = Pk or P
+    if cel:   # Comic-Fahrer (fahrer_cel.py) ersetzt Oberkörper und Kopf; hier bleiben nur Becken, Beine und Lenkrad, in Hosenfarbe
+        import bpy; Pt = Pk = lambda o: bpy.data.objects.remove(o, do_unlink=True)
     P0 = P
     anzug = mat('anzug', hexc(0xf2e21a), 0.0, 0.7, tex='anzug')
     anzug_d = mat('anzug_dunkel', hexc(0xc9b812), 0.0, 0.75, tex='anzug')
@@ -15,6 +17,7 @@ def baue(P, K, farbe_helm_streifen, Pt=None, Pk=None):
     leder = mat('leder', hexc(0x6b4126), 0.0, 0.55, tex='leder')
     stahl = mat('stahl', hexc(0x9aa0a8), 0.9, 0.35, tex='stahl')
     dunkel = mat('metall_dunkel', hexc(0x2c2e34), 0.8, 0.45, tex='dunkel')
+    if cel: anzug = anzug_d = mat('hose_' + cel['k'], hexc(cel['hose']), 0.0, 0.9, tex='schraffur'); gummi = mat('schuh_' + cel['k'], hexc(0x1c1c20), 0.0, 0.9)
     messing = mat('messing', hexc(0xc79a45), 0.9, 0.3)
     rot = mat('akzent_hebel', hexc(0xd02a1f), 0.1, 0.4)
     led = mat('licht_dosis', hexc(0x66ff66), 0.0, 0.3, emit=hexc(0x66ff66), emit_k=3.0)
