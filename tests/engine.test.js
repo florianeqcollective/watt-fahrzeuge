@@ -26,7 +26,7 @@ describe('Motorkennlinie (Stage 0.19.0)', () => {
     const t = curveAt(e, e.peak + 30, 0, { calm: 10, calmK: 1 }), b = curveAt(e, e.peak + 30, 0, null); expect(t.eta).toBeGreaterThan(b.eta); expect(t.floor).toBeGreaterThan(b.floor);
   });
   it('jedes Fahrzeug hat eine Kennlinie, unbekannte fallen auf den Wattbuggy zurück', () => {
-    ['koloss', 'blitz', 'wattbuggy', 'gleiter', 'gipfel', 'pfeil', 'rakete', 'ente', 'scheibe', 'jetboard'].forEach(id => { const g = engineFor(id); expect(g.peak).toBeGreaterThan(60); expect(g.peak).toBeLessThan(110); expect(g.w).toBeGreaterThan(10); });
+    ['koloss', 'blitz', 'wattbuggy', 'gleiter', 'gipfel', 'pfeil', 'rakete', 'ente', 'raumrenner', 'raumlander', 'raumjaeger'].forEach(id => { const g = engineFor(id); expect(g.peak).toBeGreaterThan(60); expect(g.peak).toBeLessThan(110); expect(g.w).toBeGreaterThan(10); });
     expect(engineFor('gibtsnicht')).toBe(ENGINES.wattbuggy);
   });
 });

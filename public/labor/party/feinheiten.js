@@ -11,7 +11,9 @@ const T = THREE;
 export const WEAR = {
   koloss: { dirt: 2.2, scratch: 1.6, rust: 2.6 }, blitz: { dirt: 0.5, scratch: 0.8, rust: 0.2 }, wattbuggy: { dirt: 1, scratch: 1, rust: 1 },
   gleiter: { dirt: 0.4, scratch: 0.4, rust: 0 }, gipfel: { dirt: 1.6, scratch: 1.4, rust: 1.2 }, pfeil: { dirt: 0.3, scratch: 0.3, rust: 0 },
-  rakete: { dirt: 1, scratch: 0.8, rust: 0.8 }, ente: { dirt: 0.8, scratch: 0.5, rust: 0 }, scheibe: { dirt: 0.5, scratch: 0.6, rust: 0.2 }, jetboard: { dirt: 0.6, scratch: 1, rust: 0.4 }
+  rakete: { dirt: 1, scratch: 0.8, rust: 0.8 }, ente: { dirt: 0.8, scratch: 0.5, rust: 0 },
+  // Raumfahrzeuge (0.39.0): fast neu, kaum Spuren
+  raumrenner: { dirt: 0.3, scratch: 0.3, rust: 0 }, raumlander: { dirt: 0.6, scratch: 0.6, rust: 0 }, raumjaeger: { dirt: 0.3, scratch: 0.4, rust: 0 }
 };
 export const wearFor = id => WEAR[id] || WEAR.wattbuggy;
 
@@ -52,7 +54,7 @@ function numberTex(n, col) {
   return new T.CanvasTexture(c);
 }
 export function addFeinheiten(rig, number, hex) {
-  const v = rig.v; if (v.id === 'jetboard') return;
+  const v = rig.v; if (v.model) return;   // Raumfahrzeuge bringen eigene Streifen mit
   const list = surfaces(rig.body); if (!list.length) return;
   const box = new T.Box3(); list.forEach(o => box.expandByObject(o));
   const g = new T.Group(); rig.chassis.add(g); rig.fein = g;

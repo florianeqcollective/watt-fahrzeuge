@@ -1,1 +1,1 @@
-Stand 09.12.2026, 01:00: Version 0.38.0, feinere Fassaden in Shanghai und Yas Marina.
+Stand 09.12.2026: Version 0.41.2, Düsenfeuer der Raumfahrzeuge kleiner, blau an der Düse, nach hinten orange.

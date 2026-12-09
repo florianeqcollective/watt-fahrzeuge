@@ -10,7 +10,7 @@ export function newLobby(S) {
 }
 
 // Fügt einen Bot hinzu, außer die Lobby ist voll oder der Name ist schon vergeben.
-export function addBot(L, name, rand = Math.random, vehCount = 10) {   // 10 Fahrzeuge seit Stage 0.21.0
+export function addBot(L, name, rand = Math.random, vehCount = 11) {   // 11 Fahrzeuge seit Stage 0.40.0 (Jetboard und Scheibengleiter entfernt)
   if (L.members.length >= MAX_MEMBERS || L.members.some(m => m.name === name)) return false;
   const used = L.members.map(m => m.color);
   L.members.push({ name, bot: true, color: pick(COLORS.filter(c => used.indexOf(c) < 0).concat(COLORS), rand), veh: Math.floor(rand() * vehCount), vote: null, ready: false });

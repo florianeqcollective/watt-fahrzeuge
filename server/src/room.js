@@ -24,7 +24,7 @@ export class Room {
       case 'set':
         if (this.phase !== 'lobby') return;
         if (msg.color !== undefined) me.color = clean(msg.color, 9);
-        if (msg.veh !== undefined) me.veh = Math.round(num(msg.veh, 0, 9, me.veh));
+        if (msg.veh !== undefined) me.veh = Math.round(num(msg.veh, 0, 10, me.veh));
         if (msg.ready !== undefined) me.ready = !!msg.ready;
         this.pushState(); return;
       case 'track':
@@ -57,7 +57,7 @@ export class Room {
     if (this.phase === 'race') { conn.send({ t: 'error', code: 'laeuft', msg: 'Das Rennen läuft schon.' }); return; }
     if (this.members.size >= MAX_PLAYERS) { conn.send({ t: 'error', code: 'voll', msg: 'Der Raum ist voll (höchstens ' + MAX_PLAYERS + ').' }); return; }
     let name = clean(msg.name, 16) || 'Fahrer'; const taken = new Set([...this.members.values()].map(m => m.name)); let k = 2; const base = name; while (taken.has(name)) name = base.slice(0, 13) + ' ' + k++;
-    this.members.set(conn.id, { id: conn.id, conn, name, color: clean(msg.color, 9) || '#ff2e9a', veh: Math.round(num(msg.veh, 0, 9, 2)), ready: false });
+    this.members.set(conn.id, { id: conn.id, conn, name, color: clean(msg.color, 9) || '#ff2e9a', veh: Math.round(num(msg.veh, 0, 10, 2)), ready: false });
     if (!this.host) this.host = conn.id;
     conn.send({ t: 'state', you: conn.id, ...this.state() }); this.broadcast(this.state(), conn.id);
   }

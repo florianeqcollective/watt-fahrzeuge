@@ -4,7 +4,7 @@ import { createBloom } from './bloom.js';
 import { createUmwelt } from './umwelt.js';
 import { initShadows, setShadows, markReceivers, markCasters, followSun } from './shadows.js';
 import { Rig } from './rig.js';
-import { VEH } from './vehicles.js';
+import { VEH, modelsReady } from './vehicles.js';
 import { TRACKS, buildTrack } from './tracks.js';
 import { nextVariant } from './see-varianten.js';
 import { Race, Racer, STEP } from './race.js';
@@ -125,7 +125,8 @@ const api = {
   menuBg() { },
   thumbs(canvases, color) {
     const r = pvRenderer(), sc = pvScene(), cam = new T.PerspectiveCamera(32, 320 / 200, 0.1, 100); r.setSize(320, 200, false); r.setPixelRatio(1);
-    VEH.forEach((v, i) => { const g = mkRig(i, color); g.root.rotation.y = -0.6; sc.add(g.root); cam.position.set(5.2, 2.6, 6.4); cam.lookAt(0, 0.6, 0); r.render(sc, cam); const c = canvases[i].getContext('2d'); c.clearRect(0, 0, 320, 200); c.drawImage(r.domElement, 0, 0); sc.remove(g.root); });
+    const draw = () => VEH.forEach((v, i) => { if (!canvases[i]) return; const g = mkRig(i, color); g.root.rotation.y = -0.6; sc.add(g.root); cam.position.set(5.2, 2.6, 6.4); cam.lookAt(0, 0.6, 0); r.render(sc, cam); const c = canvases[i].getContext('2d'); c.clearRect(0, 0, 320, 200); c.drawImage(r.domElement, 0, 0); sc.remove(g.root); });
+    draw(); modelsReady.then(draw);   // Raumfahrzeuge erscheinen, sobald ihre Modelle geladen sind
   },
   preview(host) {
     const r = new T.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); host.appendChild(r.domElement);
