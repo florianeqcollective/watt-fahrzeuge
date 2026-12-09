@@ -13,25 +13,29 @@ export function desertScenery(env) {
   const tmp = new T.Color();
   const groundColor = (x, z, y, c) => {
     const n = vnoise(x * 0.9, z * 0.9), m = vnoise(x * 0.02, z * 0.02);
-    c.setRGB(0.93 + 0.07 * n - 0.06 * m, 0.8 + 0.08 * n - 0.06 * m, 0.66 + 0.06 * n);
-    const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.7, 0.55, 0.42), 0.5 * (1 - d / (ROAD + 6)));
+    c.setRGB(0.55 + 0.14 * n - 0.1 * m, 0.26 + 0.07 * n - 0.06 * m, 0.14 + 0.04 * n);
+    const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.34, 0.17, 0.1), 0.55 * (1 - d / (ROAD + 6)));
   };
   let sky, sunG, farM, dust = null;
-  const DAY = { bg: 0xe4aa72, fog: 0xd8a878, near: 120, far: 1500, hemi: 0.95, sky: 0xffd8b0, ground: 0x7a4a2a, sunI: 1.25, sun: 0xffb878 };
+  const DAY = { bg: 0xc8864e, fog: 0xc07c48, near: 140, far: 1700, hemi: 0.7, sky: 0xffc890, ground: 0x6a3418, sunI: 1.9, sun: 0xffb878 };
   const NIGHT = { bg: 0x1a1020, fog: 0x2a1c2c, near: 60, far: 700, hemi: 0.5, sky: 0x8a7ab0, ground: 0x2a1810, sunI: 0.4, sun: 0xb0a0ff };
 
-  function strata() {   // Schichtung der Tafelberge: Streifen in Rot-, Orange- und Brauntönen
-    return canvasTex(64, 256, (x, w, h) => { let y = 0; while (y < h) { const th = 4 + Math.random() * 16; x.fillStyle = ['#b4623a', '#c4743c', '#9a4a2c', '#d08a50', '#8a4028', '#c0683a'][Math.floor(Math.random() * 6)]; x.fillRect(0, y, w, th); y += th; }
-      for (let k = 0; k < 400; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,220,170,.10)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 6); } });
+  function strata() {   // Schichtung der Tafelberge: Bänder, senkrechte Erosionsrillen, Risse, Körnung
+    return canvasTex(256, 512, (x, w, h) => { let y = 0; const pal = ['#8a4426', '#a85a30', '#6a321c', '#c07a42', '#5a2c1a', '#9a4e2a', '#3e2418', '#b86a38'];
+      while (y < h) { const th = 5 + Math.random() * 26; x.fillStyle = pal[Math.floor(Math.random() * pal.length)]; x.fillRect(0, y, w, th); y += th; }
+      for (let k = 0; k < 900; k++) { const px = Math.random() * w, ln = 20 + Math.random() * 140; x.fillStyle = Math.random() < 0.55 ? 'rgba(20,8,4,.16)' : 'rgba(255,200,140,.12)'; x.fillRect(px, Math.random() * h, 1 + Math.random() * 3, ln); }
+      for (let k = 0; k < 40; k++) { x.strokeStyle = 'rgba(15,6,3,.55)'; x.lineWidth = 1 + Math.random() * 1.5; x.beginPath(); let cx = Math.random() * w, cy = Math.random() * h; x.moveTo(cx, cy); for (let j = 0; j < 7; j++) { cx += (Math.random() - 0.5) * 10; cy += 8 + Math.random() * 22; x.lineTo(cx, cy); } x.stroke(); }
+      for (let k = 0; k < 9000; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,225,180,.10)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } });
   }
   function mesa(x, y, z, w, h, mat) {
     const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rnd() * 3;
     const layers = 4 + Math.floor(rnd() * 3); let cy = 0, cw = w;
     for (let k = 0; k < layers; k++) {
       const lh = (h / layers) * (0.8 + rnd() * 0.5), top = cw * (k === layers - 1 ? 0.92 : 0.8 + rnd() * 0.14);
-      const geo = new T.CylinderGeometry(top, cw, lh, 9, 2); const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const f = 1 + (vnoise(pa.getX(i) * 0.05 + k * 7, pa.getZ(i) * 0.05) - 0.5) * 0.25; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); }
+      const geo = new T.CylinderGeometry(top, cw, lh, 28, 3); const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const ang = Math.atan2(pa.getZ(i), pa.getX(i)), f = 1 + (vnoise(pa.getX(i) * 0.05 + k * 7, pa.getZ(i) * 0.05) - 0.5) * 0.3 + 0.07 * Math.sin(ang * 11 + k * 3) + 0.04 * Math.sin(ang * 23); pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); }
       geo.computeVertexNormals(); const m = new T.Mesh(geo, mat); m.position.y = cy + lh / 2; g.add(m); cy += lh; cw = top * 0.95;
     }
+    const tal = new T.Mesh(new T.CylinderGeometry(w * 1.0, w * 1.7, h * 0.22, 24, 2, true), mat); tal.position.y = h * 0.06; g.add(tal);
     group.add(g); return g;
   }
   function pole(x, y, z, yaw) {
@@ -52,14 +56,14 @@ export function desertScenery(env) {
   }
 
   function build(groundH) {
-    sky = K.skyDome([[0, '#2f66b0'], [0.3, '#5f90c8'], [0.43, '#c8c0b0'], [0.5, '#f0b070'], [0.52, '#a86a40'], [1, '#6a4020']], [[0, '#050818'], [0.4, '#1c1a48'], [0.48, '#4a3050'], [0.52, '#201420'], [1, '#0a0608']]);
+    sky = K.skyDome([[0, '#2a5fb4'], [0.25, '#4f86cc'], [0.4, '#7fa4cc'], [0.47, '#e8a868'], [0.5, '#d88850'], [0.52, '#7a4424'], [1, '#4a2810']], [[0, '#050818'], [0.4, '#1c1a48'], [0.48, '#4a3050'], [0.52, '#201420'], [1, '#0a0608']]);
     sunG = C.sun(0xffa458, B.cx - 1900, 150, B.cz + 900, 760);
-    farM = C.farGround(0xa8683a, 2); C.hills(16, 0xa0623a, 500, 40, 140);
+    farM = C.farGround(0x8a4a28, 2); C.hills(16, 0x8a4a28, 500, 40, 140);
     // Tafelberge in einem Ring um die Strecke, nahe und ferne
-    const sm = [lam(0xffffff, { map: strata() }), lam(0xe8c8b0, { map: strata() }), lam(0xd0a890, { map: strata() })];
-    for (let k = 0, n = 0; k < 900 && n < 26; k++) {
-      const x = B.bx0 - 700 + rnd() * (B.bx1 - B.bx0 + 1400), z = B.bz0 - 700 + rnd() * (B.bz1 - B.bz0 + 1400), d = dist2Track(x, z); if (d < 170) continue;
-      const w = 50 + rnd() * 90, h = 40 + rnd() * 110; if (!free(x, z, w, 100)) continue; take(x, z, w * 1.3); mesa(x, groundH(x, z) - 4, z, w, h, sm[n % 3]); n++;
+    const sm = [lam(0xd8c0b0, { map: strata() }), lam(0xb89c8c, { map: strata() }), lam(0xa08878, { map: strata() })];
+    for (let k = 0, n = 0; k < 900 && n < 34; k++) {
+      const x = B.bx0 - 700 + rnd() * (B.bx1 - B.bx0 + 1400), z = B.bz0 - 700 + rnd() * (B.bz1 - B.bz0 + 1400), d = dist2Track(x, z); if (d < 130) continue;
+      const w = 60 + rnd() * 120, h = 70 + rnd() * 150; if (!free(x, z, w, 100)) continue; take(x, z, w * 1.3); mesa(x, groundH(x, z) - 4, z, w, h, sm[n % 3]); n++;
     }
     // Strommasten mit Leitungen entlang der Piste, ein Stück abseits
     const poles = []; const step = Math.round(70 / DS);
@@ -70,14 +74,14 @@ export function desertScenery(env) {
     // Wracks an der Piste
     for (let k = 0; k < 16; k++) { const i = ((Math.floor(rnd() * N) % N) + N) % N, s = rnd() < 0.5 ? 1 : -1, [x, z] = side(i, s * (ROAD + 9 + rnd() * 25)); if (!free(x, z, 4, 6)) continue; take(x, z, 4); wreck(x, groundH(x, z) - 0.1, z, rnd() * 6, k); }
     // Felsbrocken und Dornbüsche (Instanzen)
-    { const rg = new T.DodecahedronGeometry(1, 0), rm = lam(0xb07a54), R = [], RC = [];
-      for (let k = 0; k < 4000 && R.length < 260; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 4) continue; const s = 0.5 + rnd() * rnd() * 3.5; R.push(M4(x, groundH(x, z) + s * 0.2, z, rnd() * 6, s * (1 + rnd() * 0.6), s * 0.7, s)); RC.push(new T.Color().setHSL(0.05 + rnd() * 0.03, 0.4, 0.3 + rnd() * 0.15)); }
+    { const rg = new T.DodecahedronGeometry(1, 0), rm = lam(0x8a5638), R = [], RC = [];
+      for (let k = 0; k < 4000 && R.length < 420; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 4) continue; const s = 0.5 + rnd() * rnd() * 3.5; R.push(M4(x, groundH(x, z) + s * 0.2, z, rnd() * 6, s * (1 + rnd() * 0.6), s * 0.7, s)); RC.push(new T.Color().setHSL(0.05 + rnd() * 0.03, 0.45, 0.22 + rnd() * 0.14)); }
       inst(rg, rm, R, RC);
       const bg = new T.IcosahedronGeometry(1, 0), bm = lam(0x8a7a40), Bq = [], BC = [];
       for (let k = 0; k < 6000 && Bq.length < 700; k++) { const x = B.bx0 - 300 + rnd() * (B.bx1 - B.bx0 + 600), z = B.bz0 - 300 + rnd() * (B.bz1 - B.bz0 + 600); if (dist2Track(x, z) < ROAD + 2.5) continue; const s = 0.35 + rnd() * 0.8; Bq.push(M4(x, groundH(x, z) + s * 0.4, z, rnd() * 6, s * 1.4, s * 0.8, s * 1.4)); BC.push(new T.Color().setHSL(0.13 + rnd() * 0.05, 0.35, 0.28 + rnd() * 0.12)); }
       inst(bg, bm, Bq, BC); }
-    C.clouds(8, 260);
-    const dm = new T.SpriteMaterial({ map: C.X.mist, color: 0xc8996a, transparent: true, opacity: 0.0, depthWrite: false, fog: true }), N_D = 46, ds = [];
+    C.clouds(24, 220);
+    const dm = new T.SpriteMaterial({ map: C.X.mist, color: 0xc27a44, transparent: true, opacity: 0.0, depthWrite: false, fog: true }), N_D = 80, ds = [];
     for (let k = 0; k < N_D; k++) { const sp = new T.Sprite(dm.clone()); sp.visible = false; group.add(sp); ds.push({ sp, age: k / N_D, lat: (rnd() - 0.5) * 3, sc: 0.7 + rnd() * 0.8 }); }
     let lx = null, lz = null, dx = 0, dz = -1;
     dust = { update(px, pz, py, t, dt) {
@@ -85,13 +89,13 @@ export function desertScenery(env) {
       const sp = Math.hypot(dx, dz) || 1, fx = dx / sp, fz = dz / sp;
       ds.forEach(u => { u.age += dt * 0.28; if (u.age > 1) { u.age -= 1; u.lat = (rnd() - 0.5) * 3; } const a = u.age, back = 3 + a * 34;
         u.sp.visible = true; u.sp.position.set(px - fx * back - fz * u.lat * (1 + a * 3), py + 0.5 + a * 4.5, pz - fz * back + fx * u.lat * (1 + a * 3));
-        const s = (3 + a * 11) * u.sc; u.sp.scale.set(s, s * 0.8, 1); u.sp.material.opacity = Math.sin(Math.PI * Math.min(1, a * 1.15)) * 0.32; });
+        const s = (4 + a * 16) * u.sc; u.sp.scale.set(s, s * 0.8, 1); u.sp.material.opacity = Math.sin(Math.PI * Math.min(1, a * 1.15)) * 0.5; });
     } };
     C.finish();
   }
   return {
     groundMod, groundColor, build, far: 3600,
-    theme(n, ctx) { sky.set(n); sunG.visible = !n; C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0xa8683a); },
+    theme(n, ctx) { sky.set(n); sunG.visible = !n; C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
     update(px, pz, t, dt, duel, py) { if (dust) dust.update(px, pz, py || 0, t, dt, true); }
   };
 }
