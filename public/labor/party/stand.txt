@@ -1,1 +1,1 @@
-Stand 08.12.2026, 22:00: Version 0.41.0, Raumfahrzeuge rundlich im Stil der Retro-Rakete, Düsenfeuer beim Beschleunigen.
+Stand 09.12.2026: Version 0.41.1, Düsenfeuer der Raumfahrzeuge aus der Fahrkamera besser sichtbar.

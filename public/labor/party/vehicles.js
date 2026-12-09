@@ -268,8 +268,11 @@ export function buildBody(v, colA, num) {
   if (v.model) attachModel(v, colA, body);
   if (num != null) { const p = plate(num); p.position.set(0, v.plate, v.rz + 0.05); body.add(p); }
   const flames = v.flames.map(a => {
-    const f = new T.Mesh(new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
-    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; body.add(f); return f;
+    // Raumfahrzeuge: breitere Flamme mit hellem Kern, damit sie aus der Fahrkamera gut zu sehen ist.
+    const big = !!v.model, fm = o => new T.MeshBasicMaterial(Object.assign({ transparent: true, blending: T.AdditiveBlending, depthWrite: false }, o));
+    const f = new T.Mesh(new T.ConeGeometry(big ? 0.21 : 0.15, 1, 12).rotateX(Math.PI / 2), fm({ color: big ? 0xff7424 : 0xff9a3c, opacity: big ? .6 : .85 }));
+    if (big) { const core = new T.Mesh(new T.ConeGeometry(0.09, 0.7, 10).rotateX(Math.PI / 2), fm({ color: 0xffb050, opacity: .55 })); core.position.z = -0.12; f.add(core); }
+    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; f.userData.len = big ? 2.4 : 2; body.add(f); return f;
   });
   return { body, flames };
 }
