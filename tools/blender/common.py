@@ -111,7 +111,7 @@ def stats(objs):
 def uvs(objs, size=1.6):
     """Würfelprojektion für alle Netze (gleichmäßige Texeldichte, size = Meter je Texturkachel)."""
     for o in objs:
-        if o.type != 'MESH': continue
+        if o.type != 'MESH' or o.name.startswith('plakette'): continue
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.cube_project(cube_size=size); bpy.ops.object.mode_set(mode='OBJECT')

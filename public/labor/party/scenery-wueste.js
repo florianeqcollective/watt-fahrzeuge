@@ -13,17 +13,19 @@ export function desertScenery(env) {
   const tmp = new T.Color();
   const groundColor = (x, z, y, c) => {
     const n = vnoise(x * 0.9, z * 0.9), m = vnoise(x * 0.02, z * 0.02) * 0.7 + vnoise(x * 0.006 + 40, z * 0.006) * 0.9, q = vnoise(x * 0.12 + 9, z * 0.12);
-    c.setRGB(0.62 + 0.16 * n - 0.2 * m + 0.12 * q, 0.56 + 0.12 * n - 0.17 * m + 0.1 * q, 0.5 + 0.08 * n - 0.1 * m + 0.06 * q);
+    c.setRGB(0.66 + 0.14 * n - 0.3 * m + 0.14 * q, 0.62 + 0.12 * n - 0.27 * m + 0.12 * q, 0.58 + 0.08 * n - 0.22 * m + 0.08 * q);
     const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.5, 0.42, 0.34), 0.5 * (1 - d / (ROAD + 6)));
   };
-  let cam = null, sky, sunG, farM, dust = null, cloudMats = [];
-  const DAY = { bg: 0xc8864e, fog: 0xb87a4c, near: 90, far: 1300, hemi: 0.7, sky: 0xffc890, ground: 0x6a3418, sunI: 1.9, sun: 0xffb878 };
+  let sunC, cam = null, sky, sunG, farM, dust = null, cloudMats = [];
+  const DAY = { bg: 0xc8864e, fog: 0xb87a4c, near: 90, far: 1300, hemi: 0.7, sky: 0xffc890, ground: 0x5a4636, sunI: 1.9, sun: 0xffc690 };
   const NIGHT = { bg: 0x1a1020, fog: 0x2a1c2c, near: 60, far: 700, hemi: 0.5, sky: 0x8a7ab0, ground: 0x2a1810, sunI: 0.4, sun: 0xb0a0ff };
 
   function strata() {   // Schichtung der Tafelberge: Bänder, senkrechte Erosionsrillen, Risse, Körnung
     return canvasTex(256, 512, (x, w, h) => { let y = 0; const pal = ['#8a4426', '#a85a30', '#6a321c', '#c07a42', '#5a2c1a', '#9a4e2a', '#3e2418', '#b86a38'];
       while (y < h) { const th = 5 + Math.random() * 26; x.fillStyle = pal[Math.floor(Math.random() * pal.length)]; x.fillRect(0, y, w, th); y += th; }
       for (let k = 0; k < 900; k++) { const px = Math.random() * w, ln = 20 + Math.random() * 140; x.fillStyle = Math.random() < 0.55 ? 'rgba(20,8,4,.16)' : 'rgba(255,200,140,.12)'; x.fillRect(px, Math.random() * h, 1 + Math.random() * 3, ln); }
+      for (let k = 0; k < 60; k++) { const px = Math.random() * w, ww = 4 + Math.random() * 16; const g = x.createLinearGradient(px, 0, px + ww, 0); g.addColorStop(0, 'rgba(10,4,2,0)'); g.addColorStop(0.5, 'rgba(10,4,2,.32)'); g.addColorStop(1, 'rgba(10,4,2,0)'); x.fillStyle = g; x.fillRect(px, 0, ww, h); }
+      { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.4)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
       for (let k = 0; k < 40; k++) { x.strokeStyle = 'rgba(15,6,3,.55)'; x.lineWidth = 1 + Math.random() * 1.5; x.beginPath(); let cx = Math.random() * w, cy = Math.random() * h; x.moveTo(cx, cy); for (let j = 0; j < 7; j++) { cx += (Math.random() - 0.5) * 10; cy += 8 + Math.random() * 22; x.lineTo(cx, cy); } x.stroke(); }
       for (let k = 0; k < 9000; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,225,180,.10)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } });
   }
@@ -32,7 +34,7 @@ export function desertScenery(env) {
     const layers = 4 + Math.floor(rnd() * 3); let cy = 0, cw = w;
     for (let k = 0; k < layers; k++) {
       const lh = (h / layers) * (0.8 + rnd() * 0.5), top = cw * (k === layers - 1 ? 0.92 : (k > 0 && rnd() < 0.28 ? 1.1 : 0.8 + rnd() * 0.14));
-      const geo = new T.CylinderGeometry(top, cw, lh, 28, 3); const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const ang = Math.atan2(pa.getZ(i), pa.getX(i)), f = 1 + (vnoise(pa.getX(i) * 0.05 + k * 7, pa.getZ(i) * 0.05) - 0.5) * 0.3 + 0.07 * Math.sin(ang * 11 + k * 3) + 0.04 * Math.sin(ang * 23); pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); }
+      const geo = new T.CylinderGeometry(top, cw, lh, 28, 3); const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) { const ang = Math.atan2(pa.getZ(i), pa.getX(i)), f = 1 + (vnoise(pa.getX(i) * 0.05 + k * 7, pa.getZ(i) * 0.05) - 0.5) * 0.45 + 0.1 * Math.sin(ang * 9 + k * 3) + 0.06 * Math.sin(ang * 21 + k); pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); }
       geo.computeVertexNormals(); const m = new T.Mesh(geo, mat); m.position.y = cy + lh / 2; g.add(m); cy += lh; cw = top * 0.95;
     }
     const tal = new T.Mesh(new T.CylinderGeometry(w * 1.0, w * 1.7, h * 0.22, 24, 2, true), mat); tal.position.y = h * 0.06; g.add(tal);
@@ -57,7 +59,7 @@ export function desertScenery(env) {
 
   function build(groundH) {
     sky = K.skyDome([[0, '#2a5fb4'], [0.25, '#4f86cc'], [0.4, '#7fa4cc'], [0.47, '#e8a868'], [0.5, '#d88850'], [0.52, '#7a4424'], [1, '#4a2810']], [[0, '#050818'], [0.4, '#1c1a48'], [0.48, '#4a3050'], [0.52, '#201420'], [1, '#0a0608']]);
-    sunG = C.sun(0xffa458, B.cx - 1900, 150, B.cz + 900, 760);
+    sunG = C.sun(0xffa458, B.cx - 1900, 150, B.cz + 900, 1100); sunC = C.sun(0xfff4dc, B.cx - 1900, 150, B.cz + 900, 260);
     farM = C.farGround(0x8a4a28, 2); C.hills(4, 0x8a4a28, 900, 20, 50);
     // Tafelberge in einem Ring um die Strecke, nahe und ferne
     const sm = [lam(0xd8c0b0, { map: strata() }), lam(0xb89c8c, { map: strata() }), lam(0xa08878, { map: strata() })];
@@ -80,7 +82,7 @@ export function desertScenery(env) {
       for (let k = 0; k < 9000 && R.length < 900; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 4) continue; const s = 0.5 + rnd() * rnd() * 3.5; R.push(M4(x, groundH(x, z) + s * 0.2, z, rnd() * 6, s * (1 + rnd() * 0.6), s * 0.7, s)); RC.push(new T.Color().setHSL(0.05 + rnd() * 0.03, 0.45, 0.22 + rnd() * 0.14)); }
       inst(rg, rm, R, RC);
       const bg = new T.IcosahedronGeometry(1, 0), bm = lam(0x8a7a40), Bq = [], BC = [];
-      for (let k = 0; k < 14000 && Bq.length < 2600; k++) { const x = B.bx0 - 300 + rnd() * (B.bx1 - B.bx0 + 600), z = B.bz0 - 300 + rnd() * (B.bz1 - B.bz0 + 600); if (dist2Track(x, z) < ROAD + 2.5) continue; const s = 0.35 + rnd() * 0.8; Bq.push(M4(x, groundH(x, z) + s * 0.4, z, rnd() * 6, s * 1.4, s * 0.8, s * 1.4)); BC.push(new T.Color().setHSL(0.13 + rnd() * 0.05, 0.35, 0.28 + rnd() * 0.12)); }
+      for (let k = 0; k < 14000 && Bq.length < 2000; k++) { const x = B.bx0 - 300 + rnd() * (B.bx1 - B.bx0 + 600), z = B.bz0 - 300 + rnd() * (B.bz1 - B.bz0 + 600); if (dist2Track(x, z) < ROAD + 2.5) continue; const s = 0.35 + rnd() * 0.8; Bq.push(M4(x, groundH(x, z) + s * 0.4, z, rnd() * 6, s * 1.4, s * 0.8, s * 1.4)); BC.push(new T.Color().setHSL(0.13 + rnd() * 0.05, 0.35, 0.28 + rnd() * 0.12)); }
       inst(bg, bm, Bq, BC); }
     { const mk = (rim) => canvasTex(256, 128, (x, w, h) => { const blobs = []; for (let k = 0; k < 90; k++) blobs.push([30 + Math.random() * 196, 34 + Math.random() * 56, 10 + Math.random() * 28]);
         blobs.forEach(([cx, cy, r]) => { const g = x.createRadialGradient(cx, cy - r * 0.35, 1, cx, cy, r); g.addColorStop(0, rim ? 'rgba(170,138,130,.9)' : 'rgba(255,240,222,.95)'); g.addColorStop(0.7, rim ? 'rgba(176,140,128,.75)' : 'rgba(238,214,200,.8)'); g.addColorStop(1, 'rgba(120,120,150,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); });
@@ -89,7 +91,7 @@ export function desertScenery(env) {
       const ct = [mk(false), mk(true), mk(true)];
       cloudMats = [0xffffff, 0xffe6cc, 0xf0d0c0].map((c, i) => new T.SpriteMaterial({ map: ct[i], color: c, transparent: true, depthWrite: false, fog: false }));
       for (let k = 0; k < 56; k++) { const sp = new T.Sprite(cloudMats[k % 3]), ang = rnd() * 6.283, r = 2200 + rnd() * 900, sc = 500 + rnd() * 800; sp.position.set(B.cx + Math.cos(ang) * r, 260 + rnd() * 700, B.cz + Math.sin(ang) * r); sp.scale.set(sc, sc * 0.45, 1); group.add(sp); } }
-    const dmat = [0xe0a060, 0x9a5c34, 0xf4c080].map(c => new T.SpriteMaterial({ map: C.X.mist, color: c, transparent: true, opacity: 0.0, depthWrite: false, fog: true })), N_D = 90, ds = [];
+    const dmat = [0xe0a060, 0x9a5c34, 0xf4c080].map(c => new T.SpriteMaterial({ map: C.X.mist, color: c, transparent: true, opacity: 0.0, depthWrite: false, fog: true })), N_D = 64, ds = [];
     for (let k = 0; k < N_D; k++) { const sp = new T.Sprite(dmat[k % 3].clone()); sp.visible = false; group.add(sp); ds.push({ sp, age: k / N_D, wl: k % 2 ? 1 : -1, lat: 0, sc: 0.6 + rnd() * 0.9, dr: (rnd() - 0.5), kind: k % 3 }); }
     // Staubwände am Horizont (Videovorlage: dichte Schleier hinter und neben den Fahrzeugen)
     for (let k = 0; k < 14; k++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: C.X.mist, color: k % 2 ? 0xd89458 : 0xb87848, transparent: true, opacity: 0.34, depthWrite: false, fog: false })), ang = rnd() * 6.283, r = 1500 + rnd() * 700, sc = 600 + rnd() * 700;
@@ -105,10 +107,10 @@ export function desertScenery(env) {
     } };
     { const bt = canvasTex(64, 64, (x, w, h) => { for (let k = 0; k < 26; k++) { const bx = 8 + Math.random() * 48, a = (Math.random() - 0.5) * 0.9; x.strokeStyle = ['#6a5a3c', '#8a7450', '#4a3c26', '#9a8460'][k % 4]; x.lineWidth = 1.5; x.beginPath(); x.moveTo(bx, h); x.quadraticCurveTo(bx + a * 18, h * 0.5, bx + a * 40, 6 + Math.random() * 24); x.stroke(); } });
       const cg = new T.PlaneGeometry(1.3, 0.9).translate(0, 0.45, 0);
-      const bm = lam(0xffffff, { map: bt, alphaTest: 0.4, side: T.DoubleSide }), L = [];
+      const bms = [0xffffff, 0xcdb48c, 0x8a7458].map(c => lam(c, { map: bt, alphaTest: 0.4, side: T.DoubleSide })), LS = [[], [], []], L = { push: (...a) => { const g = Math.floor(rnd() * 3); LS[g].push(...a); } };
       for (let i = 0; i < N; i++) for (let k = 0; k < 7; k++) { const sd = rnd() < 0.5 ? 1 : -1, [x, z] = side(i, sd * (ROAD + 1.2 + Math.pow(rnd(), 1.5) * 20)); if (!free(x, z, 1, 1)) continue; { const ya = rnd() * 6.3, a1 = 0.8 + rnd() * 1.2, a2 = 0.6 + rnd() * 0.9, a3 = 0.8 + rnd() * 1.2; L.push(M4(x, groundH(x, z) - 0.03, z, ya, a1, a2, a3), M4(x, groundH(x, z) - 0.03, z, ya + 1.57, a1, a2, a3)); } }
-      for (let k = 0; k < 7000; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 2) continue; { const ya = rnd() * 6.3, a1 = 0.9 + rnd() * 1.4, a2 = 0.7 + rnd(), a3 = 0.9 + rnd() * 1.4; L.push(M4(x, groundH(x, z) - 0.03, z, ya, a1, a2, a3), M4(x, groundH(x, z) - 0.03, z, ya + 1.57, a1, a2, a3)); } }
-      inst(cg, bm, L); }
+      for (let k = 0; k < 5200; k++) { const x = B.bx0 - 200 + rnd() * (B.bx1 - B.bx0 + 400), z = B.bz0 - 200 + rnd() * (B.bz1 - B.bz0 + 400); if (dist2Track(x, z) < ROAD + 2) continue; { const ya = rnd() * 6.3, a1 = 0.9 + rnd() * 1.4, a2 = 0.7 + rnd(), a3 = 0.9 + rnd() * 1.4; L.push(M4(x, groundH(x, z) - 0.03, z, ya, a1, a2, a3), M4(x, groundH(x, z) - 0.03, z, ya + 1.57, a1, a2, a3)); } }
+      LS.forEach((l, i) => inst(cg, bms[i], l)); }
     // Schilder am Rand (Videovorlage: Reklame- und Warntafeln)
     { const texts = ['TANKEN 40 KM', 'WASSER', 'GEFAHR', 'MOTEL', 'RENNEN HEUTE']; for (let k = 0; k < 8; k++) { const i = ((Math.floor(rnd() * N) % N) + N) % N, sd = rnd() < 0.5 ? 1 : -1, [x, z] = side(i, sd * (ROAD + 7 + rnd() * 8)); if (!free(x, z, 3, 3)) continue; take(x, z, 3);
         const g = new T.Group(); g.position.set(x, groundH(x, z), z); g.rotation.y = yawAt(i) + (rnd() - 0.5) * 0.4 + Math.PI / 2;
@@ -118,10 +120,10 @@ export function desertScenery(env) {
         [-1.5, 1.5].forEach(px => { const p = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 3.4, 6), lam(0x4a3626)); p.position.set(px, 1.7, 0); g.add(p); }); group.add(g); } }
     C.finish();
   }
-  const look = { sun: [-150, 46, 74], grade: { shade: [0.78, 0.98, 1.02], light: [1.22, 1.0, 0.78], vig: 0.42, grain: 0.035, sat: 1.12, glow: 0.62, thr: 0.62 } };
+  const look = { sun: [-150, 46, 74], grade: { shade: [0.82, 0.98, 1.0], light: [1.1, 1.0, 0.88], vig: 0.42, grain: 0.035, sat: 1.12, glow: 0.62, thr: 0.62, blur: 0.9 } };
   return {
     look, groundMod, groundColor, build, far: 3600,
-    theme(n, ctx) { cam = ctx.camera || cam; sky.set(n); sunG.visible = !n; cloudMats.forEach(m => { m.opacity = n ? 0.15 : 1; }); C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
+    theme(n, ctx) { cam = ctx.camera || cam; sky.set(n); sunG.visible = !n; sunC.visible = !n; cloudMats.forEach(m => { m.opacity = n ? 0.15 : 1; }); C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
     update(px, pz, t, dt, duel, py) { if (dust) dust.update(px, pz, py || 0, t, dt, true); }
   };
 }

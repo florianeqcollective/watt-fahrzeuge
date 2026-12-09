@@ -255,6 +255,7 @@ addEventListener('keydown', e => {
   if ((k === 'g' || k === 'G') && race.gwOn) { window.__party.gwForce(); return; } // Test: Gegenwind-Challenge sofort holen
   if ((k === 's' || k === 'S') && race.gwOn) { race.gwSelfTest(player); return; } // Test: Sturm auf dich selbst (sehen und am Trainer spüren)
   if (k === ' ') { e.preventDefault(); if (!(ctl.mode === 'trainer' && trainer.connected)) { if (ctl.mode === 'trainer') setMode('keys'); ctl.sprint = true; } } else if (k === 'a' || k === 'A') { setMode('auto'); } else if (k === 't' || k === 'T') { setMode('trainer'); } else if (k === 'f' || k === 'F') { toggleFull(); } else if (pickNo(e)) { const kd = player.offer && player.offer.kinds[pickNo(e) - 1]; if (kd) race.accept(player, kd); } else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
+  if (k === 'v' || k === 'V') { cam.q1 = cam.q1 ? 0 : 1; return; } // Kamera: hinten oder Dreiviertelansicht
   keys.add(k);
 });
 addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.sprint = false; });
@@ -320,8 +321,9 @@ function frame(ts) {
   cam.duel = (cam.duel || 0) + ((tp ? 1 : 0) - (cam.duel || 0)) * Math.min(1, dt * 2);
   let sx = 0, sz = 0; if (tp) { const dx = tp.x - rp.position.x, dz = tp.z - rp.position.z, dl = Math.hypot(dx, dz) || 1; cam.sx = dx / dl; cam.sz = dz / dl; }
   if (cam.duel > 0.001 && cam.sx != null) { sx = cam.sx; sz = cam.sz; }
-  const dist = 8.2 + player.v * 0.035 + cam.duel * 4, h = 3.5 + cam.duel * 3.5;
-  const tx = rp.position.x + Math.sin(cam.yaw) * dist - sx * 7 * cam.duel, tz = rp.position.z + Math.cos(cam.yaw) * dist - sz * 7 * cam.duel;
+  cam.q = (cam.q || 0) + ((cam.q1 || 0) - (cam.q || 0)) * Math.min(1, dt * 2.5);
+  const dist = (8.2 + player.v * 0.035) * (1 - 0.42 * cam.q) + cam.duel * 4, h = 3.5 - 1.3 * cam.q + cam.duel * 3.5, lat = 5.2 * cam.q;
+  const tx = rp.position.x + Math.sin(cam.yaw) * dist + Math.cos(cam.yaw) * lat - sx * 7 * cam.duel, tz = rp.position.z + Math.cos(cam.yaw) * dist - Math.sin(cam.yaw) * lat - sz * 7 * cam.duel;
   const k = race.t < 0 ? 1 : 1 - Math.exp(-dt * 9);
   camera.position.x += (tx - camera.position.x) * (cam.init && cam.x ? k : 1); camera.position.z += (tz - camera.position.z) * (cam.init && cam.x ? k : 1); cam.x = 1;
   camera.position.y += (rp.position.y + h + (player.fx.boost > 0 ? Math.sin(ts * 0.09) * 0.03 : 0) - camera.position.y) * (race.t < 0 || !cam.y0 ? 1 : 1 - Math.exp(-dt * 6)); cam.y0 = 1;
