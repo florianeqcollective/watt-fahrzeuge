@@ -37,7 +37,7 @@ export const TRACKS = [
   // Grand Prix der Gelassenheit (vorher Sonntagsfahrt; Idee I-10, Kevin 08.12.2026): friedlich, Landstraße, Tag. country: Landstraße statt Rennstrecke.
   // Neu (Kevin, 08.12.2026: „strecken sind sau langweilig“): Start im Dorf, Holzbrücke über eine Bucht, Kehren auf die Landzunge, Felsentunnel, Ruhezone am Nordufer.
   // marks: Kontrollpunkt-Nummern (Brücke, Tunnel, Ruhezone, Kehren); lakes: Seeflächen als Ellipsen in Entwurfs-Einheiten [cx, cz, rx, rz].
-  { id: 'lake', name: 'Schwanensee-Runde', biome: 'lake', country: true, quiet: true, calmKind: 'steady', blurb: 'Durchs Dorf, über die Holzbrücke an der Bucht, Kehren hinauf zur Landzunge und durch den Felsentunnel. Höhepunkt: die Ruhezone am nebligen Nordufer. Wer dort gleichmäßig fährt, bekommt Rückenwind. Bis 5 %.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
+  { id: 'lake', name: 'Schwanensee-Runde', biome: 'lake', country: true, quiet: true, calmKind: 'steady', blurb: 'Durchs Dorf und über die Laternenbrücke an der Bucht, vorbei an Bootshaus, Schwanenfamilien, Tretbooten und der Pavillon-Insel, Kehren hinauf unterm Schlösschen und durchs Steintor in den Felsentunnel. Höhepunkt: die Ruhezone am nebligen Nordufer. Wer dort gleichmäßig fährt, bekommt Rückenwind. Bis 5 %. Fünf Grafik-Varianten (Sommer, Herbst, Solarpunk, Mondnacht, Winter): im Rennen Taste V.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
     heights: lakeHeights, marks: { bay0: 5, bay1: 6, hair0: 9, hair1: 14, tun0: 15, tun1: 16, calm0: 18, calm1: 22 },
     lakes: [[0, -10, 275, 170], [330, 75, 125, 42], [-100, -178, 130, 24]], hill: [390, -255, 120, 24],
     ctrl: [[0, 230], [90, 228], [170, 215], [240, 190], [300, 150], [330, 110], [345, 40], [350, -40], [330, -110], [360, -170], [420, -200], [440, -260], [390, -290], [330, -255], [275, -295], [215, -325], [140, -305], [60, -250], [-40, -222], [-140, -218], [-230, -188], [-300, -128], [-332, -40], [-320, 60], [-280, 140], [-200, 200], [-110, 225]] },
@@ -135,7 +135,7 @@ export function buildTrack(def) {
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#6b4423'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#e8a23a'; x.fillRect(0, h / 2, w, h / 2); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, h / 2 - 2, w, 3); x.fillRect(0, h - 2, w, 3); })
     : ctex(32, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h / 2); x.fillStyle = '#ff2e9a'; x.fillRect(0, h / 2, w, h / 2); });
   const surf = o => (country ? new T.MeshLambertMaterial(Object.assign({}, o, dsd)) : basic(o)); // Landstraße: beleuchtet
-  ribbon(-ROAD, ROAD, 0.03, 16, surf({ map: roadTex }));
+  const roadMesh = ribbon(-ROAD, ROAD, 0.03, 16, surf({ map: roadTex }));
   ribbon(ROAD, ROAD + 1.1, 0.05, 2, surf({ map: curbTex }));
   ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, surf({ map: curbTex }));
   // Boden
@@ -172,9 +172,11 @@ export function buildTrack(def) {
     const gc = land && land.groundColor, col = gc ? new Float32Array(pa.count * 3) : null, cc = new T.Color();
     for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + cx, z = pa.getZ(i) + cz, y = groundH(x, z); pa.setXYZ(i, x, y, z); ua.setXY(i, (x - 60) / 1800 + 0.5, 0.5 - (z + 40) / 1800); if (gc) { gc(x, z, y, cc); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; } }
     if (gc) g.setAttribute('color', new T.BufferAttribute(col, 3));
-    g.computeVertexNormals(); const gm = new T.Mesh(g, gc ? new T.MeshLambertMaterial({ map: groundTex, vertexColors: true }) : groundMat); gm.frustumCulled = false; group.add(gm);
+    // land.groundTex: eigene Bodentextur der Landschaft (Schwanensee: Foto-Gras)
+    g.computeVertexNormals(); const gm = new T.Mesh(g, gc ? new T.MeshLambertMaterial({ map: (land && land.groundTex) || groundTex, vertexColors: true }) : groundMat); gm.frustumCulled = false; group.add(gm); gm.frustumCulled = false; group.add(gm);
     const far = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), groundMat); far.position.set(60, hMin - 6, -40); if (!land) group.add(far);
   }
+  if (land && land.roadMap) { roadMesh.material.map = land.roadMap; roadMesh.material.needsUpdate = true; } // eigene Fahrbahn der Landschaft (Schwanensee: Foto-Asphalt)
   if (land) land.build(groundH);
 
   // Start/Ziel-Torbogen
@@ -331,5 +333,6 @@ export function buildTrack(def) {
     const a = near(def.marks.back0), b = near(def.marks.back1); SPRINT = { s0: a * DS, s1: (b < a ? b + N : b) * DS, i0: a, i1: b }; }
   if (!country) addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def }); // Landstraßen der Sonntagsfahrt bringen ihre eigenen Details mit
   if (SPRINT) addSprintFinish(group, at, SPRINT, ROAD); // Ziellinie für den Sprint gegen die Achterbahn
-  return { def, group, skyDome, stars, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, skyDome, stars, weather: land && land.weather, fixedNight: land ? land.fixedNight : undefined, sunPhase: land ? land.sunPhase : undefined, // Landschaft kann Wetter und feste Tageszeit vorgeben (Schwanensee-Varianten)
+    jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

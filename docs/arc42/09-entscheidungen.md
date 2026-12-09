@@ -15,3 +15,4 @@ Jede Entscheidung steht als eigene Datei im Verzeichnis [adr](../adr/README.md).
 | [0009](../adr/0009-browser-3d-bleibt.md) | Bei Browser-3D (three.js) bleiben, Unity zurückgestellt |
 | [0010](../adr/0010-raum-server-cloudflare.md) | Mehrspieler über einen Raum-Server (Cloudflare Workers und Durable Objects) (Durchstich) |
 | [0011](../adr/0011-konten-unterbau-lokal-zuerst.md) | Konten-Unterbau lokal zuerst, Anbieter später einstecken (Unterbau) |
+| [0012](../adr/0012-blender-modelle-glb.md) | Landschaftsmodelle aus Blender als GLB, geladen mit dem GLTFLoader r128 |

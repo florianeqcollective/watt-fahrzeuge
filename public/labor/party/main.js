@@ -6,6 +6,7 @@ import { initShadows, setShadows, markReceivers, markCasters, followSun } from '
 import { Rig } from './rig.js';
 import { VEH } from './vehicles.js';
 import { TRACKS, buildTrack } from './tracks.js';
+import { nextVariant } from './see-varianten.js';
 import { Race, Racer, STEP } from './race.js';
 import { RIDERS, loadSettings } from './config.js';
 import { Hud } from './ui.js';
@@ -247,6 +248,8 @@ addEventListener('keydown', e => {
   // ↑/↓: Leistung in 5-%-Schritten der FTP, Halten wiederholt; nie, solange der Trainer gewählt und verbunden ist
   if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); if (ctl.mode === 'trainer' && trainer.connected) return; if (ctl.mode !== 'keys') setMode('keys'); const d = k === 'ArrowUp' ? 0.05 : -0.05; ctl.r = clamp(Math.round((ctl.r + d) * 20) / 20, 0.3, 2); return; }
   if ((k === 'g' || k === 'G') && race.gwOn) { window.__party.gwForce(); return; } // Test: Gegenwind-Challenge sofort holen
+  if ((k === 'v' || k === 'V') && race.track.def.id === 'lake') { // Schwanensee: nächste Grafik-Variante (see-varianten.js); Neustart ohne Rennbericht
+    const v = nextVariant(), ti = TRACKS.indexOf(race.track.def); tel.active = false; delete trackCache[ti]; window.__party.quick(ti); toast('Schwanensee-Variante ' + v.id + ': ' + v.name); return; }
   if ((k === 's' || k === 'S') && race.gwOn) { race.gwSelfTest(player); return; } // Test: Sturm auf dich selbst (sehen und am Trainer spüren)
   if (k === ' ') { e.preventDefault(); if (!(ctl.mode === 'trainer' && trainer.connected)) { if (ctl.mode === 'trainer') setMode('keys'); ctl.sprint = true; } } else if (k === 'a' || k === 'A') { setMode('auto'); } else if (k === 't' || k === 'T') { setMode('trainer'); } else if (k === 'f' || k === 'F') { toggleFull(); } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
   keys.add(k);
