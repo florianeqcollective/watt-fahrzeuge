@@ -56,7 +56,7 @@ function numberTex(n, col) {
   return new T.CanvasTexture(c);
 }
 export function addFeinheiten(rig, number, hex) {
-  const v = rig.v; if (v.model) return;   // Raumfahrzeuge bringen eigene Streifen mit
+  const v = rig.v; if (v.model || v.gmodel) return;   // Raumfahrzeuge bringen eigene Streifen mit
   const list = surfaces(rig.body); if (!list.length) return;
   const box = new T.Box3(); list.forEach(o => box.expandByObject(o));
   const g = new T.Group(); rig.chassis.add(g); rig.fein = g;

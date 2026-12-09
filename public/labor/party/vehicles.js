@@ -82,7 +82,7 @@ const BASE_LIST = [
     R: 0.38, w: 0.36, x: 0.85, z: 0.95, rest: 0.52, sx: 0.55, sy: 0.15, rings: 5, ringR: 0.07, lugs: false, hover: 0,
     seat: [0, 0.26, 0.28], sc: 0.9, lean0: 0.12, pal: { a: 0xffd21f, b: 0xf3f0ff, h: 0xffd21f, s: 0x2b2a6e }, bubble: 2.2,
     rz: 1.1, plate: 0.1, tail: [0.3, 0.2], flames: [[-0.3, 0.14, 1.35], [0.3, 0.14, 1.35]] },
-  { id: 'wattbuggy', name: 'Wattbuggy', tag: 'Ausgeglichen', tal: 'Talent: keines, dafür keine Schwäche. Gut für den Einstieg.',
+  { id: 'wattbuggy', gmodel: 'wattbuggy.glb', name: 'Wattbuggy', tag: 'Ausgeglichen', tal: 'Talent: keines, dafür keine Schwäche. Gut für den Einstieg.',
     top: 1, acc: 1, hand: 1, mass: 1, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 1,
     R: 0.52, w: 0.46, x: 1, z: 1.25, rest: 0.82, sx: 0.62, sy: 0.22, rings: 7, ringR: 0.095, lugs: false, hover: 0,
     seat: [0, 0.3, 0.6], sc: 1, lean0: 0, pal: { a: 0x12c9b5, b: 0xff2e9a, h: 0xf3f0ff, s: 0x3b2a8f }, bubble: 2.8,
@@ -157,7 +157,8 @@ export function buildBody(v, colA, num) {
   const add = (m, k) => inked(body, m, k);
   const P = { a: toon(colA != null ? colA : v.pal.a), b: glowy(v.pal.b, 0.35), d: M.dark, l: M.lime };
   const id = v.id;
-  if (id === 'wattbuggy') {
+  if (v.gmodel) attachGround(v, colA, body);
+  else if (id === 'wattbuggy') {
     add(box(1.5, 0.42, 3.1, P.a)); add(box(1.25, 0.26, 1.1, P.a, 0, -0.04, -1.95)); add(box(1.8, 0.07, 0.55, P.b, 0, -0.2, -2.3), 0.12);
     [-1, 1].forEach(s => {
       add(box(0.28, 0.3, 1.4, P.b, s * 0.92, -0.02, 0.15)); add(box(0.05, 0.55, 0.8, P.b, s * 0.5, 0.62, 1.5), 0.12);
@@ -303,6 +304,7 @@ function flameGeo() {
 export function buildWheel(v, colB) {
   const root = new T.Group(), spin = new T.Group(); root.add(spin);
   const mP = glowy(colB != null ? colB : v.pal.b, 0.35);
+  if (v.gmodel) { attachGroundWheel(v, spin); return { root, spin }; }
   if (v.model) {
     // Raumfahrzeug: Schwebe-Emitter sind im Modell, hier nur der Lichtfleck auf dem Boden
     const gl = new T.Mesh(new T.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTex, color: 0x48e8ff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false }));
@@ -372,9 +374,39 @@ function prepModel(scene, v) {
   return { parts, figPos: figRoot ? new T.Vector3().setFromMatrixPosition(figRoot.matrixWorld) : null };
 }
 
-export const modelsReady = Promise.all(VEH.filter(v => v.model).map(v => new Promise(res => {
+// ---------- Bodenfahrzeuge: GLB aus tools/blender (Knoten 'karosse' und 'rad', Z hoch gebaut, Front nach -Z im Spiel) ----------
+const GROUND = {};
+function groundMat(src, colA) {
+  const acc = /^akzent/.test(src.name);
+  const m = src.clone();
+  if (acc && colA != null) m.color.set(colA);
+  m.envMapIntensity = 0.6;
+  return m;
+}
+function attachGround(v, colA, body) {
+  const holder = new T.Group(); holder.position.y = -v.rest; body.add(holder);
+  const fill = () => {
+    const G = GROUND[v.id]; if (!G) return;
+    const k = G.karosse.clone(true);
+    k.traverse(o => { if (o.isMesh) { o.material = groundMat(o.material, colA); o.castShadow = true; } });
+    holder.add(k);
+  };
+  if (GROUND[v.id]) fill(); else modelsReady.then(() => { fill(); if (body.userData.onModel) body.userData.onModel(); });
+}
+function attachGroundWheel(v, spin) {
+  const fill = () => {
+    const G = GROUND[v.id]; if (!G) return;
+    const r = G.rad.clone(true); r.position.set(0, 0, 0);
+    r.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    spin.add(r);
+  };
+  if (GROUND[v.id]) fill(); else modelsReady.then(fill);
+}
+export const groundReady = (v) => !!GROUND[v.id];
+
+export const modelsReady = Promise.all(VEH.filter(v => v.model || v.gmodel).map(v => new Promise(res => {
   if (!T.GLTFLoader || !T.BufferGeometryUtils) { console.warn('GLTFLoader fehlt, Raumfahrzeuge bleiben leer'); return res(); }
-  new T.GLTFLoader().load(MODEL_DIR + v.model, g => { try { MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
+  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'); if (k && r) { k.parent.remove(k); r.parent.remove(r); GROUND[v.id] = { karosse: k, rad: r }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
     undefined, e => { console.warn('Modell nicht geladen', v.model, e); res(); });
 })));
 
