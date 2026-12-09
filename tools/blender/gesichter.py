@@ -21,26 +21,25 @@ def gesicht(f, out):
     # Schattenfläche seitlich und unter dem Kinn (flach, mit harter Kante)
     d.polygon([(0, 0), (P(70), 0), (P(40), P(330)), (P(110), P(470)), (0, N)], fill=f['schatten'])
     d.polygon([(N, 0), (P(442), 0), (P(472), P(330)), (P(402), P(470)), (N, N)], fill=f['schatten'])
-    d.polygon([(P(150), P(430)), (P(362), P(430)), (P(330), P(512)), (P(182), P(512))], fill=f['schatten'])
     lw = P(9)
     for cx in (150, 362):
         sg = -1 if cx < 256 else 1
         # dunkle Ringe unter dem Auge
-        d.ellipse((P(cx - 56), P(264), P(cx + 56), P(322)), fill=tuple(int(c * 0.72) for c in f['haut']))
+        d.ellipse((P(cx - 74), P(262), P(cx + 74), P(336)), fill=tuple(int(c * 0.72) for c in f['haut']))
         # Augapfel
-        box = (P(cx - 52), P(214), P(cx + 52), P(292)); d.ellipse(box, fill=(246, 244, 236), outline=(10, 8, 8), width=lw)
+        box = (P(cx - 70), P(200), P(cx + 70), P(300)); d.ellipse(box, fill=(246, 244, 236), outline=(10, 8, 8), width=lw)
         # Pupille, schaut leicht zur Seite
-        px = cx + sg * 10; d.ellipse((P(px - 20), P(228), P(px + 20), P(278)), fill=(10, 8, 8))
-        d.ellipse((P(px + 2), P(236), P(px + 11), P(246)), fill=(246, 244, 236))
+        px = cx + sg * 12; d.ellipse((P(px - 27), P(214), P(px + 27), P(284)), fill=(10, 8, 8))
+        d.ellipse((P(px + 3), P(224), P(px + 15), P(238)), fill=(246, 244, 236))
         # schweres oberes Lid: Hautfläche über dem Auge mit dicker Kante
         cover = int(f['lid'] * 78)
-        d.pieslice((P(cx - 56), P(206), P(cx + 56), P(300)), 180, 360, fill=f['haut'])
-        d.rectangle((P(cx - 56), P(206), P(cx + 56), P(214 + cover * 0.5)), fill=f['haut'])
-        d.line((P(cx - 58), P(228 + cover * 0.5), P(cx + 58), P(232 + cover * 0.5)), fill=(10, 8, 8), width=int(lw * 1.5))
+        d.pieslice((P(cx - 74), P(192), P(cx + 74), P(306)), 180, 360, fill=f['haut'])
+        d.rectangle((P(cx - 74), P(192), P(cx + 74), P(206 + cover * 0.62)), fill=f['haut'])
+        d.line((P(cx - 76), P(220 + cover * 0.62), P(cx + 76), P(224 + cover * 0.62)), fill=(10, 8, 8), width=int(lw * 2))
         # untere Lidlinie und Tränensack
-        d.arc((P(cx - 50), P(262), P(cx + 50), P(318)), 20, 160, fill=(10, 8, 8), width=P(5))
+        d.arc((P(cx - 68), P(268), P(cx + 68), P(330)), 20, 160, fill=(10, 8, 8), width=P(7))
         # Braue
-        y0 = 192 - f['brauen'] * 14; d.line((P(cx - 56 * sg * -1 - 6), P(y0 + 6), P(cx + 56 * sg * -1 + 6), P(y0 - 4 * sg)), fill=(14, 10, 10), width=P(13))
+        y0 = 192 - f['brauen'] * 14; d.line((P(cx - 56 * sg * -1 - 6), P(y0 + 6), P(cx + 56 * sg * -1 + 6), P(y0 - 4 * sg)), fill=(14, 10, 10), width=P(18))
     # Nase
     d.line((P(256), P(300), P(246), P(350), ), fill=(10, 8, 8), width=P(7)); d.line((P(246), P(350), P(266), P(354)), fill=(10, 8, 8), width=P(7))
     # Mund: schmaler Strich, Mundwinkel hängen
