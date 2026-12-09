@@ -27,7 +27,7 @@ def baue_figur(key, Pt, Pk, ox=0.0, haupt=None):
     top = mat(f'top_{key}', hexc(f['top']), 0, 0.9, tex=sch)
     messing = mat('gold_c', hexc(0xd4aa3a), 0.6, 0.35); silber = mat('silber_c', hexc(0xc8ccd2), 0.8, 0.3)
     # Hals, Rumpf
-    Pt(cyl(f'hals_{key}', 0.075, 0.22, (X(0), -0.7, 2.0), haut, verts=14))
+    Pt(cyl(f'hals_{key}', 0.07, 0.3, (X(0), -0.68, 2.0), haut, verts=14))
     breit = 1.12 if key in 'ac' else 1.0
     rump = mat(f'rumpf_{key}', hexc(f['top']), 0, 0.9, tex=sch)
     Pt(ball(f'rumpf_{key}', 0.34, (X(0), -0.76, 1.62), rump, scale=(breit * 0.95, 0.72, 1.12)))
@@ -57,44 +57,44 @@ def baue_figur(key, Pt, Pk, ox=0.0, haupt=None):
         Pt(tube(f'arm_{key}{s}', [(X(s * 0.38), -0.78, 1.88), (X(s * 0.46), -0.4, 1.62), (X(s * 0.22), 0.0, 1.6)], 0.075 if key != 'd' else 0.085, am))
         Pt(ball(f'hand_{key}{s}', 0.085, (X(s * 0.2), 0.03, 1.6), haut, scale=(1, 1, 0.9)))
     # Kopf: länglicher Schädel mit Gesicht, Ohren, Haare
-    h = 0.33; hc = (X(0), -0.68, 2.34)
-    schaedel = ball(f'schaedel_{key}', h, hc, kopfm, scale=(0.9, 0.95, 1.12)); Pk(schaedel)
+    h = 0.4; hc = (X(0), -0.62, 2.42)
+    schaedel = ball(f'schaedel_{key}', h, hc, kopfm, scale=(0.86, 0.9, 1.1)); Pk(schaedel)
     # Gesichts-UV: planare Projektion von vorn (u = x, v = z)
     me = schaedel.data
     uvl = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
     for poly in me.polygons:
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
-            uvl.data[li].uv = (0.5 + co.x / (2 * h * 0.9 * 0.98), 0.5 + co.z / (2 * h * 1.12 * 0.98))
-    for s in (-1, 1): Pk(ball(f'ohr_{key}{s}', 0.055, (X(s * 0.3), -0.68, 2.3), haut, scale=(0.5, 1, 1.2)))
+            uvl.data[li].uv = (0.5 + co.x / (2 * h * 0.86 * 0.98), 0.5 + co.z / (2 * h * 1.1 * 0.98))
+    for s in (-1, 1): Pk(ball(f'ohr_{key}{s}', 0.055, (X(s * 0.35), -0.62, 2.38), haut, scale=(0.5, 1, 1.2)))
     hm = haar
     if key == 'a':   # Dreadlocks
-        Pk(ball('haarkappe_a', 0.36, (X(0), -0.74, 2.47), hm, scale=(0.95, 1.0, 0.92)))
+        Pk(ball('haarkappe_a', 0.46, (X(0), -0.76, 2.7), hm, scale=(0.95, 1.0, 0.78)))
         for i in range(22):
-            a = i / 22 * math.tau; r0 = 0.26; base = (X(math.sin(a) * r0 * 0.95), -0.66 + math.cos(a) * r0 * 0.4 - 0.05, 2.62)
+            a = i / 22 * math.tau; r0 = 0.26; base = (X(math.sin(a) * r0 * 0.95), -0.66 + math.cos(a) * r0 * 0.4 - 0.05, 2.78)
             d = (math.sin(a) * 0.9, math.cos(a) * 0.3 - 0.25, -0.5 if abs(math.sin(a)) > 0.3 else 0.5)
-            spike(Pk, f'dread_{i}', base, d, 0.34 + rnd.random() * 0.12, 0.03, hm, verts=6)
-        for s in (-1, 1): Pk(torus(f'ring_a{s}', 0.035, 0.008, (X(s * 0.255), -0.68, 2.2), silber, rot=(0, math.pi / 2, 0)))
+            spike(Pk, f'dread_{i}', base, d, 0.45 + rnd.random() * 0.2, 0.04, hm, verts=6)
+        for s in (-1, 1): Pk(torus(f'ring_a{s}', 0.035, 0.008, (X(s * 0.35), -0.62, 2.36), silber, rot=(0, math.pi / 2, 0)))
     elif key == 'b':  # Zöpfe, lila Spitzen, Haarspange, Ringe
-        Pk(ball('haarkappe_b', 0.36, (X(0), -0.74, 2.47), hm, scale=(0.95, 1.0, 0.92)))
-        Pk(box('pony_b', (0.34, 0.1, 0.1), (X(0), -0.9, 2.5), hm, bevel=0.03))
+        Pk(ball('haarkappe_b', 0.46, (X(0), -0.76, 2.7), hm, scale=(0.95, 1.0, 0.78)))
+        Pk(box('pony_b', (0.34, 0.1, 0.1), (X(0), -1.0, 2.66), hm, bevel=0.03))
         for s in (-1, 1):
-            Pk(ball(f'dutt_b{s}', 0.1, (X(s * 0.22), -0.74, 2.74), hm)); spike(Pk, f'spitze_b{s}', (X(s * 0.24), -0.74, 2.78), (s * 0.7, 0, 1), 0.2, 0.05, mat('lila_h', hexc(f['spitze']), 0, 0.85))
+            Pk(ball(f'dutt_b{s}', 0.1, (X(s * 0.27), -0.7, 2.92), hm)); spike(Pk, f'spitze_b{s}', (X(s * 0.29), -0.7, 2.96), (s * 0.7, 0, 1), 0.2, 0.05, mat('lila_h', hexc(f['spitze']), 0, 0.85))
             spike(Pk, f'strahne_b{s}', (X(s * 0.2), -0.45, 2.45), (s * 0.15, 0.2, -1), 0.5, 0.032, mat('lila_h', hexc(f['spitze']), 0, 0.85))
-            Pk(torus(f'ring_b{s}', 0.04, 0.008, (X(s * 0.255), -0.68, 2.2), silber, rot=(0, math.pi / 2, 0)))
-        Pk(box('spange_b', (0.1, 0.02, 0.035), (X(-0.18), -0.44, 2.46), mat('weiss_c', hexc(0xf4f0e6), 0, 0.9), bevel=0.008, rot=(0, math.radians(20), 0)))
-        Pk(box('pony2_b', (0.3, 0.05, 0.12), (X(0), -0.44, 2.5), hm, bevel=0.02))
+            Pk(torus(f'ring_b{s}', 0.04, 0.008, (X(s * 0.35), -0.62, 2.36), silber, rot=(0, math.pi / 2, 0)))
+        Pk(box('spange_b', (0.1, 0.02, 0.035), (X(-0.26), -0.3, 2.66), mat('weiss_c', hexc(0xf4f0e6), 0, 0.9), bevel=0.008, rot=(0, math.radians(20), 0)))
+        Pk(box('pony2_b', (0.3, 0.05, 0.12), (X(0), -0.28, 2.74), hm, bevel=0.02))
     elif key == 'c':  # blonde Stacheln
-        Pk(ball('haarkappe_c', 0.36, (X(0), -0.74, 2.47), hm, scale=(0.95, 1.0, 0.92)))
+        Pk(ball('haarkappe_c', 0.46, (X(0), -0.76, 2.7), hm, scale=(0.95, 1.0, 0.78)))
         for i in range(30):
             a = rnd.random() * math.tau; e = rnd.random()
-            base = (X(math.sin(a) * 0.22 * e), -0.72 + math.cos(a) * 0.2 * e, 2.66 + 0.1 * (1 - e)); d = (math.sin(a) * (0.6 + e), math.cos(a) * (0.5 + e) * 0.5, 0.9 - 0.4 * e)
-            spike(Pk, f'stachel_{i}', base, d, 0.22 + rnd.random() * 0.2, 0.05, hm, verts=5)
-        Pk(torus('ring_c', 0.035, 0.008, (X(0.255), -0.68, 2.2), silber, rot=(0, math.pi / 2, 0)))
+            base = (X(math.sin(a) * 0.22 * e), -0.72 + math.cos(a) * 0.2 * e, 2.84 + 0.1 * (1 - e)); d = (math.sin(a) * (0.6 + e), math.cos(a) * (0.5 + e) * 0.5, 0.9 - 0.4 * e)
+            spike(Pk, f'stachel_{i}', base, d, 0.34 + rnd.random() * 0.26, 0.07, hm, verts=5)
+        Pk(torus('ring_c', 0.035, 0.008, (X(0.35), -0.62, 2.36), silber, rot=(0, math.pi / 2, 0)))
     else:             # d: schwarzes Strubbelhaar mit langem Pony, verdeckt ein Auge halb
-        Pk(ball('haarkappe_d', 0.36, (X(0), -0.74, 2.47), hm, scale=(0.95, 1.0, 0.92)))
+        Pk(ball('haarkappe_d', 0.46, (X(0), -0.76, 2.7), hm, scale=(0.95, 1.0, 0.78)))
         for i in range(18):
-            a = (i / 18 - 0.5) * math.pi * 1.6; base = (X(math.sin(a) * 0.26), -0.62 + math.cos(a) * 0.1, 2.66)
-            spike(Pk, f'strubbel_{i}', base, (math.sin(a) * 1.1, 0.3 - abs(a) * 0.1, 0.5 - abs(a) * 0.2), 0.22 + rnd.random() * 0.12, 0.045, hm, verts=5)
+            a = (i / 18 - 0.5) * math.pi * 1.6; base = (X(math.sin(a) * 0.26), -0.6 + math.cos(a) * 0.1, 2.82)
+            spike(Pk, f'strubbel_{i}', base, (math.sin(a) * 1.1, 0.3 - abs(a) * 0.1, 0.5 - abs(a) * 0.2), 0.32 + rnd.random() * 0.16, 0.06, hm, verts=5)
         for i in range(6):
-            spike(Pk, f'pony_{i}', (X(-0.2 + i * 0.08), -0.44, 2.52), (0.1 - i * 0.03, 0.3, -0.7), 0.2, 0.035, hm, verts=5)
+            spike(Pk, f'pony_{i}', (X(-0.25 + i * 0.1), -0.3, 2.78), (0.1 - i * 0.03, 0.3, -0.7), 0.3, 0.05, hm, verts=5)
