@@ -1,5 +1,5 @@
 // Konfiguration. Alles wird sofort im Browser gespeichert.
-import { MINUTES, defaults } from '../config.js';
+import { defaults } from '../config.js';
 import { $, esc } from './dom.js';
 
 export function renderConfig(menu, el) {
@@ -10,7 +10,7 @@ export function renderConfig(menu, el) {
 <label class="f">FTP in Watt (alle Aufgaben sind relativ dazu)<input type="number" id="cFtp" min="80" max="500" value="${S.ftp}"></label>
 <label class="f">Gewicht in kg<input type="number" id="cW" min="35" max="160" value="${S.weight}"></label>
 <label class="f">Fahrweise<select id="cDrive"><option value="trainer">Smarttrainer (Standard)</option><option value="manual">Manuell (Pfeiltasten)</option><option value="auto">Auto-Fahrer (zum Zuschauen)</option></select></label></div>
-<div class="card grid"><div><div class="muted" style="margin-bottom:6px">RENNDAUER</div><div class="chips" id="cMin">${MINUTES.map(m => `<button class="chip${S.minutes === m ? ' sel' : ''}" data-m="${m}">${m} min</button>`).join('')}</div></div>
+<div class="card grid"><div><div class="muted" style="margin-bottom:6px">RENNDAUER</div><div id="cMin">Jedes Rennen geht über 3 Runden, eine Runde ist rund 3,15 km lang.</div></div>
 <label class="f">Bots im Rennen: <span id="cBn">${S.bots}</span><input type="range" id="cB" min="0" max="7" value="${S.bots}"></label>
 <label class="f">Tageszeit<select id="cNight"><option value="auto">Wechselt (Start je nach Strecke)</option><option value="day">Immer Tag</option><option value="night">Immer Nacht</option></select></label>
 <label class="f">Tageslänge (voller Tag)<select id="cDay"><option value="10">10 Minuten</option><option value="20">20 Minuten</option><option value="40">40 Minuten</option><option value="60">60 Minuten (wie Satisfactory)</option></select></label>

@@ -14,6 +14,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export const STEP = 1 / 60;
 const tmpAt = { x: 0, y: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0, g: 0 };
 
+const PROG = {};
 export class Racer {
   constructor(o) {
     Object.assign(this, { id: o.id, name: o.name, isPlayer: !!o.isPlayer, vi: o.vi, color: o.color, num: o.num, type: o.type });
@@ -41,6 +42,7 @@ export class Race {
     // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
     const n = this.R.length; this.R.forEach((r, i) => { r.p01 = n > 1 ? i / (n - 1) : 0; r.s = -(8 + Math.floor(i / 2) * 12 + (i % 2) * 5); r.lat = (i % 2 ? 1 : -1) * 2.3; r.latT = r.lat; r.v = 0; r.tr = 0; });
   }
+  get easy() { return !!(this.track.def && this.track.def.easyEngine); }   // leichte Motorkennlinie (engine.js EASY), vorerst nur Grand Prix Raumfahrt
   emit(text, kind, who, data) { const e = { t: this.t, text, kind: kind || 'info', who, data }; this.events.push(e); if (this.events.length > 40) this.events.shift(); this.listeners.forEach(f => f(e)); }
   // Zeit, zu der Fahrer r die Marke k (alle 10 m) überschritten hat
   timeGap(me, ahead) { // Abstand in Sekunden anhand der Spur: Wann war der Vordermann dort, wo ich jetzt bin?
@@ -70,9 +72,10 @@ export class Race {
       const gwG = r.gw && (r.gw.phase === 'offer' || r.gw.phase === 'hold') ? { kind: 'gw', aim: r.gw.type.hi === Infinity ? r.gw.type.lo + 0.15 : (r.gw.type.lo + r.gw.type.hi) / 2 } : null;
       const czIn = this.calm && inCalmZone(((r.s % tr.LEN) + tr.LEN) % tr.LEN, this.calm);
       const czZ = this.calm && zoneOfKind(this.calm.kind), czG = czIn && !r.isPlayer ? { kind: 'gw', aim: czZ.lo ? (czZ.lo + czZ.hi) / 2 : 0.7 } : null; // Bots fahren in der Zone ruhig
-      const eng = engineFor(veh.id), cadHint = curveAt(eng, 0, r.grade || 0, null).peak;   // Motorkennlinie, Stage 0.19.0
+      const eng = engineFor(veh.id), cadHint = curveAt(eng, 0, r.grade || 0, null, this.easy).peak;   // Motorkennlinie, Stage 0.19.0
       const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || czG || r.goal, rank01: r.p01, cadHint, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
       r.last = o;
+      if (this.t > 0 && !r.finished) r.stats.kj = (r.stats.kj || 0) + o.watts * dt / 1000;   // getretene Arbeit, für die Bilanz am Ende (kcal)
       if (r.cz && this.t > 0) this.calmStep(r, dt, czIn, o);
       let rr = o.r;
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
@@ -80,7 +83,7 @@ export class Race {
       for (const q of this.R) { if (q === r || q.finished) continue; const ds = q.s - r.s; if (ds > 1.5 && ds < 15 && Math.abs(q.lat - r.lat) < 2.3) { const d = (1 - ds / 15) * (1 - Math.abs(q.lat - r.lat) / 2.6); if (d > draft) { draft = d; lead = q; } } }
       if (r.fx.sog > 0) draft = Math.max(draft, 0.9 * veh.sogMul);
       r.drafting += (draft - r.drafting) * Math.min(1, dt * 4);
-      const cv = curveAt(eng, o.cad, r.grade || 0, r.fx); r.eta = cv.eta; r.engPeak = cv.peak;   // wie viel der Leistung als Tempo ankommt, je nach Drehzahl
+      const cv = curveAt(eng, o.cad, r.grade || 0, r.fx, this.easy); r.eta = cv.eta; r.engPeak = cv.peak;   // wie viel der Leistung als Tempo ankommt, je nach Drehzahl
       const effR = rr * cv.eta * (1 + 0.32 * r.drafting);
       if (r.drafting > 0.2 && lead) r.stats.draftT += dt;
       // Zielgeschwindigkeit
@@ -125,6 +128,7 @@ export class Race {
   progress(r) {
     const tr = this.track;
     const k = Math.floor(Math.max(0, r.s) / 10); while (r.trace.length <= k) r.trace.push(this.t);
+    if (tr.at && !r.finished) { const y = tr.at(r.s, PROG).y || 0; if (r.yPrev != null && y > r.yPrev) r.stats.up = (r.stats.up || 0) + (y - r.yPrev); r.yPrev = y; }   // Höhenmeter (nur bergauf)
     const lap = Math.floor(Math.max(0, r.s) / tr.LEN) + 1;
     if (lap > r.lap && lap <= this.laps) { r.lap = lap; if (r.isPlayer) this.emit('Runde ' + lap + ' von ' + this.laps, 'lap', r); }
     if (r.s >= this.total) { r.finished = true; r.finishT = this.t - (r.s - this.total) / Math.max(r.v, 1); this.finishOrder.push(r); r.place = this.finishOrder.length; r.points = POINTS[Math.min(POINTS.length - 1, r.place - 1)]; this.emit(r.name + ' im Ziel (Platz ' + r.place + ')', 'finish', r); }
@@ -220,7 +224,7 @@ export class Race {
     g.left -= dt;
     if (g.kind === 'sprint') { if (o.r >= 1.2) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = r.veh.sprintNeed; }
     else if (g.kind === 'interval') { if (z === 4) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.7); g.need = 30; }
-    else { if (g.kind === 'cadence') { const pk = curveAt(engineFor(r.veh.id), 0, r.grade || 0, null).peak; if (Math.abs(pk - g.cadT) > 3.5) g.cadT = Math.round(pk / 5) * 5; }   // das Ziel wandert mit der Steigung, in 5er-Schritten
+    else { if (g.kind === 'cadence') { const pk = curveAt(engineFor(r.veh.id), 0, r.grade || 0, null, this.easy).peak; if (Math.abs(pk - g.cadT) > 3.5) g.cadT = Math.round(pk / 5) * 5; }   // das Ziel wandert mit der Steigung, in 5er-Schritten
       const inR = Math.abs(o.cad - g.cadT) <= g.band && r.v > 6; if (inR) g.prog += dt; else g.prog = Math.max(0, g.prog - dt * 0.5); g.need = 18; }
     g.ok = g.kind === 'sprint' ? o.r >= 1.2 : g.kind === 'interval' ? z === 4 : Math.abs(o.cad - g.cadT) <= g.band;
     if (g.prog >= g.need) this.reward(r, g);
@@ -269,7 +273,7 @@ export class Race {
   accept(r, kind) {
     if (!r.offer || r.goal || r.offer.kinds.indexOf(kind) < 0) return false;
     const def = GOALS[kind]; const g = { kind, prog: 0, need: 1, left: def.win, st: r.offer.st, p: r.offer.p, ok: false };
-    if (kind === 'cadence') { g.cadT = Math.round(curveAt(engineFor(r.veh.id), 0, r.grade || 0, null).peak / 5) * 5; g.band = 8; }   // Ziel = beste Drehzahl des Motors (seit 0.20.0)
+    if (kind === 'cadence') { g.cadT = Math.round(curveAt(engineFor(r.veh.id), 0, r.grade || 0, null, this.easy).peak / 5) * 5; g.band = 8; }   // Ziel = beste Drehzahl des Motors (seit 0.20.0)
     if (STEADY_GOALS[kind]) startSteady(g, rnd);
     r.lastKind = kind; r.goal = g; r.offer = null; if (r.isPlayer) this.emit(def.name + ' gestartet', 'goal', r); return true;
   }

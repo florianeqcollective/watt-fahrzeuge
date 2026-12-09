@@ -44,7 +44,9 @@ export const CALM_SECS = 20;
 export const CALM_GAIN = 0.15;         // Tempo-Zuschlag = CALM_GAIN × Stärke
 export const SOG_SECS_STEADY = 14;     // Sog nach ruhigen Aufgaben (Takt, Konvoi); sonst 8 s
 export const POINTS = [10, 7, 5, 4, 3, 2, 1, 1];
-export const MINUTES = [5, 7, 10];
+export const MINUTES = [5, 7, 10];   // nicht mehr im Menü: seit 0.44.0 feste Distanz
+export const LAPS = 3;               // Runden je Rennen
+export const LAP_LEN = 3150;         // Rundenlänge aller Strecken in m (Vorgabe Flo: rund 3,15 km)
 
 // Einstellungen (localStorage, wenn möglich)
 const KEY = 'watt-fahrzeuge-party-v1';

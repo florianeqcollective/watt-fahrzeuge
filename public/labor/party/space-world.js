@@ -98,13 +98,19 @@ export const SECTION = { from: 0.58, to: 0.68, bay0: 85, bay1: 155, bayW: 6.4 };
 // feste Sonnenrichtung (Licht, Schatten, Sonne am Himmel)
 export const SUN_DIR = new T.Vector3(0.55, 0.42, -0.72).normalize();
 
+const RELIEF = 0.3;            // Anteil der Höhenwelle der Strecken (Kevin, 09.12.2026: weniger Auf und Ab)
+export const LAP_M = 3150;
 export function buildTrack(def) {
-  const S = def.shape, n = 28, pts = [];
-  for (let k = 0; k < n; k++) {
-    const a = -k / n * Math.PI * 2, w = 1 + S.m * Math.sin(S.p * a + S.ph);
-    pts.push(new T.Vector3(S.a * Math.sin(a) * w, S.h + S.h * Math.sin(S.q * a + S.ph * 2), -S.b * Math.cos(a) * w + S.b));
+  // Rundenlänge wie bei allen Strecken (LAP_M, Vorgabe Flo): der Grundriss wird passend vergrößert, die Höhen bleiben
+  const S = def.shape, n = 28; let k = 1, curve = null;
+  for (let it = 0; it < 4; it++) {
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = -i / n * Math.PI * 2, w = 1 + S.m * Math.sin(S.p * a + S.ph);
+      pts.push(new T.Vector3(S.a * k * Math.sin(a) * w, S.h + S.h * RELIEF * Math.sin(S.q * a + S.ph * 2), (-S.b * Math.cos(a) * w + S.b) * k));
+    }
+    curve = new T.CatmullRomCurve3(pts, true, 'centripetal'); k *= LAP_M / curve.getLength();
   }
-  const curve = new T.CatmullRomCurve3(pts, true, 'centripetal');
   const L = curve.getLength(), N = Math.round(L / STEP);
   const P = [], Tg = [], Up = [], Rt = [], F = [];
   for (let i = 0; i < N; i++) { const u = i / N; P.push(curve.getPointAt(u)); Tg.push(curve.getTangentAt(u).normalize()); F.push(u); }
@@ -1066,12 +1072,12 @@ function buildMond(tr, root) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 q = vWP.xz; float d = gn(q * 0.16) * 0.4 + gn(q * 0.7) * 0.3 + gn(q * 3.1) * 0.2 + gn(q * 13.0) * 0.1;
         float grit = smoothstep(0.93, 0.99, gn(q * 21.0)) * 0.35 - smoothstep(0.9, 0.98, gn(q * 17.0 + 40.0)) * 0.25;
-        diffuseColor.rgb *= 0.62 + 0.76 * d + grit; }`);
+        diffuseColor.rgb *= (0.62 + 0.76 * d + grit) * 0.62; }   // Boden dunkler (Kevin, 09.12.2026: „sehr hell geraten“)`);
   };
   const ground = new T.Mesh(geo, gm);
   ground.frustumCulled = false; g.add(ground);
   // Felsbrocken
-  const rockM = new T.MeshStandardMaterial({ color: 0x77777c, roughness: 1, metalness: 0, normalMap: reliefTex(256, 4, 11), normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.12 });
+  const rockM = new T.MeshStandardMaterial({ color: 0x56565b, roughness: 1, metalness: 0, normalMap: reliefTex(256, 4, 11), normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.12 });
   for (let kind = 0; kind < 2; kind++) {
     const mats = [];
     for (let n = 0; n < 420; n++) {
