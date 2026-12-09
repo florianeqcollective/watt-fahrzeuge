@@ -102,7 +102,7 @@ const BASE_LIST = [
     R: 0.42, w: 0.4, x: 1, z: 1.7, rest: 0.56, sx: 0.6, sy: 0.14, rings: 4, ringR: 0.07, lugs: false, hover: 0,
     seat: [0, 0.14, 0.3], sc: 0.9, lean0: 0.55, pal: { a: 0xe8233a, b: 0xf3f0ff, h: 0xe8233a, s: 0x20202c }, bubble: 2.8,
     rz: 2.0, plate: 0.12, tail: [0.2, 0.2], flames: [[-0.2, 0.12, 2.2], [0.2, 0.12, 2.2]] },
-  // Neue Schwebe-Fahrzeuge (Auswahl Kevin, 08.12.2026; Modelle in neue-fahrzeuge.js). custom = Bauplan, k = Maßstab, rest = Schwebehöhe der Fahrwerksmitte.
+  // Neue Schwebe-Fahrzeuge (Auswahl Kevin, 08.12.2026; Modelle in neue-fahrzeuge.js; Scheibengleiter und Jetboard entfernt in 0.40.0). custom = Bauplan, k = Maßstab, rest = Schwebehöhe der Fahrwerksmitte.
   // Werte und Talente sind Vorschläge von Claude, nicht ausbalanciert und nicht mit echten Fahrern geprüft.
   { id: 'rakete', name: 'Retro-Rakete', tag: 'Boost-Rakete', tal: 'Talent: Boost hält ein Drittel länger. Schnell auf der Geraden, etwas träge in Kurven.', custom: 'rakete', k: 1.3,
     top: 1.15, acc: 0.85, hand: 0.8, mass: 1.0, boostMul: 1.3, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 0.2,
@@ -113,30 +113,19 @@ const BASE_LIST = [
     top: 1.05, acc: 0.95, hand: 1.3, mass: 0.9, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1.2, bumpMul: 0.2,
     R: 0.3, w: 0.3, x: 0.75, z: 0.85, rest: 0.92, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
     seat: [0, -0.25, -0.44], sc: 0.63, lean0: 0, pal: { a: 0xf3f0ff, b: 0xff2e9a, h: 0xf3f0ff, s: 0x12c9b5 }, bubble: 2.8,
-    rz: 1.4, plate: 0, tail: [0, 0], flames: [[-0.15, 0, 1.5], [0.15, 0, 1.5]] },
-  { id: 'scheibe', name: 'Scheibengleiter', tag: 'Schwebebike', tal: 'Talent: Sprint-Aufgabe braucht nur 3,5 s. Spritzig und wendig, niedrigere Endgeschwindigkeit.', custom: 'scheibe', k: 1.25,
-    top: 0.92, acc: 1.3, hand: 1.2, mass: 0.75, boostMul: 1.05, sprintNeed: 3.5, shieldMul: 1, sogMul: 1, bumpMul: 0.25,
-    R: 0.3, w: 0.3, x: 0.4, z: 0.8, rest: 0.62, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
-    seat: [0, 0.95, 0.44], sc: 1.06, lean0: -0.55, pal: { a: 0x12c9b5, b: 0x12c9b5, h: 0x12c9b5, s: 0x2a2640 }, bubble: 2.4,
-    rz: 1.3, plate: 0, tail: [0, 0], flames: [[-0.15, 0.3, 1.3], [0.15, 0.3, 1.3]] },
-  { id: 'jetboard', name: 'Jetboard', tag: 'Schwebebrett', tal: 'Talent: Kadenz-Aufgabe bringt deutlich stärkeren Windschatten. Leicht und flink, aber wenig Endgeschwindigkeit.', custom: 'jetboard', k: 1.2,
-    top: 0.86, acc: 1.4, hand: 1.25, mass: 0.6, boostMul: 1.1, sprintNeed: 3.5, shieldMul: 1, sogMul: 1.4, bumpMul: 0.3,
-    R: 0.3, w: 0.3, x: 0.45, z: 0.5, rest: 0.54, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
-    seat: [0, 1.16, 0.02], sc: 1.2, lean0: -0.28, pal: { a: 0x2a2a30, b: 0xff7a1f, h: 0xff7a1f, s: 0x2a2a30 }, bubble: 2.4,
-    rz: 0.9, plate: 0, tail: [0, 0], flames: [[-0.54, -0.04, 0.5], [0.54, -0.04, 0.5]] }
-
+    rz: 1.4, plate: 0, tail: [0, 0], flames: [[-0.15, 0, 1.5], [0.15, 0, 1.5]] }
 ];
 // Modellmaße in o sind in Blender-Metern; MS skaliert sie auf die Größe der übrigen Fahrzeuge.
 const MS = 1.35;
 const VEH_BASE = Object.fromEntries(BASE_LIST.map(v => [v.id, v]));
 export const VEH = BASE_LIST.concat([
   // Raumfahrzeuge aus Blender (GLB in models/). Fahrwerte gleich wie Pfeil, Koloss und Blitz, damit die Balance unverändert bleibt.
-  space('raumrenner', 'Raumrenner', 'pfeil', { model: 'raumrenner.glb', fig: 'Waschbaer_F1', x: 0.8, z: 1.1, rz: 1.9, plate: 0.05, tail: [0.3, 0.1],
-    flames: [[-0.44, 0, 1.8], [0.44, 0, 1.8]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xc6ff3d, h: 0xc6ff3d, s: 0x1b1830 } }),
-  space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.8, z: 0.7, rz: 1.45, plate: 0.3, tail: [0.5, 0.2],
-    flames: [[-0.3, 0.18, 1.55], [0.3, 0.18, 1.55]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
-  space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 1.0, rz: 2.0, plate: 0.25, tail: [0.3, 0.15],
-    flames: [[-0.17, 0.16, 2.1], [0.17, 0.16, 2.1]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
+  space('raumrenner', 'Raumrenner', 'pfeil', { model: 'raumrenner.glb', fig: 'Waschbaer_F1', x: 0.9, z: 1.1, rz: 1.78, plate: 0.52, tail: [0.6, 0.6],
+    flames: [[-0.55, 0, 1.4], [0.55, 0, 1.4], [0, 0.09, 1.75]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xc6ff3d, h: 0xc6ff3d, s: 0x1b1830 } }),
+  space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.78, z: 0.6, rz: 1.12, plate: 0.42, tail: [0.55, 0.3],
+    flames: [[-0.32, 0.2, 1.25], [0.32, 0.2, 1.25]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
+  space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 0.9, rz: 1.87, plate: 0.45, tail: [0.38, 0.2],
+    flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
 ]);
 
 // Raumfahrzeug: übernimmt Fahrwerte und Talent von einem bestehenden Typ, schwebt, Fahrer steckt im Modell.
@@ -279,10 +268,25 @@ export function buildBody(v, colA, num) {
   if (v.model) attachModel(v, colA, body);
   if (num != null) { const p = plate(num); p.position.set(0, v.plate, v.rz + 0.05); body.add(p); }
   const flames = v.flames.map(a => {
-    const f = new T.Mesh(new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
-    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; body.add(f); return f;
+    // Raumfahrzeuge: Flamme mit Farbverlauf, blau an der Düse, nach hinten orange (Kevin: „etwas blau in die flamme mischen“).
+    const big = !!v.model;
+    const f = new T.Mesh(big ? flameGeo() : new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2),
+      new T.MeshBasicMaterial(big ? { vertexColors: true, transparent: true, opacity: .8, depthWrite: false }
+        : { color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
+    f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; f.userData.len = 2; f.userData.big = big; body.add(f); return f;
   });
   return { body, flames };
+}
+
+// Kegel für Raumfahrzeug-Flammen: Spitze zeigt nach hinten (+z), Farbe von Blau an der Düse zu Orange.
+let FLAME_GEO = null;
+function flameGeo() {
+  if (FLAME_GEO) return FLAME_GEO;
+  const g = new T.ConeGeometry(0.17, 1, 12, 6).rotateX(Math.PI / 2), p = g.attributes.position, c = [];
+  const blue = new T.Color(0x3d8bff), orange = new T.Color(0xff7424), k = new T.Color();
+  for (let i = 0; i < p.count; i++) { const t = Math.min(1, Math.max(0, (p.getZ(i) + 0.5 - 0.1) / 0.45)); k.copy(blue).lerp(orange, t * t * (3 - 2 * t)); c.push(k.r, k.g, k.b); }
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+  return (FLAME_GEO = g);
 }
 
 export function buildWheel(v, colB) {
@@ -316,8 +320,27 @@ export function buildWheel(v, colB) {
 // die Figur bleibt eigenes Objekt, damit sie sich in Kurven mitneigen kann. Akzentfarbe = Spielerfarbe.
 const MODEL_DIR = new URL('./models/', import.meta.url).href;
 const MODELS = {};
-const INK_N = new T.MeshBasicMaterial({ color: 0x07030f, side: T.BackSide });
-INK_N.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normal * 0.016;'); };
+// Kontur wie bei der Retro-Rakete (neue-fahrzeuge.js): dünne Rückseiten-Schale. Damit sie an den Kanten der kantigen Rümpfe
+// nicht aufreißt (dicke schwarze Comic-Linien), bekommt sie eine eigene Geometrie mit verschmolzenen Punkten und weichen Normalen.
+const INK_N = new T.ShaderMaterial({ side: T.BackSide, uniforms: { w: { value: 0.008 } },
+  vertexShader: 'uniform float w; void main(){ vec3 p = position + normalize(normal) * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+  fragmentShader: 'void main(){ gl_FragColor = vec4(0.03, 0.02, 0.06, 1.0); }' });
+// Weiche Schattierung wie bei der Retro-Rakete: Normalen über flache Knicke mitteln (unter 65°, z. B. die Kanten der
+// Sechseck-Rümpfe), scharfe Kanten (Flügel, Platten, Kästen) bleiben hart. Erwartet eine Geometrie ohne Index.
+function creaseNormals(geo, deg) {
+  const P = geo.attributes.position, n = P.count, cos = Math.cos(deg * Math.PI / 180), fn = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2); const f = c.clone().sub(b).cross(a.clone().sub(b)); const l = f.length(); fn.push(l > 1e-12 ? f.divideScalar(l) : f, l); }
+  const key = i => Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4), at = new Map();
+  for (let i = 0; i < n; i++) { const k = key(i); (at.get(k) || at.set(k, []).get(k)).push(i); }
+  const N = new Float32Array(n * 3), s = new T.Vector3();
+  for (let i = 0; i < n; i++) {
+    const me = fn[(i / 3 | 0) * 2]; s.set(0, 0, 0);
+    for (const j of at.get(key(i))) { const o = fn[(j / 3 | 0) * 2]; if (o.dot(me) >= cos) s.addScaledVector(o, fn[(j / 3 | 0) * 2 + 1]); }
+    if (s.lengthSq() < 1e-12) s.copy(me); s.normalize(); N[i * 3] = s.x; N[i * 3 + 1] = s.y; N[i * 3 + 2] = s.z;
+  }
+  geo.setAttribute('normal', new T.BufferAttribute(N, 3)); return geo;
+}
+function smoothHull(geo) { const g = geo.clone(); g.deleteAttribute('normal'); const m = T.BufferGeometryUtils.mergeVertices(g, 1e-4); m.computeVertexNormals(); return m; }
 
 function prepModel(scene, v) {
   scene.updateMatrixWorld(true);
@@ -331,9 +354,10 @@ function prepModel(scene, v) {
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     Object.keys(g.attributes).forEach(n => { if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); });
     g.applyMatrix4(inFig ? new T.Matrix4().multiplyMatrices(figInv, o.matrixWorld) : o.matrixWorld);
+    if (!inFig) creaseNormals(g, 65);
     (buckets[key] = buckets[key] || { fig: inFig, mat: src, geos: [] }).geos.push(g);
   });
-  const parts = Object.values(buckets).map(b => ({ fig: b.fig, mat: b.mat, geo: T.BufferGeometryUtils.mergeBufferGeometries(b.geos) }));
+  const parts = Object.values(buckets).map(b => { const geo = T.BufferGeometryUtils.mergeBufferGeometries(b.geos); return { fig: b.fig, mat: b.mat, geo, ink: smoothHull(geo) }; });
   return { parts, figPos: figRoot ? new T.Vector3().setFromMatrixPosition(figRoot.matrixWorld) : null };
 }
 
@@ -345,11 +369,13 @@ export const modelsReady = Promise.all(VEH.filter(v => v.model).map(v => new Pro
 
 const toonCache = {};
 function modelMat(src, colA) {
-  const acc = /^akzent/.test(src.name), glow = src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0.01;
+  // Leuchten dürfen nur Düsen, Schub, Emitter und Lichter; Akzentkanten werden wie bei der Retro-Rakete normal schattiert
+  const acc = /^akzent/.test(src.name), glow = !acc && src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0.01;
   const key = src.name + (acc && colA != null ? ':' + colA : '');
   if (toonCache[key]) return toonCache[key];
   // GLB-Farben sind linear, das Spiel rendert ohne sRGB-Ausgabe: zurückrechnen
   const c = acc && colA != null ? new T.Color(colA) : src.color.clone().convertLinearToSRGB();
+  if (/glas/.test(src.name)) return (toonCache[key] = new T.MeshToonMaterial({ color: 0x8fe9ff, emissive: 0x0a3a55, transparent: true, opacity: 0.38, depthWrite: false, gradientMap: gm }));
   const m = glow ? new T.MeshBasicMaterial({ color: acc && colA != null ? c : src.emissive.clone().convertLinearToSRGB() })
     : new T.MeshToonMaterial({ color: c, gradientMap: gm });
   return (toonCache[key] = m);
@@ -364,7 +390,7 @@ function attachModel(v, colA, body) {
     for (const p of M0.parts) {
       const mesh = new T.Mesh(p.geo, modelMat(p.mat, colA));
       const parent = p.fig ? fig : holder; parent.add(mesh);
-      if (!(mesh.material instanceof T.MeshBasicMaterial)) parent.add(new T.Mesh(p.geo, INK_N));
+      if (!(mesh.material instanceof T.MeshBasicMaterial) && !mesh.material.transparent) parent.add(new T.Mesh(p.ink, INK_N));
     }
   };
   if (MODELS[v.id]) fill(); else modelsReady.then(() => { fill(); if (body.userData.onModel) body.userData.onModel(); });
