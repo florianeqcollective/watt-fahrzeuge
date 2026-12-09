@@ -13,7 +13,7 @@ export function desertScenery(env) {
   const tmp = new T.Color();
   const groundColor = (x, z, y, c) => {
     const n = vnoise(x * 0.9, z * 0.9), m = vnoise(x * 0.02, z * 0.02) * 0.7 + vnoise(x * 0.006 + 40, z * 0.006) * 0.9, q = vnoise(x * 0.12 + 9, z * 0.12);
-    c.setRGB(0.64 + 0.14 * n - 0.26 * m + 0.14 * q, 0.5 + 0.1 * n - 0.22 * m + 0.1 * q, 0.4 + 0.08 * n - 0.16 * m + 0.08 * q);
+    c.setRGB(0.64 + 0.14 * n - 0.26 * m + 0.14 * q, 0.57 + 0.1 * n - 0.22 * m + 0.1 * q, 0.47 + 0.08 * n - 0.16 * m + 0.08 * q);
     const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.5, 0.42, 0.34), 0.5 * (1 - d / (ROAD + 6)));
   };
   let sunC, cam = null, sky, sunG, farM, dust = null, cloudMats = [];
@@ -118,6 +118,25 @@ export function desertScenery(env) {
           for (let q = 0; q < 700; q++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(70,35,15,.3)' : 'rgba(255,230,190,.12)'; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
         const bd = new T.Mesh(new T.BoxGeometry(4.2, 2.1, 0.12), [lam(0x3a2a1c), lam(0x3a2a1c), lam(0x3a2a1c), lam(0x3a2a1c), lam(0xffffff, { map: tex }), lam(0x3a2a1c)]); bd.position.y = 3.4; g.add(bd);
         [-1.5, 1.5].forEach(px => { const p = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 3.4, 6), lam(0x4a3626)); p.position.set(px, 1.7, 0); g.add(p); }); group.add(g); } }
+    // Spurrinnen: dunkle, leicht schlängelnde Bänder in der Piste (Videovorlage: ausgefahrener Weg) und ein ausgefranster Rand aus Kies
+    { const rt = canvasTex(64, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(20,10,5,0)'); g.addColorStop(0.3, 'rgba(20,10,5,.55)'); g.addColorStop(0.5, 'rgba(20,10,5,.7)'); g.addColorStop(0.7, 'rgba(20,10,5,.55)'); g.addColorStop(1, 'rgba(20,10,5,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        x.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 260; k++) { x.fillStyle = 'rgba(0,0,0,' + (0.2 + Math.random() * 0.5) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 6, 2 + Math.random() * 10); }
+        x.globalCompositeOperation = 'source-over'; for (let k = 0; k < 40; k++) { x.fillStyle = 'rgba(200,150,100,.25)'; x.fillRect(w * (0.3 + Math.random() * 0.4), Math.random() * h, 1, 3 + Math.random() * 8); } });
+      const rm = lam(0xffffff, { map: rt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      [[-2.2, 0.9, 0], [2.0, 0.9, 1.7], [-0.2, 0.5, 3.1], [-4.4, 0.7, 5.0], [4.2, 0.7, 6.4]].forEach(([off, wd, ph]) => { const pos = [], uv = [], idx = []; let v = 0;
+        for (let i = 0; i < N; i++) { const o = off + 0.45 * Math.sin(i * DS * 0.045 + ph) + 0.25 * Math.sin(i * DS * 0.13 + ph * 2); const [x1, z1] = side(i, o - wd), [x2, z2] = side(i, o + wd); pos.push(x1, groundH(x1, z1) + 0.06, z1, x2, groundH(x2, z2) + 0.06, z2); uv.push(0, v, 1, v); v += DS / 5; if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const mesh = new T.Mesh(g, rm); mesh.receiveShadow = true; group.add(mesh); });
+      // Kies und Steinchen am Rand
+      const pg = new T.DodecahedronGeometry(1, 0), pm = lam(0x7a5a42), PR = [], PC = [];
+      for (let i = 0; i < N; i++) for (let k = 0; k < 14; k++) { const sd = rnd() < 0.5 ? 1 : -1, [x, z] = side(i, sd * (ROAD + 0.2 + Math.pow(rnd(), 1.4) * 5)); const sz = 0.06 + rnd() * rnd() * 0.5; PR.push(M4(x, groundH(x, z) + sz * 0.2, z, rnd() * 6, sz * (1 + rnd()), sz * 0.7, sz)); PC.push(new T.Color().setHSL(0.06 + rnd() * 0.03, 0.3 + rnd() * 0.2, 0.18 + rnd() * 0.22)); }
+      inst(pg, pm, PR, PC); }
+    // Dornbusch-Gruppen und Felsfelder (Gruppen statt Gleichverteilung)
+    { const bg = new T.IcosahedronGeometry(1, 0), bm = lam(0x5a4a2c), RG = new T.DodecahedronGeometry(1, 0), rm = lam(0x8a5e42), BQ = [], BC = [], RQ = [], RC = [];
+      for (let c = 0; c < 70; c++) { const cx = B.bx0 - 100 + rnd() * (B.bx1 - B.bx0 + 200), cz = B.bz0 - 100 + rnd() * (B.bz1 - B.bz0 + 200); if (dist2Track(cx, cz) < ROAD + 6) continue;
+        const rock = rnd() < 0.45; for (let k = 0; k < 14 + Math.floor(rnd() * 14); k++) { const x = cx + (rnd() - 0.5) * 22, z = cz + (rnd() - 0.5) * 22; if (dist2Track(x, z) < ROAD + 2.5) continue;
+          if (rock) { const sz = 0.2 + rnd() * rnd() * 1.8; RQ.push(M4(x, groundH(x, z) + sz * 0.25, z, rnd() * 6, sz * (1 + rnd() * 0.6), sz * 0.7, sz)); RC.push(new T.Color().setHSL(0.05 + rnd() * 0.03, 0.35, 0.16 + rnd() * 0.18)); }
+          else { const sz = 0.4 + rnd() * 0.9; BQ.push(M4(x, groundH(x, z) + sz * 0.4, z, rnd() * 6, sz * 1.5, sz * 0.8, sz * 1.5)); BC.push(new T.Color().setHSL(0.1 + rnd() * 0.05, 0.3, 0.14 + rnd() * 0.1)); } } }
+      inst(bg, bm, BQ, BC); inst(RG, rm, RQ, RC); }
     C.finish();
   }
   const look = { sun: [-150, 46, 74], grade: { shade: [0.86, 0.96, 0.98], light: [1.06, 1.0, 0.92], vig: 0.3, grain: 0.035, sat: 0.95, glow: 0.62, thr: 0.62, blur: 0.45 } };

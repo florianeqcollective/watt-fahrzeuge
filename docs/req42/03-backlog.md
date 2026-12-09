@@ -56,8 +56,8 @@ Diese Anforderungen sind umgesetzt, aber nicht automatisch getestet. Jede Lücke
 | FR-11 | Nur Code-Review | Test der Speicherlogik, sobald sie aus `main.js` in ein Modul wandert |
 | QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI (nur erlaubte Adressen: Annahmestelle, Raum-Server) |
 
-## Offene Punkte Optik gegen die Videovorlage (Stand 09.12.2026, Stage 0.50.1)
-In 0.50.0 umgesetzt: O-02, O-04 (Taste V), O-05 teilweise (Sonnenscheibe), O-06, O-07, O-09 (Randunschärfe), O-12; teilweise O-08 (Beschriftung) und O-11 (weniger Instanzen).
+## Offene Punkte Optik gegen die Videovorlage (Stand 09.12.2026, Stage 0.51.0)
+In 0.51.0 zusätzlich O-03 (Spurrinnen, Kiesrand). In 0.50.0 umgesetzt: O-02, O-04 (Taste V), O-05 teilweise (Sonnenscheibe), O-06, O-07, O-09 (Randunschärfe), O-12; teilweise O-08 (Beschriftung) und O-11 (weniger Instanzen).
 Erkenntnisse aus dem Bildvergleich Staubpiste gegen das Wüsten-Video (Flo schätzt rund 20 % des Wegs, Ziel 60 %). Details und Begründung: `claude/wuesten-look-analyse.md` im Projekt. Reihenfolge nach Hebel.
 
 | Nr | Befund | Geplanter Schritt |
