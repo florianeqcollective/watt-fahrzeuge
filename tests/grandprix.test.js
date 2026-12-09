@@ -35,4 +35,10 @@ describe('Grand Prix', () => {
   it('vergibt Pokale für die ersten drei', () => {
     expect([1, 2, 3, 4].map(trophy)).toEqual(['Gold', 'Silber', 'Bronze', null]);
   });
+
+  it('kennt den Grand Prix Raumfahrt mit vier Strecken, das Finale zählt doppelt', () => {
+    const gp = gpById('raumfahrt');
+    expect(gp.tracks).toEqual(['space-stadt', 'space-mond', 'space-mine', 'space-pilz']);
+    expect(gp.tracks.map((_, i) => raceFactor(gp, i))).toEqual([1, 1, 1, 2]);
+  });
 });

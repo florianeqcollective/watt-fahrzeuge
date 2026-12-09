@@ -1,7 +1,7 @@
 // Exportiert fuenf Raumfahrzeuge aus ships.js als GLB im Format der Spielmodelle (party/models):
 // Nase nach +z, Boden bei y = 0, Masse in "Blender-Metern" (das Spiel skaliert mit 1,35), Materialien mit Namen
 // (akzent* = Spielerfarbe, licht_* leuchtet), Fahrer als eigener Knoten "Pilot". Ohne Kanzelglas, Flammen und Effekte (die macht das Spiel).
-import { Ship, SHIPS } from './ships.js';
+import { Ship, SHIPS } from '../party/space-ships.js';
 import { FUN, buildFun } from './funships.js';
 const T = THREE, S = 1 / 1.35, YOFF = 0.62;
 // Spass-Fahrzeuge aus funships.js (Entwurf 2). Die glatten Renner aus ships.js lassen sich weiter mit { ship: Index, ... } exportieren.

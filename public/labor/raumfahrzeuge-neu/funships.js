@@ -2,7 +2,7 @@
 // Viper (Hot-Rod mit offenem Motor), Hornisse (Insektenjaeger), Diskus (Rennscheibe mit Turbinenring), Brecher (schwerer Truck), Komet (Schwebe-Motorrad).
 // Nase zeigt nach -z, Mitte etwa bei y = 0 (der Export hebt sie auf Schwebehoehe). Materialnamen wie im Spiel:
 // akzent = Spielerfarbe, licht_* leuchtet, pilot_* = Fahrer (eigener Knoten "Pilot").
-import { loft, S4, plate } from './ships.js';
+import { loft, S4, plate } from '../party/space-ships.js';
 const T = THREE, PI = Math.PI;
 
 function kit(accent) {

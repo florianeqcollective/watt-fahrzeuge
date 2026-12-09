@@ -51,7 +51,9 @@ Ordner: [`public/labor/gegenwind/`](../public/labor/gegenwind/), lokal unter `/l
 ## Grand Prix (Streckenplan, Entwurf)
 Ordner: [`public/labor/grand-prix-entwurf/`](../public/labor/grand-prix-entwurf/), lokal unter `/labor/grand-prix-entwurf/`, **nicht auf der Stage verlinkt** (Wunsch Kevin, 08.12.2026, Idee I-10 der [Ideenkiste](../docs/req42/05-ideenkiste.md)). Übersichtsseite ohne 3D: vier Serien zu je vier Strecken von friedlich bis wild, mit Motto, Mechaniken, Skizze von Grundriss und Höhenprofil (nur Platzhalter, aus Zufallswerten erzeugt), Vorgehen und offenen Fragen. Geprüft im Browser-Fenster der App: Darstellung, keine Konsolenfehler.
 
-## Raumfahrt-Modus (Stage, seit 0.42.0)
-Ordner: [`public/labor/raumstrecke/`](../public/labor/raumstrecke/), von der Startseite des Party-Prototyps über den Knopf „Raumfahrt-Modus“ erreichbar (Wunsch Kevin, 09.12.2026). Vier Strecken in eigener Darstellung (Orbit-Stadt, Mondbasis, Kristallmine, Pilzwelten), Rennlogik aus `party/race.js`. Zusätze nur dort: Raketenstart, Section-Control mit Polizei und Parkbucht, ein Boost-Streifen je Runde, UFO-Jagd. Einzelheiten und Schalter: [`README.md`](../public/labor/raumstrecke/README.md) im Ordner.
-- Fahrzeuge: fünf Rennmaschinen (Viper, Hornisse, Diskus, Brecher, Komet) aus `funships.js`, als GLB auch in der Fahrzeugwahl des Spiels; Vorschau und Einbauzeilen in [`public/labor/raumfahrzeuge-neu/`](../public/labor/raumfahrzeuge-neu/).
-- Nicht geprüft: echter Trainer im Raumfahrt-Modus (bisher Tasten oder Auto-Fahrer), Bildrate in Full HD, Musik nach Gehör.
+## Grand Prix Raumfahrt (Stage, seit 0.43.0)
+
+Die vier Raumstrecken sind normale Strecken des Party-Prototyps und bilden den Grand Prix Raumfahrt (Streckenwahl). Den eigenen Raumfahrt-Modus aus 0.42.0 gibt es nicht mehr.
+- Code: `public/labor/party/space-track.js` (Anschluss ans Spiel, Besonderheiten), `space-world.js` (Welten), `space-ships.js` (Polizeifahrzeug).
+- Fahrzeuge: die des Spiels; darunter die fünf Rennmaschinen Viper, Hornisse, Diskus, Brecher, Komet (Quelle und Export: [`public/labor/raumfahrzeuge-neu/`](../public/labor/raumfahrzeuge-neu/)).
+- Nur im Solo-Rennen: Raketenstart, Section-Control mit Polizei, Boost-Streifen, UFO-Jagd (Mondbasis). Alle Zahlen sind Vorschläge und nicht ausbalanciert.

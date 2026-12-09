@@ -162,6 +162,7 @@ function applyInput() {
   player.real = useT ? trainer.read() : null;
   player.manualR = useT ? null : ctl.mode === 'trainer' ? 0 : ctl.mode === 'keys' ? (ctl.sprint ? 1.8 : ctl.r) : (ctl.sprint ? 1.8 : null);
   player.autoPick = ctl.mode === 'auto';
+  if (race.track.input) race.track.input(player, ctl.mode);
 }
 function setMode(m) { ctl.mode = m; ctl.manual = m === 'keys'; if (m === 'keys') ctl.r = Math.max(0.5, (player && player.brain.r) || 0.85); if (buildCtl.mode) buildCtl.mode(); noTrainer(); }
 // Hinweis, wenn der Trainer gewählt, aber nicht verbunden ist
@@ -193,7 +194,7 @@ let env = null;
 function startRace(lobby, ti) {
   stopRace();
   const track = getTrack(ti), def = track.def;
-  scene.add(track.group); env = createUmwelt({ scene, hemi, sun, camera, track, S });   // Tageszeit, Wetter, Regen (umwelt.js); ruft track.theme selbst auf
+  scene.add(track.group); env = track.space ? null : createUmwelt({ scene, hemi, sun, camera, track, S });   // Raumstrecken bringen Himmel und Licht selbst mit   // Tageszeit, Wetter, Regen (umwelt.js); ruft track.theme selbst auf
   setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group);
   const laps = Math.max(2, Math.round(S.minutes * 60 / def.lapRef));
   race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
@@ -205,6 +206,7 @@ function startRace(lobby, ti) {
     rig.bumpAt = track.bumpAt; scene.add(rig.root); markCasters(rig.root); rigs[r.id] = rig; r.latPrev = 0;
     if (m.you) player = r;
   });
+  if (track.attach) track.attach({ renderer, scene, camera, hemi, sun, race, player, hud, online: !!lobby.online });
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
   race.grid(); if (race.gwOn) { const back = race.R.reduce((a, b) => (b.s < a.s ? b : a)); if (back !== player) { [back.s, player.s] = [player.s, back.s]; [back.lat, player.lat] = [player.lat, back.lat]; back.latT = back.lat; player.latT = player.lat; } }
   netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
@@ -224,7 +226,7 @@ function stopRace() {
   music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
-  for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); if (env) { env.dispose(); env = null; } race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
+  for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); if (race.track.detach) race.track.detach(); if (env) { env.dispose(); env = null; } race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
 }
 function buildCtl() {
   const c = document.getElementById('ctl'); c.style.top = 'calc(240px*var(--u))';
@@ -247,6 +249,7 @@ addEventListener('keydown', e => {
   if (!race || !player) return; const k = e.key;
   // ↑/↓: Leistung in 5-%-Schritten der FTP, Halten wiederholt; nie, solange der Trainer gewählt und verbunden ist
   if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); if (ctl.mode === 'trainer' && trainer.connected) return; if (ctl.mode !== 'keys') setMode('keys'); const d = k === 'ArrowUp' ? 0.05 : -0.05; ctl.r = clamp(Math.round((ctl.r + d) * 20) / 20, 0.3, 2); return; }
+  if (race.track.key && race.track.key(k)) return; // Raumstrecken: U (UFO-Jagd) und B (Blitzer) zum Ausprobieren
   if ((k === 'g' || k === 'G') && race.gwOn) { window.__party.gwForce(); return; } // Test: Gegenwind-Challenge sofort holen
   if ((k === 's' || k === 'S') && race.gwOn) { race.gwSelfTest(player); return; } // Test: Sturm auf dich selbst (sehen und am Trainer spüren)
   if (k === ' ') { e.preventDefault(); if (!(ctl.mode === 'trainer' && trainer.connected)) { if (ctl.mode === 'trainer') setMode('keys'); ctl.sprint = true; } } else if (k === 'a' || k === 'A') { setMode('auto'); } else if (k === 't' || k === 'T') { setMode('trainer'); } else if (k === 'f' || k === 'F') { toggleFull(); } else if (k === '1') race.accept(player, 'sprint'); else if (k === '2') race.accept(player, 'interval'); else if (k === '3') race.accept(player, 'cadence'); else if (k === 'p' || k === 'P') paused = !paused; else if (k === 'm' || k === 'M') { music.toggle(); if (buildCtl.mus) buildCtl.mus(); }
@@ -256,15 +259,15 @@ addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') ctl.spri
 
 function pose(r, rig, dt, v) {
   const a = race.track.at(r.s, tmpA); const lv0 = dt > 0 ? (r.lat - r.latPrev) / dt : 0; r.latPrev = r.lat; r.lvS = (r.lvS || 0) + (lv0 - (r.lvS || 0)) * Math.min(1, dt * 5); const lv = r.lvS; // geglättet, sonst zittert die Fahrtrichtung
-  const x = a.x + a.lx * r.lat, z = a.z + a.lz * r.lat;
+  const lat = r.lat + (r.xoff || 0), x = a.x + a.lx * lat, z = a.z + a.lz * lat; // xoff, yoff, spin: Parkbucht und UFO auf den Raumstrecken
   // Sprung: in der Luft eigene Höhe und Neigung, beim Platsch unter Wasser; ferne Fahrer fliegen auf einer geschätzten Parabel
-  const J = race.track.jump; let y = a.y || 0, pitch = Math.atan(a.g || 0);
+  const J = race.track.jump; let y = (a.y || 0) + (a.ly || 0) * lat + (r.yoff || 0), pitch = Math.atan(a.g || 0);
   if (r.air) { y = r.y; pitch = clamp(Math.atan2(r.vy, Math.max(r.v, 1)), -0.6, 0.5); }
   else if (r.splash > 0 && J) y = J.water - 3;
   else if (J && r.remote) { const lp = ((r.s % race.track.LEN) + race.track.LEN) % race.track.LEN, u = lp - J.s0; if (u > 0 && u < J.gap + 20) y = race.track.HS[J.g0] + arcHeight(Math.max(r.v, J.vNeed), J.lip, u); }
   rig.root.position.set(x, y, z); rig.root.rotation.order = 'YXZ'; rig.root.rotation.x = pitch;
   const sp = Math.max(r.v, 3), vx = a.tx * sp + a.lx * lv * -1, vz = a.tz * sp + a.lz * lv * -1;
-  rig.root.rotation.y = Math.atan2(-vx, -vz);
+  rig.root.rotation.y = Math.atan2(-vx, -vz) + (r.spin || 0); rig.root.rotation.z = a.roll || 0;
 }
 // Ruhezone (Sonntagsfahrt): kleine Anzeige oben, solange man im Zonenstück ist; danach kurz das Ergebnis bzw. der Rückenwind
 const calmEl = (() => { const d = document.createElement('div'); d.id = 'calmBar'; d.style.cssText = 'position:fixed;left:50%;top:calc(118px*var(--u,1));transform:translateX(-50%);z-index:30;display:none;padding:8px 16px;border-radius:14px;background:rgba(20,40,34,.82);color:#eafff2;font:600 15px system-ui,sans-serif;text-align:center;min-width:260px;box-shadow:0 4px 18px rgba(0,0,0,.3)'; document.body.appendChild(d); return d; })();
@@ -288,7 +291,7 @@ function frame(ts) {
     // Startwarten: erst losrechnen, wenn getreten wird oder auf Tasten/Auto umgestellt wurde
     if (startHold) { if (ctl.mode !== 'trainer' || (trainer.connected && trainer.read().watts > START_W)) { startHold = false; noTrainer(); } else { acc = 0; noTrainer(); } }
     if (!startHold) acc += dt * (trLock ? 1 : speedMul); let n = 0;
-    while (acc >= STEP && n < 8) { applyInput(); race.step(STEP); acc -= STEP; n++; }
+    while (acc >= STEP && n < 8) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); acc -= STEP; n++; }
     if (acc > STEP * 8) acc = 0;
     if (netBind) netBind.tick(performance.now());
     if (!race.gwOn && !startHold && race.t >= 0 && !race.done && ctl.mode === 'trainer' && trainer.connected && trainer.cp) { const now = performance.now() / 1000, g = feel.next(now, player.grade || 0); if (g != null) trainer.setSim(g, 0).then(ok => { if (ok) feel.sent(now, g); }); }
@@ -323,6 +326,7 @@ function frame(ts) {
   if (env) env.update(dt);
   followSun(sun, rp.position);
   camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
+  if (track.camFx) track.camFx(camera, rp.position, dt);
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);
@@ -341,7 +345,7 @@ window.__party = {
   get env() { return env; },
   S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
-  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); } }, setMode, gwFx,
+  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx,
   gwForce(kind) { if (race && player && player.gw && player.gw.phase === 'idle') { forceOffer(player.gw, GW, kind || null); race.emit('Gegenwind-Challenge: ' + player.gw.type.name, 'gw-offer', player, { type: player.gw.type }); } },
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
 };

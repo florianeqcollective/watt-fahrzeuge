@@ -21,6 +21,7 @@ function ctex(w, h, fn, rx, ry) {
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (rx) t.repeat.set(rx, ry || rx); return t;
 }
 
+import { SPACE_DEFS, buildSpaceTrack } from './space-track.js';
 export const TRACKS = [
   { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Lange Runde: Boulevard, Schikane, Haarnadel, Hochhaus-Schlucht und Hügel (bis 6 % Steigung).', scale: 1.45, road: 7, defaultNight: true, lapRef: 132, elev: { a: [9, 5, 3.2, 1.6, 1.0], ph: [0.6, 2.1, 4.0, 1.2, 5.1], g: 0.06 },
     ctrl: [[0, 0], [70, -8], [150, -30], [215, -80], [250, -150], [310, -175], [370, -140], [380, -70], [335, -20], [345, 50], [400, 100], [395, 175], [330, 215], [255, 195], [215, 140], [150, 120], [105, 165], [110, 235], [60, 280], [-20, 270], [-60, 215], [-40, 150], [-95, 115], [-160, 140], [-215, 110], [-205, 40], [-150, 5], [-165, -60], [-110, -105], [-55, -80], [-30, -35]] },
@@ -50,6 +51,8 @@ export const TRACKS = [
     heights: vineHeights, hill: [360, -330, 130, 60], maxGrade: 0.06, river: [48, 16], marks: { calm0: 3, calm1: 10, cps: [5, 6, 7, 8, 9] },
     ctrl: [[0, 0], [140, 5], [260, -10], [330, -60], [300, -120], [385, -150], [305, -190], [390, -225], [310, -265], [395, -300], [340, -350], [230, -365], [120, -335], [20, -355], [-80, -300], [-150, -230], [-120, -150], [-170, -80], [-110, -20]] }
 ];
+// Grand Prix Raumfahrt (Kevin, 09.12.2026): vier Raumstrecken, hinten angehängt, damit die Nummern der anderen Strecken bleiben
+TRACKS.push(...SPACE_DEFS);
 // Strecken mit lapLen: Maßstab so, dass eine Runde diese Länge hat
 TRACKS.forEach(d => { if (d.lapLen) d.scale = d.lapLen / new T.CatmullRomCurve3(d.ctrl.map(p => V(p[0], 0, p[1])), true, 'catmullrom', 0.5).getLength(); });
 
@@ -62,6 +65,7 @@ function instanced(geo, mat, mats, colors, ink) {
 }
 
 export function buildTrack(def) {
+  if (def.space != null) return buildSpaceTrack(def);   // Grand Prix Raumfahrt: eigene Welt (space-track.js)
   const ROAD = def.road, group = new T.Group();
   const pts = def.ctrl.map(p => V(p[0] * def.scale, 0, p[1] * def.scale));
   const curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
