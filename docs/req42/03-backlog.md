@@ -56,6 +56,26 @@ Diese Anforderungen sind umgesetzt, aber nicht automatisch getestet. Jede Lücke
 | FR-11 | Nur Code-Review | Test der Speicherlogik, sobald sie aus `main.js` in ein Modul wandert |
 | QR-04 | Nur Code-Review | Prüfung auf Netzwerkaufrufe in der CI (nur erlaubte Adressen: Annahmestelle, Raum-Server) |
 
+## Offene Punkte Optik gegen die Videovorlage (Stand 09.12.2026, Stage 0.49.1)
+Erkenntnisse aus dem Bildvergleich Staubpiste gegen das Wüsten-Video (Flo schätzt rund 20 % des Wegs, Ziel 60 %). Details und Begründung: `claude/wuesten-look-analyse.md` im Projekt. Reihenfolge nach Hebel.
+
+| Nr | Befund | Geplanter Schritt |
+|---|---|---|
+| O-01 | Gegner (Koloss, Gleiter, Rakete usw.) sind bunte Spielzeugfahrzeuge in einer rauen Welt, der Stilbruch ist auf der Strecke das Auffälligste | Fahrzeuge nacheinander in Blender nach dem Muster des Wattbuggys; bis dahin Gegner im Wüstenlook abdunkeln und mit Staub überziehen |
+| O-02 | Boden zu gesättigt blutrot und gleichmäßig; das Video hat gedämpftes Braunorange mit großen hellen und dunklen Flecken und Dunst zur Ferne | Bodenfarbe entsättigen, Flecken größer und kontrastreicher, Dunstfarbe zur Ferne heller |
+| O-03 | Piste zu sauber: gleichbleibend breit, weiße Leitlinien, Schotterrand mit gelbem Muster; im Video ist es ein ausgefahrener Weg mit Spurrinnen und ausgefranstem Rand | Leitlinien entfernen, Spurrinnen als Textur und Geometrie, Rand mit Geröll und Büscheln verwischen, Breite variieren |
+| O-04 | Fahrzeug im Rennbild klein und von hinten: die meisten Details (Seiten, Motor, Beschriftung) sind nie zu sehen | Silhouette, Farbe und Licht vor Kleinteilen; Foto-Kamera oder Zeitlupe mit Dreiviertelansicht als eigene Kamera (Entscheidung Flo) |
+| O-05 | Wolken wirken als runde Blasen; Video: faserige Struktur, Lichtkanten, blaue Lücken; Sonne ohne Glanz | mehrlagige gerichtete Wolken, Sonnenscheibe mit Lichthof und Strahlen |
+| O-06 | Berge: gleichmäßige waagerechte Streifen und Zylinderform; Video: senkrechte Erosionsfalten, dunkle Sockel, Geröll | Gesteinstextur mit senkrechten Rinnen und Sockelschatten, Form per Rauschen stärker zerklüften |
+| O-07 | Gras als gelbe Karten, sehr einheitlich | Farb- und Größenvariation, Gruppen statt Gleichverteilung, dunkle Dornbüsche mit Schatten |
+| O-08 | Fahrzeug-Schmutz nur nach Höhe und Normale im Material; Beschriftung, Aufkleber, Chrom, Lichter fehlen | Ambient-Occlusion pro Teil in Blender backen, Beschriftung als Textur, leuchtende Scheinwerfer mit Lichthof |
+| O-09 | Kein Bewegungs- und Tiefenunschärfe, kein Sonnenglühen im Staub | Unschärfe an den Bildrändern in der Nachbearbeitung, Gegenlicht-Glühen auf Staubsprites |
+| O-10 | Staub in der Verfolgerkamera: wirkt stark, weil die Kamera in den eigenen Schleiern sitzt (Flo, 09.12.) | in 0.49.1 nahe der Kamera ausgeblendet; im Spiel mit echtem Tempo prüfen, bei Bedarf Dichte nach Kameraabstand und Tempo feiner abstimmen |
+| O-11 | Leistung unbekannt: Wattbuggy rund 90k Dreiecke, Wüste mit 14.000 Grasinstanzen, 90 Staubsprites, Schatten, Nachbearbeitung; Messung nur in Software-Rendering | Messung auf echter Grafikkarte, Stufen für Entfernung (LOD) für Fahrzeuge, Instanzen nach Entfernung begrenzen |
+| O-12 | Keine automatische Bildprüfung | festes Prüfbild für die Staubpiste (gleiche Kamerapunkte wie die Videobilder) in `tools/pruefbild.py` aufnehmen; Bilder je Stage vergleichen |
+
+Außerdem weiterhin offen (aus früheren Ständen): Texte im HUD, Bots mit stetigen Zielen, Online-Rennen mit mehreren echten Spielern, Test mit echtem Trainer (FR-01), Logo „WATTZZZ UP“ gegen Namen „WHATZZZ UP?“ (Flo), Widerruf des kurzlebigen Cloudflare-Tokens, Datenschutz (R-10), Markenrecherche (R-09).
+
 ## Ideen
 Noch nicht entschiedene Ideen und offene Fragen stehen in der [Ideenkiste](05-ideenkiste.md).
 

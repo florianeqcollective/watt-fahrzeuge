@@ -16,7 +16,7 @@ export function desertScenery(env) {
     c.setRGB(0.62 + 0.16 * n - 0.2 * m + 0.12 * q, 0.56 + 0.12 * n - 0.17 * m + 0.1 * q, 0.5 + 0.08 * n - 0.1 * m + 0.06 * q);
     const d = dist2Track(x, z); if (d < ROAD + 6) c.lerp(tmp.setRGB(0.5, 0.42, 0.34), 0.5 * (1 - d / (ROAD + 6)));
   };
-  let sky, sunG, farM, dust = null, cloudMats = [];
+  let cam = null, sky, sunG, farM, dust = null, cloudMats = [];
   const DAY = { bg: 0xc8864e, fog: 0xb87a4c, near: 90, far: 1300, hemi: 0.7, sky: 0xffc890, ground: 0x6a3418, sunI: 1.9, sun: 0xffb878 };
   const NIGHT = { bg: 0x1a1020, fog: 0x2a1c2c, near: 60, far: 700, hemi: 0.5, sky: 0x8a7ab0, ground: 0x2a1810, sunI: 0.4, sun: 0xb0a0ff };
 
@@ -98,9 +98,10 @@ export function desertScenery(env) {
     dust = { update(px, pz, py, t, dt, _d, pl) {
       if (lx !== null && dt > 0) { const vx = px - lx, vz = pz - lz, v = Math.hypot(vx, vz); if (v > 0.001) { dx += (vx / v - dx) * Math.min(1, dt * 4); dz += (vz / v - dz) * Math.min(1, dt * 4); } } lx = px; lz = pz;
       const sp = Math.hypot(dx, dz) || 1, fx = dx / sp, fz = dz / sp, spd = Math.min(1, ((pl && pl.v) || 8) / 14);
-      ds.forEach(u => { u.age += dt * (0.2 + 0.1 * spd); if (u.age > 1) { u.age -= 1; u.sc = 0.6 + rnd() * 0.9; u.dr = (rnd() - 0.5); } const a = u.age, back = 2 + a * 30 * (0.5 + spd * 0.7), lat = u.wl * 0.95 + u.dr * a * 7;
+      ds.forEach(u => { u.age += dt * (0.2 + 0.1 * spd); if (u.age > 1) { u.age -= 1; u.sc = 0.6 + rnd() * 0.9; u.dr = (rnd() - 0.5); } const a = u.age, back = 6 + a * 34 * (0.5 + spd * 0.7), lat = u.wl * 1.1 + u.wl * a * 5 + u.dr * a * 6;
         u.sp.visible = true; u.sp.position.set(px - fx * back - fz * lat, py + 0.35 + a * 3.2 + (u.kind === 2 ? 1.2 : 0), pz - fz * back + fx * lat);
-        const s = (1.6 + a * 8.5) * u.sc; u.sp.scale.set(s, s * 0.7, 1); u.sp.material.opacity = Math.sin(Math.PI * Math.min(1, a * 1.1)) * (u.kind === 1 ? 0.34 : 0.28) * (0.3 + 0.7 * spd); });
+        const s = (1.6 + a * 8.5) * u.sc; u.sp.scale.set(s, s * 0.7, 1); const cd = cam ? Math.hypot(u.sp.position.x - cam.position.x, u.sp.position.y - cam.position.y, u.sp.position.z - cam.position.z) : 30, fade = sstep(5, 20, cd);
+        u.sp.material.opacity = Math.sin(Math.PI * Math.min(1, a * 1.1)) * (u.kind === 1 ? 0.24 : 0.2) * (0.3 + 0.7 * spd) * fade; });
     } };
     { const bt = canvasTex(64, 64, (x, w, h) => { for (let k = 0; k < 26; k++) { const bx = 8 + Math.random() * 48, a = (Math.random() - 0.5) * 0.9; x.strokeStyle = ['#6a5a3c', '#8a7450', '#4a3c26', '#9a8460'][k % 4]; x.lineWidth = 1.5; x.beginPath(); x.moveTo(bx, h); x.quadraticCurveTo(bx + a * 18, h * 0.5, bx + a * 40, 6 + Math.random() * 24); x.stroke(); } });
       const cg = new T.PlaneGeometry(1.3, 0.9).translate(0, 0.45, 0);
@@ -120,7 +121,7 @@ export function desertScenery(env) {
   const look = { sun: [-150, 46, 74], grade: { shade: [0.78, 0.98, 1.02], light: [1.22, 1.0, 0.78], vig: 0.42, grain: 0.035, sat: 1.12, glow: 0.62, thr: 0.62 } };
   return {
     look, groundMod, groundColor, build, far: 3600,
-    theme(n, ctx) { sky.set(n); sunG.visible = !n; cloudMats.forEach(m => { m.opacity = n ? 0.15 : 1; }); C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
+    theme(n, ctx) { cam = ctx.camera || cam; sky.set(n); sunG.visible = !n; cloudMats.forEach(m => { m.opacity = n ? 0.15 : 1; }); C.lightTheme(ctx, n ? NIGHT : DAY); farM.color.set(n ? 0x2a1810 : 0x8a4a28); },
     update(px, pz, t, dt, duel, py) { if (dust) dust.update(px, pz, py || 0, t, dt, true); }
   };
 }
