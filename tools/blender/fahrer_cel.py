@@ -87,7 +87,7 @@ def baue_figur(key, Pt, Pk, ox=0.0, haupt=None):
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             uvl.data[li].uv = (0.5 + co.x / (2 * h * 0.86 * 0.98), 0.5 + co.z / (2 * h * 1.1 * 0.98))
-    Pk(ball(f'kinn_{key}', 0.15, (X(0), -0.36, 2.02), kopfm if False else haut, scale=(0.8, 0.8, 0.9)))   # spitzes Kinn
+    Pk(ball(f'kinn_{key}', 0.1, (X(0), -0.42, 2.12), kopfm if False else haut, scale=(0.8, 0.8, 0.9)))   # spitzes Kinn
     nase = cyl(f'nase_{key}', 0.03, 0.07, (X(0), -0.26, 2.3), haut, verts=6, r2=0.01, bevel=0.0, seg=1); nase.rotation_euler = (math.radians(-95), 0, 0); Pk(nase)
     for s in (-1, 1): Pk(ball(f'ohr_{key}{s}', 0.055, (X(s * 0.35), -0.62, 2.38), haut, scale=(0.5, 1, 1.2)))
     hm = haar
