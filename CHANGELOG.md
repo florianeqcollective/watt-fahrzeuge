@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 
+- **Comic-Fahrer: dicke Konturen, hängender Kopf, kräftige Schraffur, Stage 0.54.0** (Flo, 10.12.2026: „ja, geh das an“). Konturlinie der Fahrer rund 2,6-mal so dick wie bei den Fahrzeugteilen, Kopf hängt lässig nach vorn und unten, Zackenschraffur auf der Kleidung doppelt so dicht und dunkler (Falten- und Schattenflächen der Vorlage).
+
 - **Comic-Fahrer: größere Köpfe, große müde Augen, mehr Haar, Stage 0.53.0** (Flo, 09.12.2026: „wird besser, aber noch sehr weit weg, mach noch ne Runde über quasi alles“). Kopf rund 20 % größer und länger am Hals, Augen mit schweren Lidern und Tränensäcken etwa doppelt so groß wie in 0.52.0, dickere Brauen, Haarkappen sitzen über der Stirn statt über den Augen, Dreads, Stacheln und Strubbelhaar länger und kräftiger, Gesichtsschatten ohne Kästchen am Kinn.
 
 - **Comic-Fahrer im Stil der neuen Videovorlage, Stage 0.52.0** (Flo, 09.12.2026: „ich will, dass die Fahrer in diesem Style gebaut sind“). Vier Fahrer im Wattbuggy statt des Schutzanzug-Fahrers: Dreadlocks mit weißem Trägerhemd und Kette, lila Haarknoten mit gelber Kapuzenjacke, blonde Stacheln mit brauner Jacke und Bart, schwarzes Strubbelhaar mit grauem Shirt und Kreuzkette. Müde Augen mit dunklen Ringen, Zahnlücke, flache Farben mit Zackenschraffur, per Skript (`tools/blender/fahrer_cel.py`, `gesichter.py`) erzeugt, keine echten Markenzeichen. Die Startnummer wählt die Figur; Lehnen und Wippen laufen weiter über `torso_*`/`kopf_*`. Andere Fahrzeuge unverändert.

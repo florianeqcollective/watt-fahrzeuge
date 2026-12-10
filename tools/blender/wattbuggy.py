@@ -150,7 +150,7 @@ def build():
         torso = empty('torso_' + fk); torso.location = (0, -0.7, 1.35); kopf = empty('kopf_' + fk); kopf.location = (0, -0.68, 2.05)
         bpy.context.view_layer.update(); kopf.parent = torso; kopf.matrix_parent_inverse = torso.matrix_world.inverted()
         if i == 0: baue_fahrer(P, K, hexc(0xb8321f), an(torso), an(kopf), cel=dict(k='x', hose=0x1d1d21))
-        fahrer_cel.baue_figur(fk, an(torso), an(kopf)); torsos.append(torso)
+        fahrer_cel.baue_figur(fk, an(torso), an(kopf)); kopf.location.y += 0.14; kopf.location.z -= 0.06; torsos.append(torso)   # Kopf hängt nach vorn, lässig wie in der Vorlage
     # --- Rad: dicker Reifen, dunkle Felge, Radmuttern ---
     R, W = 0.52, 0.5
     rad = empty('rad'); wparts = []
