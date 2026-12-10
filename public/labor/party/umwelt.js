@@ -55,18 +55,19 @@ export function makeRain(n = 1600) {
 // ctx: { scene, hemi, sun, camera, track, S }
 export function createUmwelt(ctx) {
   const { scene, hemi, sun, camera, track } = ctx, S = ctx.S || {};
-  const fixed = S.night === true || S.night === false;                  // feste Tageszeit aus dem Menü
+  const forced = track.fixedNight === true || track.fixedNight === false;  // Landschaft gibt die Tageszeit vor (Schwanensee-Varianten)
+  const fixed = forced || S.night === true || S.night === false;         // feste Tageszeit aus dem Menü
   const dayLen = (S.dayMin || 60) * 60;
-  const startNight = S.night == null ? !!track.def.defaultNight : S.night;
+  const startNight = forced ? track.fixedNight : S.night == null ? !!track.def.defaultNight : S.night;
   const box = { scene, camera, hemi, sun };
   track.theme(false, box); const D = snapshot(scene, hemi, sun);
   track.theme(true, box); const N = snapshot(scene, hemi, sun);
-  let t = startPhase(startNight), isNight = startNight; track.theme(isNight, box);
+  let t = forced && track.sunPhase != null ? track.sunPhase : startPhase(startNight), isNight = startNight; track.theme(isNight, box);
   const planets = makePlaneten(), rain = makeRain();
   scene.add(planets.group, rain.lines);
   if (track.stars) track.stars.material.transparent = true;
   let w = 0, wTarget = 0, wTimer = 0;
-  const mode = S.weather || 'auto';
+  const mode = S.weather || track.weather || 'auto';
   const pickWeather = () => { const r = Math.random(); return r < 0.55 ? 0 : r < 0.75 ? WEATHER.cloudy : WEATHER.rain; };
   if (mode === 'rain') { w = wTarget = 1; } else if (mode === 'cloudy') { w = wTarget = WEATHER.cloudy; } else if (mode === 'clear') { w = wTarget = 0; }
   const raw = new T.Vector3(), col = new T.Color(), orange = new T.Color(0xff8a4a), grey = new T.Color(0x8a93a0), dir = new T.Vector3();
@@ -77,10 +78,10 @@ export function createUmwelt(ctx) {
     if (fixed) { /* feste Tageszeit: Sonnenstand wie beim Start, aber ohne Wanderung */ }
     if (mode === 'auto') { wTimer -= dt; if (wTimer <= 0) { wTarget = pickWeather(); wTimer = 150 + Math.random() * 240; } }
     w += clamp(wTarget - w, -dt / 60, dt / 60);                                    // Wetter wechselt über rund eine Minute
-    const fx = weatherEffect(w), glow = duskGlow(e) * (1 - fx.overcast * 0.6) * (fixed ? 0 : 1);
+    const fx = weatherEffect(w), glow = duskGlow(e) * (1 - fx.overcast * 0.6) * (fixed && !forced ? 0 : 1);
     if (!fixed && (f > 0.5) !== isNight) { isNight = f > 0.5; track.theme(isNight, box); }
     // Licht
-    dir.copy(fixed ? lightDir(startPhase(startNight)) : lightDir(t)); SUN_OFFSET.copy(dir).multiplyScalar(140);
+    dir.copy(fixed ? lightDir(forced ? t : startPhase(startNight)) : lightDir(t)); SUN_OFFSET.copy(dir).multiplyScalar(140);
     hemi.intensity = (D.hemiI + (N.hemiI - D.hemiI) * f) * fx.hemi; hemi.color.copy(D.hemiC).lerp(N.hemiC, f); hemi.groundColor.copy(D.hemiG).lerp(N.hemiG, f);
     sun.intensity = (D.sunI + (N.sunI - D.sunI) * f) * fx.sun * (1 - 0.2 * (1 - sstep(-0.05, 0.12, e)) * (fixed ? 0 : 1));
     sun.color.copy(D.sunC).lerp(N.sunC, f).lerp(orange, 0.5 * glow).lerp(grey, 0.5 * fx.overcast);
