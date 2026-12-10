@@ -48,7 +48,7 @@ def gesicht(f, out):
         d.polygon([(P(250), P(y + 6)), (P(272), P(y + 4)), (P(270), P(y + 28)), (P(252), P(y + 28))], fill=(240, 236, 224), outline=(10, 8, 8))
     if f['bart']:
         import random; r = random.Random(7)
-        for _ in range(260):
+        for _ in range(190):
             x = r.randint(170, 342); yy = r.randint(380, 470); d.ellipse((P(x), P(yy), P(x + 4), P(yy + 4)), fill=(60, 44, 34))
     im = im.resize((W, W), Image.LANCZOS); im.save(os.path.join(out, f"gesicht_{f['name']}.png"))
 
@@ -56,8 +56,8 @@ def schraffur(out):
     """Weiße Fläche mit schwarzen Zackenstrichen wie die Falten- und Schattenschraffur der Vorlage; wird mit der Kleidungsfarbe multipliziert."""
     import random; r = random.Random(11)
     N = 1024; im = Image.new('RGB', (N, N), (255, 255, 255)); d = ImageDraw.Draw(im)
-    for _ in range(260):
-        x = r.randint(0, N); y = r.randint(0, N); ln = r.randint(60, 260); w = r.randint(10, 34); a = r.choice([-1, 1])
+    for _ in range(190):
+        x = r.randint(0, N); y = r.randint(0, N); ln = r.randint(60, 260); w = r.randint(8, 26); a = r.choice([-1, 1])
         d.polygon([(x, y), (x + a * w, y + ln * 0.35), (x + a * w * 0.2, y + ln)], fill=(26, 22, 22))
     for _ in range(40):
         x = r.randint(0, N); y = r.randint(0, N); d.line((x, y, x + r.randint(-60, 60), y + r.randint(30, 120)), fill=(70, 60, 56), width=4)
