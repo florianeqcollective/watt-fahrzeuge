@@ -51,11 +51,32 @@ def baue_figur(key, Pt, Pk, ox=0.0, haupt=None):
     if key == 'd':   # Kreuzkette
         Pt(tube('kette_d', [(X(-0.1), -0.52, 1.98), (X(0), -0.4, 1.58), (X(0.1), -0.52, 1.98)], 0.01, messing))
         Pt(box('kreuz1_d', (0.03, 0.015, 0.12), (X(0), -0.43, 1.55), messing, bevel=0.004, seg=1)); Pt(box('kreuz2_d', (0.09, 0.015, 0.03), (X(0), -0.43, 1.58), messing, bevel=0.004, seg=1))
+
+    # Details nach Figur
+    nm = mat('naht', hexc(0x161210), 0, 0.9)
+    if key == 'b':
+        for sg in (-1, 1): Pt(box(f'tasche_b{sg}', (0.17, 0.02, 0.11), (X(sg * 0.2), -0.47, 1.32), mat('jacke_b', hexc(f['jacke']), 0, 0.9, tex=sch), bevel=0.01, rot=(0, 0, math.radians(sg * 10))))
+        Pt(box('reisser_b', (0.012, 0.02, 0.4), (X(0), -0.45, 1.62), mat('silber_c', hexc(0xc8ccd2), 0.8, 0.3), bevel=0.003, seg=1))
+    if key == 'c':
+        for sg in (-1, 1): Pt(box(f'klappe_c{sg}', (0.13, 0.02, 0.07), (X(sg * 0.2), -0.47, 1.5), nm, bevel=0.01)); Pt(box(f'naht_c{sg}', (0.015, 0.02, 0.5), (X(sg * 0.33), -0.5, 1.5), nm, bevel=0.003, seg=1))
+    if key == 'd':
+        Pt(box('ausschnitt_d', (0.2, 0.02, 0.07), (X(0), -0.45, 1.9), mat('haut_d2', hexc(f['haut']), 0, 0.9), bevel=0.02))
+        Pt(box('aufdruck_d', (0.2, 0.02, 0.1), (X(0), -0.46, 1.62), mat('print_d', hexc(0xc9c2b0), 0, 0.9), bevel=0.01))
+    if key == 'a':
+        Pt(box('saum_a', (0.5, 0.02, 0.03), (X(0), -0.46, 1.3), nm, bevel=0.005, seg=1))
+        for sg in (-1, 1): Pt(torus(f'band_a{sg}', 0.095, 0.02, (X(sg * 0.43), -0.5, 1.7), mat('band_a', hexc(0xd4aa3a), 0.4, 0.5), rot=(math.pi / 2 - 0.3, 0, 0)))
     # Arme zum Lenkrad, Hände
     for s in (-1, 1):
         am = mat(f'aermel_{key}', hexc(f['jacke'] or f['top']), 0, 0.9, tex=sch) if key != 'a' else haut
         Pt(tube(f'arm_{key}{s}', [(X(s * 0.38), -0.78, 1.88), (X(s * 0.46), -0.4, 1.62), (X(s * 0.22), 0.0, 1.6)], 0.1 if key != 'd' else 0.11, am))
-        Pt(ball(f'hand_{key}{s}', 0.11, (X(s * 0.2), 0.03, 1.6), haut, scale=(1, 1, 0.9)))
+        hx = X(s * 0.2)
+        Pt(ball(f'hand_{key}{s}', 0.085, (hx, 0.03, 1.6), haut, scale=(1.1, 1, 0.9)))
+        for i in range(4):   # vier Finger greifen um den Lenkradkranz, Daumen obenauf
+            fx = hx + (i - 1.5) * 0.045
+            Pt(tube(f'finger_{key}{s}{i}', [(fx, 0.06, 1.64), (fx, 0.13, 1.63), (fx, 0.16, 1.57)], 0.021, haut, res=5))
+        Pt(tube(f'daumen_{key}{s}', [(hx - s * 0.05, 0.0, 1.64), (hx - s * 0.04, 0.09, 1.69), (hx - s * 0.02, 0.14, 1.66)], 0.024, haut, res=5))
+        if key != 'a':   # Ärmelbündchen
+            Pt(torus(f'bund_{key}{s}', 0.1, 0.028, (hx - s * 0.02, -0.03, 1.6), mat(f'bund_{key}', hexc(f['top'] if key != 'd' else 0x3a3d44), 0, 0.9), rot=(math.pi / 2, 0, 0)))
     # Kopf: länglicher Schädel mit Gesicht, Ohren, Haare
     h = 0.4; hc = (X(0), -0.62, 2.42)
     schaedel = ball(f'schaedel_{key}', h, hc, kopfm, scale=(0.86, 0.9, 1.1)); Pk(schaedel)
