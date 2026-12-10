@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 
+- **Comic-Fahrer: Finger und Kleidungsdetails, Stage 0.56.0** (Flo, 10.12.2026: „los“). Hände mit vier Fingern und Daumen am Lenkrad, Ärmelbündchen, Taschen und Reißverschluss an der gelben Jacke, Taschenklappen und Nähte an der braunen Jacke, Ausschnitt und Aufdruck am grauen Shirt, Armbänder und Saum am Trägerhemd.
+
 - **Comic-Fahrer: Nahaufnahme im Spiel, breitere Körper, Stage 0.55.0** (Flo, 10.12.2026: „ok, mach das“). Neuer Testhaken `__party.camOverride` und Skript `tools/pruefbild-fahrer.py` für feste Nahaufnahmen der Fahrer im laufenden Spiel (mit Konturen). Schultern, Arme und Hände kräftiger, Oberkörper breiter, Schraffur etwas ruhiger.
 
 - **Comic-Fahrer: dicke Konturen, hängender Kopf, kräftige Schraffur, Stage 0.54.0** (Flo, 10.12.2026: „ja, geh das an“). Konturlinie der Fahrer rund 2,6-mal so dick wie bei den Fahrzeugteilen, Kopf hängt lässig nach vorn und unten, Zackenschraffur auf der Kleidung doppelt so dicht und dunkler (Falten- und Schattenflächen der Vorlage).
