@@ -331,6 +331,7 @@ function frame(ts) {
   followSun(sun, rp.position);
   camera.lookAt(rp.position.x - Math.sin(cam.yaw) * 10 + sx * 9 * cam.duel, rp.position.y + 1.5 + (player.grade || 0) * 10 + cam.duel * 1.5, rp.position.z - Math.cos(cam.yaw) * 10 + sz * 9 * cam.duel);
   if (track.camFx) track.camFx(camera, rp.position, dt);
+  if (window.__party && window.__party.camOverride) window.__party.camOverride(camera, rp.position, cam.yaw);   // Testhaken: feste Kamera für Nahaufnahmen
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);

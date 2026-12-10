@@ -28,14 +28,14 @@ def baue_figur(key, Pt, Pk, ox=0.0, haupt=None):
     messing = mat('gold_c', hexc(0xd4aa3a), 0.6, 0.35); silber = mat('silber_c', hexc(0xc8ccd2), 0.8, 0.3)
     # Hals, Rumpf
     Pt(cyl(f'hals_{key}', 0.07, 0.3, (X(0), -0.68, 2.0), haut, verts=14))
-    breit = 1.12 if key in 'ac' else 1.0
+    breit = 1.3 if key in 'ac' else 1.18
     rump = mat(f'rumpf_{key}', hexc(f['top']), 0, 0.9, tex=sch)
     Pt(ball(f'rumpf_{key}', 0.34, (X(0), -0.76, 1.62), rump, scale=(breit * 0.95, 0.72, 1.12)))
-    for s in (-1, 1): Pt(ball(f'schulter_{key}{s}', 0.12, (X(s * 0.36), -0.78, 1.9), mat(f'aermel_{key}', hexc(f['jacke'] or f['top']), 0, 0.9, tex=sch) if f['jacke'] else (haut if key == 'a' else top)))
+    for s in (-1, 1): Pt(ball(f'schulter_{key}{s}', 0.17, (X(s * 0.36), -0.78, 1.9), mat(f'aermel_{key}', hexc(f['jacke'] or f['top']), 0, 0.9, tex=sch) if f['jacke'] else (haut if key == 'a' else top)))
     # Kleidung
     if f['jacke']:
         jm = mat(f'jacke_{key}', hexc(f['jacke']), 0, 0.9, tex=sch)
-        Pt(ball(f'jacke_{key}', 0.37, (X(0), -0.78, 1.55), jm, scale=(1.2, 0.8, 1.25)))
+        Pt(ball(f'jacke_{key}', 0.37, (X(0), -0.78, 1.55), jm, scale=(1.38, 0.88, 1.3)))
         Pt(box(f'jackenschlitz_{key}', (0.025, 0.02, 0.5), (X(0), -0.455, 1.55), mat('naht', hexc(0x161210), 0, 0.9), bevel=0.004, seg=1))
         if key == 'b':   # Kapuze, Kordeln, Sternflecken
             Pt(ball('kapuze_b', 0.2, (X(0), -0.9, 1.98), jm, scale=(1.5, 0.9, 0.8)))
@@ -54,8 +54,8 @@ def baue_figur(key, Pt, Pk, ox=0.0, haupt=None):
     # Arme zum Lenkrad, Hände
     for s in (-1, 1):
         am = mat(f'aermel_{key}', hexc(f['jacke'] or f['top']), 0, 0.9, tex=sch) if key != 'a' else haut
-        Pt(tube(f'arm_{key}{s}', [(X(s * 0.38), -0.78, 1.88), (X(s * 0.46), -0.4, 1.62), (X(s * 0.22), 0.0, 1.6)], 0.075 if key != 'd' else 0.085, am))
-        Pt(ball(f'hand_{key}{s}', 0.085, (X(s * 0.2), 0.03, 1.6), haut, scale=(1, 1, 0.9)))
+        Pt(tube(f'arm_{key}{s}', [(X(s * 0.38), -0.78, 1.88), (X(s * 0.46), -0.4, 1.62), (X(s * 0.22), 0.0, 1.6)], 0.1 if key != 'd' else 0.11, am))
+        Pt(ball(f'hand_{key}{s}', 0.11, (X(s * 0.2), 0.03, 1.6), haut, scale=(1, 1, 0.9)))
     # Kopf: länglicher Schädel mit Gesicht, Ohren, Haare
     h = 0.4; hc = (X(0), -0.62, 2.42)
     schaedel = ball(f'schaedel_{key}', h, hc, kopfm, scale=(0.86, 0.9, 1.1)); Pk(schaedel)

@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 
+- **Comic-Fahrer: Nahaufnahme im Spiel, breitere Körper, Stage 0.55.0** (Flo, 10.12.2026: „ok, mach das“). Neuer Testhaken `__party.camOverride` und Skript `tools/pruefbild-fahrer.py` für feste Nahaufnahmen der Fahrer im laufenden Spiel (mit Konturen). Schultern, Arme und Hände kräftiger, Oberkörper breiter, Schraffur etwas ruhiger.
+
 - **Comic-Fahrer: dicke Konturen, hängender Kopf, kräftige Schraffur, Stage 0.54.0** (Flo, 10.12.2026: „ja, geh das an“). Konturlinie der Fahrer rund 2,6-mal so dick wie bei den Fahrzeugteilen, Kopf hängt lässig nach vorn und unten, Zackenschraffur auf der Kleidung doppelt so dicht und dunkler (Falten- und Schattenflächen der Vorlage).
 
 - **Comic-Fahrer: größere Köpfe, große müde Augen, mehr Haar, Stage 0.53.0** (Flo, 09.12.2026: „wird besser, aber noch sehr weit weg, mach noch ne Runde über quasi alles“). Kopf rund 20 % größer und länger am Hals, Augen mit schweren Lidern und Tränensäcken etwa doppelt so groß wie in 0.52.0, dickere Brauen, Haarkappen sitzen über der Stirn statt über den Augen, Dreads, Stacheln und Strubbelhaar länger und kräftiger, Gesichtsschatten ohne Kästchen am Kinn.
