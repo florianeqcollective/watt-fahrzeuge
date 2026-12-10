@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 
 ## [Unveröffentlicht]
 
+- **Comic-Fahrer: schmalerer Kopf, Stage 0.58.0** (Flo, 10.12.2026: „go“). Kopfbreite um rund 12 % verringert, die Höhe bleibt; Augen, Haarkappen und Gesichtstextur unverändert lesbar. Ursache des früheren Augenverlusts: Veränderung von Tiefe und Höhe des Schädels, nicht der Breite.
+
 - **Comic-Fahrer: Kinn, Nase und wildere Frisuren, Stage 0.57.0** (Flo, 10.12.2026: „go“). Alle vier Fahrer im Vergleich zum Video nachgeschärft: spitzes Kinn und kleine Nase, deutlich längere Dreadlocks, mehr und längere Stacheln beim blonden Fahrer, längerer Pony und mehr Strubbel beim schwarzhaarigen.
 
 - **Comic-Fahrer: Finger und Kleidungsdetails, Stage 0.56.0** (Flo, 10.12.2026: „los“). Hände mit vier Fingern und Daumen am Lenkrad, Ärmelbündchen, Taschen und Reißverschluss an der gelben Jacke, Taschenklappen und Nähte an der braunen Jacke, Ausschnitt und Aufdruck am grauen Shirt, Armbänder und Saum am Trägerhemd.
