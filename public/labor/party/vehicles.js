@@ -379,7 +379,7 @@ const GROUND = {};
 // Kontur für Bodenfahrzeuge: je Netz eine Rückseiten-Hülle, Breite nach Größe des Teils (Stacheln, Schrauben dünn, Karosserie kräftig).
 const HULLS = new Map(), INK_W = {};
 function inkWidth(w) { const k = Math.round(w * 2000); return INK_W[k] || (INK_W[k] = INK_N.clone()), INK_W[k].uniforms = { w: { value: k / 2000 } }, INK_W[k]; }
-function addInk(root) {
+function addInk(root, mul = 1) {
   const list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
   for (const o of list) {
     const m = o.material; if (!m || /^licht|^glas|^visier/.test(m.name) || m.transparent) continue;
@@ -388,7 +388,7 @@ function addInk(root) {
       const g = o.geometry.clone(); ['uv', 'uv2', 'color'].forEach(n => g.deleteAttribute(n)); g.computeBoundingSphere();
       h = { geo: smoothHull(g), w: Math.min(0.016, Math.max(0.005, 0.004 + g.boundingSphere.radius * 0.012)) }; HULLS.set(o.geometry, h);
     }
-    const hull = new T.Mesh(h.geo, inkWidth(h.w)); hull.castShadow = false; o.add(hull);
+    const hull = new T.Mesh(h.geo, inkWidth(h.w * mul)); hull.castShadow = false; o.add(hull);
   }
 }
 function groundMat(src, colA) {
@@ -429,7 +429,7 @@ export const groundReady = (v) => !!GROUND[v.id];
 
 export const modelsReady = Promise.all(VEH.filter(v => v.model || v.gmodel).map(v => new Promise(res => {
   if (!T.GLTFLoader || !T.BufferGeometryUtils) { console.warn('GLTFLoader fehlt, Raumfahrzeuge bleiben leer'); return res(); }
-  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'), t = ['a', 'b', 'c', 'd'].map(c => g.scene.getObjectByName('torso_' + c)).filter(Boolean); if (k && r) { k.parent.remove(k); r.parent.remove(r); t.forEach(x => { x.parent.remove(x); addInk(x); }); addInk(k); addInk(r); GROUND[v.id] = { karosse: k, rad: r, torso: t }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
+  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'), t = ['a', 'b', 'c', 'd'].map(c => g.scene.getObjectByName('torso_' + c)).filter(Boolean); if (k && r) { k.parent.remove(k); r.parent.remove(r); t.forEach(x => { x.parent.remove(x); addInk(x, 2.6); }); addInk(k); addInk(r); GROUND[v.id] = { karosse: k, rad: r, torso: t }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
     undefined, e => { console.warn('Modell nicht geladen', v.model, e); res(); });
 })));
 

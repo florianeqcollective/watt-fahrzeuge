@@ -56,9 +56,9 @@ def schraffur(out):
     """Weiße Fläche mit schwarzen Zackenstrichen wie die Falten- und Schattenschraffur der Vorlage; wird mit der Kleidungsfarbe multipliziert."""
     import random; r = random.Random(11)
     N = 1024; im = Image.new('RGB', (N, N), (255, 255, 255)); d = ImageDraw.Draw(im)
-    for _ in range(130):
-        x = r.randint(0, N); y = r.randint(0, N); ln = r.randint(40, 190); w = r.randint(6, 22); a = r.choice([-1, 1])
-        d.polygon([(x, y), (x + a * w, y + ln * 0.35), (x + a * w * 0.2, y + ln)], fill=(34, 30, 30))
+    for _ in range(260):
+        x = r.randint(0, N); y = r.randint(0, N); ln = r.randint(60, 260); w = r.randint(10, 34); a = r.choice([-1, 1])
+        d.polygon([(x, y), (x + a * w, y + ln * 0.35), (x + a * w * 0.2, y + ln)], fill=(26, 22, 22))
     for _ in range(40):
         x = r.randint(0, N); y = r.randint(0, N); d.line((x, y, x + r.randint(-60, 60), y + r.randint(30, 120)), fill=(70, 60, 56), width=4)
     im = im.filter(ImageFilter.GaussianBlur(0.6)); im.save(os.path.join(out, 'schraffur.png'))
