@@ -19,12 +19,17 @@ STYLES.lake = Object.assign({}, STYLES.forest, { bpm: 88 });
 STYLES.tulips = Object.assign({}, STYLES.forest, { bpm: 100, arp: [0, 7, 12, 16] });
 STYLES.vineyard = Object.assign({}, STYLES.forest, { bpm: 96, bass: [33, 38, 40, 33] });
 
+// Grand Prix Raumfahrt: schwebender Synth in Moll, treibender Bass
+STYLES.space = { bpm: 108, bass: [33, 36, 31, 29], arp: [0, 7, 12, 19], wave: 'sine', drum: 'soft', spacey: true, lead: [[0, 69, 4], [4, 72, 2], [6, 76, 6], [12, 74, 4], [16, 72, 4], [20, 67, 2], [22, 69, 6], [32, 76, 4], [36, 79, 2], [38, 81, 6], [44, 79, 4], [48, 76, 4], [52, 74, 2], [54, 72, 6]] };
+
 export class Music {
   constructor() { this.ac = null; this.on = false; this.want = localStorage.getItem('wf_musik') !== '0'; this.style = STYLES.city; this.speed = 0; this.step = 0; this.loop = 0; this.timer = null; }
   init() {
     if (this.ac) return; const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)();
     const comp = ac.createDynamicsCompressor(); this.master = ac.createGain(); this.master.gain.value = 0.28; this.master.connect(comp); comp.connect(ac.destination);
     this.filt = ac.createBiquadFilter(); this.filt.type = 'lowpass'; this.filt.frequency.value = 900; this.filt.Q.value = 5; this.filt.connect(this.master);
+    // Hall für die Raumstrecken: Echo mit Rückkopplung, hängt nur an Stilen mit spacey
+    this.echo = ac.createDelay(1); this.echo.delayTime.value = 0.42; const fb = ac.createGain(); fb.gain.value = 0.5; const wet = ac.createGain(); wet.gain.value = 0.55; this.echo.connect(fb); fb.connect(this.echo); this.echo.connect(wet); wet.connect(this.master);
     this.noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = this.noise.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
     // Browser erlauben Ton erst nach einer Eingabe: beim nächsten Klick oder Tastendruck fortsetzen
     const resume = () => { if (this.on) ac.resume(); }; addEventListener('pointerdown', resume); addEventListener('keydown', resume);
@@ -52,6 +57,11 @@ export class Music {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.setValueAtTime(0.1, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.15);
       o.start(t); vib.start(t); o.stop(t + len + 0.2); vib.stop(t + len + 0.2); } }
     if (S.gong && i % 128 === 0) this.gong(t);
+    if (S.spacey) {   // schwebende Fläche je Takt, Funkeln mit Echo, alle 8 Takte ein langer Schweif
+      if (s16 === 0) [12, 19, 24, 27].forEach((n, k) => this.tone('sine', hz(root + n) * (k % 2 ? 1.004 : 0.996), t, 0.05, spb * 15, this.echo));
+      if (s16 % 4 === 2) this.tone('sine', hz(root + 36 + S.arp[(i >> 2) % 4]), t, 0.035, 0.5, this.echo);
+      if (i % 128 === 96) { const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(hz(root + 48), t); o.frequency.exponentialRampToValueAtTime(hz(root + 12), t + 2.4); o.connect(g); g.connect(this.echo); this.env(g, t, 0.3, 0.05, 2.2); o.start(t); o.stop(t + 2.8); }
+    }
   }
   tick() {
     if (!this.on) return; const ac = this.ac, spb = 60 / this.style.bpm / 4; this.filt.frequency.setTargetAtTime(700 + clamp(this.speed, 0, 45) * 70, ac.currentTime, 0.3);

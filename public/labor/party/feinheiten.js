@@ -13,7 +13,9 @@ export const WEAR = {
   gleiter: { dirt: 0.4, scratch: 0.4, rust: 0 }, gipfel: { dirt: 1.6, scratch: 1.4, rust: 1.2 }, pfeil: { dirt: 0.3, scratch: 0.3, rust: 0 },
   rakete: { dirt: 1, scratch: 0.8, rust: 0.8 }, ente: { dirt: 0.8, scratch: 0.5, rust: 0 },
   // Raumfahrzeuge (0.39.0): fast neu, kaum Spuren
-  raumrenner: { dirt: 0.3, scratch: 0.3, rust: 0 }, raumlander: { dirt: 0.6, scratch: 0.6, rust: 0 }, raumjaeger: { dirt: 0.3, scratch: 0.4, rust: 0 }
+  raumrenner: { dirt: 0.3, scratch: 0.3, rust: 0 }, raumlander: { dirt: 0.6, scratch: 0.6, rust: 0 }, raumjaeger: { dirt: 0.3, scratch: 0.4, rust: 0 },
+  // Rennmaschinen des Raumfahrt-Modus (0.42.0)
+  viper: { dirt: 0.4, scratch: 0.5, rust: 0 }, hornisse: { dirt: 0.3, scratch: 0.4, rust: 0 }, diskus: { dirt: 0.3, scratch: 0.3, rust: 0 }, brecher: { dirt: 1.4, scratch: 1.2, rust: 0.4 }, komet: { dirt: 0.4, scratch: 0.4, rust: 0 }
 };
 export const wearFor = id => WEAR[id] || WEAR.wattbuggy;
 
@@ -54,7 +56,7 @@ function numberTex(n, col) {
   return new T.CanvasTexture(c);
 }
 export function addFeinheiten(rig, number, hex) {
-  const v = rig.v; if (v.model) return;   // Raumfahrzeuge bringen eigene Streifen mit
+  const v = rig.v; if (v.model || v.gmodel) return;   // Raumfahrzeuge bringen eigene Streifen mit
   const list = surfaces(rig.body); if (!list.length) return;
   const box = new T.Box3(); list.forEach(o => box.expandByObject(o));
   const g = new T.Group(); rig.chassis.add(g); rig.fein = g;

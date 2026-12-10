@@ -4,7 +4,11 @@
 export const GRANDS_PRIX = [
   { id: 'sonntag', name: 'Grand Prix der Gelassenheit', short: 'Gelassenheit', // Namen von Kevin, 08.12.2026 (vorher „Sonntagsfahrt“) wild: 1, color: '#6fd39a',
     motto: 'Einrollen, Landschaft genießen, niemand ärgert dich.',
-    tracks: ['lake', 'tulips', 'vineyard', 'forest'] }
+    tracks: ['lake', 'tulips', 'vineyard', 'forest'] },
+  // Kevin, 09.12.2026: die vier Raumstrecken als Grand Prix (vorher eigener Raumfahrt-Modus)
+  { id: 'raumfahrt', name: 'Grand Prix Raumfahrt', short: 'Raumfahrt', color: '#58c8ff',
+    motto: 'Raketenstart, Radarfalle, UFO-Alarm: vier Rennen durchs All.',
+    tracks: ['space-stadt', 'space-mond', 'space-mine', 'space-pilz'] }
 ];
 
 export const gpById = id => GRANDS_PRIX.find(g => g.id === id) || null;

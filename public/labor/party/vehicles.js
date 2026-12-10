@@ -82,11 +82,11 @@ const BASE_LIST = [
     R: 0.38, w: 0.36, x: 0.85, z: 0.95, rest: 0.52, sx: 0.55, sy: 0.15, rings: 5, ringR: 0.07, lugs: false, hover: 0,
     seat: [0, 0.26, 0.28], sc: 0.9, lean0: 0.12, pal: { a: 0xffd21f, b: 0xf3f0ff, h: 0xffd21f, s: 0x2b2a6e }, bubble: 2.2,
     rz: 1.1, plate: 0.1, tail: [0.3, 0.2], flames: [[-0.3, 0.14, 1.35], [0.3, 0.14, 1.35]] },
-  { id: 'wattbuggy', name: 'Wattbuggy', tag: 'Ausgeglichen', tal: 'Talent: keines, dafür keine Schwäche. Gut für den Einstieg.',
+  { id: 'wattbuggy', gmodel: 'wattbuggy.glb', name: 'Wattbuggy', tag: 'Ausgeglichen', tal: 'Talent: keines, dafür keine Schwäche. Gut für den Einstieg.',
     top: 1, acc: 1, hand: 1, mass: 1, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 1,
-    R: 0.52, w: 0.46, x: 1, z: 1.25, rest: 0.82, sx: 0.62, sy: 0.22, rings: 7, ringR: 0.095, lugs: false, hover: 0,
+    R: 0.52, w: 0.46, x: 1, z: 1.25, rest: 0.82, sx: 0.62, sy: 0.26, rings: 7, ringR: 0.058, lugs: false, hover: 0,
     seat: [0, 0.3, 0.6], sc: 1, lean0: 0, pal: { a: 0x12c9b5, b: 0xff2e9a, h: 0xf3f0ff, s: 0x3b2a8f }, bubble: 2.8,
-    rz: 1.55, plate: 0.1, tail: [0.55, 0.2], flames: [[-0.35, 0.26, 1.95], [0.35, 0.26, 1.95]] },
+    rz: 1.55, plate: 0.1, tail: [0.55, 0.2], flames: [[-0.55, 0.93, 1.62], [0.55, 0.93, 1.62]] },
   { id: 'gleiter', name: 'Gleiter', tag: 'Schwebend', tal: 'Talent: Bodenwellen stören kaum, sehr gute Lenkung. Sonst mittlere Werte.',
     top: 1, acc: 0.9, hand: 1.35, mass: 0.85, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1, bumpMul: 0.2,
     R: 0.3, w: 0.5, x: 1.05, z: 1.3, rest: 0.98, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.45,
@@ -125,7 +125,18 @@ export const VEH = BASE_LIST.concat([
   space('raumlander', 'Raumlander', 'koloss', { model: 'raumlander.glb', fig: 'Alien', x: 0.78, z: 0.6, rz: 1.12, plate: 0.42, tail: [0.55, 0.3],
     flames: [[-0.32, 0.2, 1.25], [0.32, 0.2, 1.25]], bubble: 2.6, pal: { a: 0xf3f2f8, b: 0xff2e9a, h: 0xff2e9a, s: 0x1b1830 } }),
   space('raumjaeger', 'Raumjäger', 'blitz', { model: 'raumjaeger.glb', fig: 'Monster', x: 1.2, z: 0.9, rz: 1.87, plate: 0.45, tail: [0.38, 0.2],
-    flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } })
+    flames: [[-0.18, 0.22, 2.0], [0.18, 0.22, 2.0]], bubble: 2.9, pal: { a: 0xf3f2f8, b: 0xff9a1f, h: 0xff9a1f, s: 0x1b1830 } }),
+  // Fünf Rennmaschinen (Stage 0.42.0), erzeugt aus labor/raumfahrzeuge-neu/funships.js. Fahrwerte vom jeweiligen Grundtyp.
+  space('viper', 'Viper', 'pfeil', { model: 'viper.glb', fig: 'Pilot', x: 0.96, z: 1.01, rz: 1.63, plate: -0.05, tail: [0.27, 0.04],
+    flames: [[0.22, -0.05, 1.64], [-0.22, -0.05, 1.64]], bubble: 2.69, pal: { a: 0xf3f2f8, b: 0xe8233a, h: 0xe8233a, s: 0x1b1830 } }),
+  space('hornisse', 'Hornisse', 'blitz', { model: 'hornisse.glb', fig: 'Pilot', x: 1.48, z: 0.99, rz: 1.75, plate: -0.08, tail: [0.15, 0],
+    flames: [[0, -0.08, 1.75]], bubble: 2.65, pal: { a: 0xf3f2f8, b: 0xffc81f, h: 0xffc81f, s: 0x1b1830 } }),
+  space('diskus', 'Diskus', 'gleiter', { model: 'diskus.glb', fig: 'Pilot', x: 1.21, z: 0.73, rz: 1.22, plate: -0.1, tail: [0.48, -0.04],
+    flames: [[0, 0.07, 0.96], [0.63, -0.13, 1.11], [-0.63, -0.13, 1.11]], bubble: 2.22, pal: { a: 0xf3f2f8, b: 0x2fd5ff, h: 0x2fd5ff, s: 0x1b1830 } }),
+  space('brecher', 'Brecher', 'koloss', { model: 'brecher.glb', fig: 'Pilot', x: 0.89, z: 0.99, rz: 1.67, plate: -0.07, tail: [0.43, 0.06],
+    flames: [[0.31, -0.07, 1.64], [-0.31, -0.07, 1.64]], bubble: 2.65, pal: { a: 0xf3f2f8, b: 0xff7a1f, h: 0xff7a1f, s: 0x1b1830 } }),
+  space('komet', 'Komet', 'wattbuggy', { model: 'komet.glb', fig: 'Pilot', x: 0.44, z: 0.78, rz: 1.44, plate: 0.01, tail: [0.16, 0.09],
+    flames: [[0, 0.01, 1.41]], bubble: 2.3, pal: { a: 0xf3f2f8, b: 0x8a5cff, h: 0x8a5cff, s: 0x1b1830 } })
 ]);
 
 // Raumfahrzeug: übernimmt Fahrwerte und Talent von einem bestehenden Typ, schwebt, Fahrer steckt im Modell.
@@ -146,7 +157,8 @@ export function buildBody(v, colA, num) {
   const add = (m, k) => inked(body, m, k);
   const P = { a: toon(colA != null ? colA : v.pal.a), b: glowy(v.pal.b, 0.35), d: M.dark, l: M.lime };
   const id = v.id;
-  if (id === 'wattbuggy') {
+  if (v.gmodel) attachGround(v, colA, body, num);
+  else if (id === 'wattbuggy') {
     add(box(1.5, 0.42, 3.1, P.a)); add(box(1.25, 0.26, 1.1, P.a, 0, -0.04, -1.95)); add(box(1.8, 0.07, 0.55, P.b, 0, -0.2, -2.3), 0.12);
     [-1, 1].forEach(s => {
       add(box(0.28, 0.3, 1.4, P.b, s * 0.92, -0.02, 0.15)); add(box(0.05, 0.55, 0.8, P.b, s * 0.5, 0.62, 1.5), 0.12);
@@ -292,6 +304,7 @@ function flameGeo() {
 export function buildWheel(v, colB) {
   const root = new T.Group(), spin = new T.Group(); root.add(spin);
   const mP = glowy(colB != null ? colB : v.pal.b, 0.35);
+  if (v.gmodel) { attachGroundWheel(v, spin); return { root, spin }; }
   if (v.model) {
     // Raumfahrzeug: Schwebe-Emitter sind im Modell, hier nur der Lichtfleck auf dem Boden
     const gl = new T.Mesh(new T.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTex, color: 0x48e8ff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false }));
@@ -361,9 +374,62 @@ function prepModel(scene, v) {
   return { parts, figPos: figRoot ? new T.Vector3().setFromMatrixPosition(figRoot.matrixWorld) : null };
 }
 
-export const modelsReady = Promise.all(VEH.filter(v => v.model).map(v => new Promise(res => {
+// ---------- Bodenfahrzeuge: GLB aus tools/blender (Knoten 'karosse' und 'rad', Z hoch gebaut, Front nach -Z im Spiel) ----------
+const GROUND = {};
+// Kontur für Bodenfahrzeuge: je Netz eine Rückseiten-Hülle, Breite nach Größe des Teils (Stacheln, Schrauben dünn, Karosserie kräftig).
+const HULLS = new Map(), INK_W = {};
+function inkWidth(w) { const k = Math.round(w * 2000); return INK_W[k] || (INK_W[k] = INK_N.clone()), INK_W[k].uniforms = { w: { value: k / 2000 } }, INK_W[k]; }
+function addInk(root, mul = 1) {
+  const list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
+  for (const o of list) {
+    const m = o.material; if (!m || /^licht|^glas|^visier/.test(m.name) || m.transparent) continue;
+    let h = HULLS.get(o.geometry);
+    if (!h) {
+      const g = o.geometry.clone(); ['uv', 'uv2', 'color'].forEach(n => g.deleteAttribute(n)); g.computeBoundingSphere();
+      h = { geo: smoothHull(g), w: Math.min(0.016, Math.max(0.005, 0.004 + g.boundingSphere.radius * 0.012)) }; HULLS.set(o.geometry, h);
+    }
+    const hull = new T.Mesh(h.geo, inkWidth(h.w * mul)); hull.castShadow = false; o.add(hull);
+  }
+}
+function groundMat(src, colA) {
+  const acc = /^akzent/.test(src.name);
+  const m = src.clone();
+  if (acc && colA != null) m.color.set(colA);
+  m.envMapIntensity = 0.6;
+  // Linien auf den Flächen: wo sich die Normale auf kleinem Raum stark ändert (Fasen, Kanten, Wülste), wird die Farbe dunkel
+  m.extensions = { derivatives: true };
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.08, 0.5, length(fwidth(normal)));\n  { float hh = clamp(1.0 - vWorldH * 0.9, 0.0, 1.0); float dn = clamp(0.5 - normal.y * 0.5, 0.0, 1.0); float dirt = clamp(hh * hh * 0.7 + dn * 0.35, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.5, 0.4) + vec3(0.05, 0.03, 0.015), dirt * 0.55); }\n'); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWorldH; varying vec3 vWorldP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWorldH = max(0.0, vWorldP.y - modelMatrix[3].y);'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWorldH; varying vec3 vWorldP;'); };
+  m.customProgramCacheKey = () => 'kantenlinie2';
+  return m;
+}
+function attachGround(v, colA, body, num) {
+  const holder = new T.Group(); holder.position.y = -v.rest; body.add(holder);
+  const fill = () => {
+    const G = GROUND[v.id]; if (!G) return;
+    const k = G.karosse.clone(true);
+    k.traverse(o => { if (o.isMesh) { o.material = groundMat(o.material, colA); o.castShadow = true; } });
+    holder.add(k);
+    if (G.torso && G.torso.length) {   // Oberkörper und Kopf des Fahrers hängen an eigenen Knoten, damit das Rig sie extra federn lassen kann; vier Comic-Fahrer, einer je Startnummer
+      const t = G.torso[(Math.abs(parseInt(num, 10) || 0)) % G.torso.length].clone(true); t.traverse(o => { if (o.isMesh) { o.material = groundMat(o.material, colA); o.castShadow = true; } });
+      t.userData.y0 = t.position.y; t.userData.kopf = t.children.find(c => /^kopf/.test(c.name)); holder.add(t); body.userData.gT = t;
+    }
+  };
+  if (GROUND[v.id]) fill(); else modelsReady.then(() => { fill(); if (body.userData.onModel) body.userData.onModel(); });
+}
+function attachGroundWheel(v, spin) {
+  const fill = () => {
+    const G = GROUND[v.id]; if (!G) return;
+    const r = G.rad.clone(true); r.position.set(0, 0, 0);
+    r.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    spin.add(r);
+  };
+  if (GROUND[v.id]) fill(); else modelsReady.then(fill);
+}
+export const groundReady = (v) => !!GROUND[v.id];
+
+export const modelsReady = Promise.all(VEH.filter(v => v.model || v.gmodel).map(v => new Promise(res => {
   if (!T.GLTFLoader || !T.BufferGeometryUtils) { console.warn('GLTFLoader fehlt, Raumfahrzeuge bleiben leer'); return res(); }
-  new T.GLTFLoader().load(MODEL_DIR + v.model, g => { try { MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
+  new T.GLTFLoader().load(MODEL_DIR + (v.model || v.gmodel), g => { try { if (v.gmodel) { const k = g.scene.getObjectByName('karosse'), r = g.scene.getObjectByName('rad'), t = ['a', 'b', 'c', 'd'].map(c => g.scene.getObjectByName('torso_' + c)).filter(Boolean); if (k && r) { k.parent.remove(k); r.parent.remove(r); t.forEach(x => { x.parent.remove(x); addInk(x, 2.6); }); addInk(k); addInk(r); GROUND[v.id] = { karosse: k, rad: r, torso: t }; } } else MODELS[v.id] = prepModel(g.scene, v); } catch (e) { console.warn('Modell', v.model, e); } res(); },
     undefined, e => { console.warn('Modell nicht geladen', v.model, e); res(); });
 })));
 

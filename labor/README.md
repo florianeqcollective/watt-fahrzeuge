@@ -50,3 +50,10 @@ Ordner: [`public/labor/gegenwind/`](../public/labor/gegenwind/), lokal unter `/l
 
 ## Grand Prix (Streckenplan, Entwurf)
 Ordner: [`public/labor/grand-prix-entwurf/`](../public/labor/grand-prix-entwurf/), lokal unter `/labor/grand-prix-entwurf/`, **nicht auf der Stage verlinkt** (Wunsch Kevin, 08.12.2026, Idee I-10 der [Ideenkiste](../docs/req42/05-ideenkiste.md)). Übersichtsseite ohne 3D: vier Serien zu je vier Strecken von friedlich bis wild, mit Motto, Mechaniken, Skizze von Grundriss und Höhenprofil (nur Platzhalter, aus Zufallswerten erzeugt), Vorgehen und offenen Fragen. Geprüft im Browser-Fenster der App: Darstellung, keine Konsolenfehler.
+
+## Grand Prix Raumfahrt (Stage, seit 0.43.0)
+
+Die vier Raumstrecken sind normale Strecken des Party-Prototyps und bilden den Grand Prix Raumfahrt (Streckenwahl). Den eigenen Raumfahrt-Modus aus 0.42.0 gibt es nicht mehr.
+- Code: `public/labor/party/space-track.js` (Anschluss ans Spiel, Besonderheiten), `space-world.js` (Welten), `space-ships.js` (Polizeifahrzeug).
+- Fahrzeuge: die des Spiels; darunter die fünf Rennmaschinen Viper, Hornisse, Diskus, Brecher, Komet (Quelle und Export: [`public/labor/raumfahrzeuge-neu/`](../public/labor/raumfahrzeuge-neu/)).
+- Nur im Solo-Rennen: Raketenstart, Section-Control mit Polizei, Boost-Streifen, UFO-Jagd (Mondbasis). Alle Zahlen sind Vorschläge und nicht ausbalanciert.

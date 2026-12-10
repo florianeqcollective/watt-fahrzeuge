@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ENGINES, engineFor, peakCad, curveAt, etaAt, ETA_FLOOR, SHIFT_UP_MAX, SHIFT_DOWN_MAX } from '../public/labor/party/engine.js';
+import { ENGINES, engineFor, peakCad, curveAt, etaAt, ETA_FLOOR, SHIFT_UP_MAX, SHIFT_DOWN_MAX, EASY } from '../public/labor/party/engine.js';
 
 describe('Motorkennlinie (Stage 0.19.0)', () => {
   const e = ENGINES.wattbuggy;
@@ -26,7 +26,7 @@ describe('Motorkennlinie (Stage 0.19.0)', () => {
     const t = curveAt(e, e.peak + 30, 0, { calm: 10, calmK: 1 }), b = curveAt(e, e.peak + 30, 0, null); expect(t.eta).toBeGreaterThan(b.eta); expect(t.floor).toBeGreaterThan(b.floor);
   });
   it('jedes Fahrzeug hat eine Kennlinie, unbekannte fallen auf den Wattbuggy zurück', () => {
-    ['koloss', 'blitz', 'wattbuggy', 'gleiter', 'gipfel', 'pfeil', 'rakete', 'ente', 'raumrenner', 'raumlander', 'raumjaeger'].forEach(id => { const g = engineFor(id); expect(g.peak).toBeGreaterThan(60); expect(g.peak).toBeLessThan(110); expect(g.w).toBeGreaterThan(10); });
+    ['koloss', 'blitz', 'wattbuggy', 'gleiter', 'gipfel', 'pfeil', 'rakete', 'ente', 'raumrenner', 'raumlander', 'raumjaeger', 'viper', 'hornisse', 'diskus', 'brecher', 'komet'].forEach(id => { const g = engineFor(id); expect(g.peak).toBeGreaterThan(60); expect(g.peak).toBeLessThan(110); expect(g.w).toBeGreaterThan(10); });
     expect(engineFor('gibtsnicht')).toBe(ENGINES.wattbuggy);
   });
 });
@@ -43,4 +43,21 @@ describe('Kennlinie als Fahrzeug-Talent (Stage 0.20.0)', () => {
     expect(off('gleiter')).toBeGreaterThan(off('wattbuggy')); expect(off('pfeil')).toBeLessThan(off('wattbuggy'));
   });
   it('jedes Fahrzeug erklärt sein Talent in einem Satz', () => { Object.values(ENGINES).forEach(g => expect(g.tal.length).toBeGreaterThan(20)); });
+});
+
+describe('Leichte Kennlinie im Grand Prix Raumfahrt (Stage 0.44.0)', () => {
+  const e = ENGINES.wattbuggy;
+  it('ohne easy bleibt alles wie bisher', () => { expect(curveAt(e, e.peak + 10).eta).toBeLessThan(1); expect(peakCad(e, 0.05)).toBeCloseTo(e.peak + 10, 5); });
+  it('rund um den besten Punkt zählt ein Bereich voll, auch am Berg ohne Hochdrehen', () => {
+    const pk = peakCad(e, 0, true);
+    expect(curveAt(e, pk + EASY.plateau, 0, null, true).eta).toBeCloseTo(1, 5); expect(curveAt(e, pk - EASY.plateau, 0, null, true).eta).toBeCloseTo(1, 5);
+    expect(curveAt(e, pk, 0.06, null, true).eta).toBeCloseTo(1, 5);
+    expect(curveAt(e, pk - 30, 0, null, true).eta).toBeLessThan(0.93);                                 // weit daneben geht weiter Leistung verloren
+  });
+  it('übliche Trittfrequenz bei 70 bis 80 % FTP (80 bis 92 rpm) liegt bei jedem Fahrzeug im oder nah am Idealbereich', () => {
+    Object.values(ENGINES).forEach(g => [80, 86, 92].forEach(c => expect(curveAt(g, c, 0, null, true).eta).toBeGreaterThan(0.98)));
+  });
+  it('der beste Punkt wandert am Berg höchstens um EASY.up, bergab um EASY.down', () => {
+    expect(peakCad(e, 0.2, true) - peakCad(e, 0, true)).toBe(EASY.up); expect(peakCad(e, 0, true) - peakCad(e, -0.2, true)).toBe(EASY.down);
+  });
 });

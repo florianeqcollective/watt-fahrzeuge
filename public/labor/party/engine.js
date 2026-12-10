@@ -30,22 +30,33 @@ export const ENGINES = {
 };
 // Raumfahrzeuge (Stage 0.39.0) fahren mit der Kennlinie ihres Grundtyps
 ENGINES.raumrenner = ENGINES.pfeil; ENGINES.raumlander = ENGINES.koloss; ENGINES.raumjaeger = ENGINES.blitz;
+// Rennmaschinen des Raumfahrt-Modus (Stage 0.42.0)
+ENGINES.viper = ENGINES.pfeil; ENGINES.hornisse = ENGINES.blitz; ENGINES.diskus = ENGINES.gleiter; ENGINES.brecher = ENGINES.koloss; ENGINES.komet = ENGINES.wattbuggy;
 export const engineFor = id => ENGINES[id] || ENGINES.wattbuggy;
 
-// Beste Drehzahl bei Steigung g (Anteil, 0,06 = 6 %)
-export const peakCad = (eng, g = 0) => eng.peak + clamp(g * 100 * SHIFT_UP * (eng.shift || 1), -SHIFT_DOWN_MAX, SHIFT_UP_MAX);
+// Leichte Kennlinie (seit 0.44.0, vorerst nur im Grand Prix Raumfahrt; Kevin, 09.12.2026 nach seinem Test auf dem Trainer: „es muss einfacher
+// werden, den idealbereich der motorkennlinie zu erreichen“, Ziel: mit 70 bis 80 % der FTP im Idealbereich fahren). Die anderen Strecken bleiben,
+// bis Flo Bescheid weiß. Der beste Punkt ist ein Bereich (plateau), liegt näher an der üblichen Trittfrequenz (mid), wandert am Berg nur halb so weit,
+// das Fenster ist breiter. Zahlen sind Vorschläge von Claude.
+export const EASY = { plateau: 6, mid: 86, pull: 0.5, shift: 0.5, up: 8, down: 5, widen: 1.35 };
+
+// Beste Drehzahl bei Steigung g (Anteil, 0,06 = 6 %). easy: leichte Kennlinie (siehe EASY)
+export const peakCad = (eng, g = 0, easy = false) => easy
+  ? EASY.mid + (eng.peak - EASY.mid) * EASY.pull + clamp(g * 100 * SHIFT_UP * EASY.shift * (eng.shift || 1), -EASY.down, EASY.up)
+  : eng.peak + clamp(g * 100 * SHIFT_UP * (eng.shift || 1), -SHIFT_DOWN_MAX, SHIFT_UP_MAX);
 
 // Liefert die Kennlinie im Moment: peak (beste Drehzahl), w, gain (Zuschlag am besten Punkt), floor und eta für die Drehzahl cad.
 // fx: Effekte des Fahrers ({ boost, boostK, calm, calmK }), darf fehlen.
-export function curveAt(eng, cad, g = 0, fx = null) {
-  let peak = peakCad(eng, g), w = eng.w, gain = eng.top || 0, floor = ETA_FLOOR;
+export function curveAt(eng, cad, g = 0, fx = null, easy = false) {
+  let peak = peakCad(eng, g, easy), w = eng.w * (easy ? EASY.widen : 1), gain = eng.top || 0, floor = ETA_FLOOR;
   if (fx && fx.boost > 0) { const k = fx.boostK || 1; gain += NITRO_GAIN * Math.min(1.4, k); peak -= NITRO_SHIFT * Math.min(1.4, k); w *= 1 + NITRO_WIDEN * Math.min(1.4, k); }
   if (fx && fx.calm > 0) { const k = fx.calmK || 1; w *= 1 + TURBO_WIDEN * Math.min(1.4, k) / 1.4; floor = ETA_FLOOR_TURBO; }
-  return { peak, w, gain, floor, eta: etaAt({ peak, w, gain, floor }, cad) };
+  const plateau = easy ? EASY.plateau : 0;
+  return { peak, w, gain, floor, plateau, eta: etaAt({ peak, w, gain, floor, plateau }, cad) };
 }
 // Wirkungsgrad bei Drehzahl cad. Im Leerlauf (kaum Drehzahl) zählt nichts: 1.
 export function etaAt(c, cad) {
   if (!(cad > 20)) return 1;
-  const d = (cad - c.peak) / c.w;
+  const d = Math.max(0, Math.abs(cad - c.peak) - (c.plateau || 0)) / c.w;   // plateau: so viele rpm um den besten Punkt zählen voll
   return c.floor + (1 + c.gain - c.floor) * Math.exp(-d * d);
 }

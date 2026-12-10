@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Fünf Raumfahrzeuge (GLB)</title>
+<style>html,body{margin:0;height:100%;background:#0b0d14;color:#fff;font:14px "Segoe UI",system-ui}canvas{display:block}#t{position:fixed;left:16px;top:12px;opacity:.9;font-size:18px}</style></head>
+<body><div id="t">Fünf Raumfahrzeuge als GLB · Nase zeigt nach +z · Sternpfeil, Mantagleiter, Falkenjäger, Titanfrachter, Deltasegler</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+const T = THREE, r = new T.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); document.body.appendChild(r.domElement);
+const sc = new T.Scene(), cam = new T.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200); cam.position.set(0, 10, 40); cam.lookAt(0, 0.4, 0);
+sc.add(new T.HemisphereLight(0xcfe4ff, 0x30304a, 1.0)); const dl = new T.DirectionalLight(0xffffff, 1.2); dl.position.set(4, 8, 6); sc.add(dl);
+const grid = new T.GridHelper(40, 40, 0x334466, 0x1a2233); sc.add(grid);
+const items = [], QS = new URLSearchParams(location.search), ONE = QS.has('i') ? +QS.get('i') : -1;
+if (ONE >= 0) { cam.fov = 26; cam.updateProjectionMatrix(); cam.position.set(7.5, 4.2, 9.5); cam.lookAt(0, 0.7, 0); sc.background = new T.Color(0x151a26); const d2 = new T.DirectionalLight(0x9fc8ff, 0.7); d2.position.set(-6, 3, -4); sc.add(d2); }
+fetch('fahrzeuge.json').then(q => q.json()).then(list => list.forEach((v, i) => (ONE < 0 || ONE === i) && new T.GLTFLoader().load('../party/models/' + v.model, g => {
+  const o = g.scene; o.position.set(ONE < 0 ? (i - 2) * 5.6 : 0, 0, 0); o.scale.setScalar(1.35); sc.add(o); items.push(o);
+  if (ONE >= 0) { o.rotation.y = QS.has('a') ? +QS.get('a') : 0; document.getElementById('t').textContent = v.name + ' · Fahrwerte und Kennlinie wie ' + v.base; }
+  // wie im Spiel: Akzent in der Spielerfarbe, Lichter leuchten
+  o.traverse(m => { if (!m.isMesh) return; const M = m.material; if (!M.userData.fix) { M.userData.fix = 1; M.color.convertLinearToSRGB(); M.emissive.convertLinearToSRGB(); } if (/^akzent/.test(M.name)) M.color.setHex(v.pal.b); });
+  window.__n = (window.__n || 0) + 1;
+})));
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
+(function tick(t) { if (ONE < 0) items.forEach(o => { o.rotation.y = t * 0.0005; }); r.render(sc, cam); requestAnimationFrame(tick); })(0);
+</script></body></html>

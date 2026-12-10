@@ -27,8 +27,8 @@ export class Rig {
       const c = { x: q[0] * v.x, z: q[1] * v.z, front: q[1] < 0, gh: 0, vgh: 0 };
       const w = buildWheel(v); c.root = w.root; c.spin = w.spin; c.glow = w.root.userData.hover;
       this.hw.add(c.root);
-      c.arm = cylG(0.05, M.dark); c.rod = cylG(0.035, M.lime); if (!v.custom) this.hw.add(c.arm); if (v.rings > 0) this.hw.add(c.rod); if (v.custom) c.root.visible = false;
-      c.rings = []; for (let k = 0; k < v.rings; k++) { const r = new T.Mesh(new T.TorusGeometry(v.ringR, v.ringR * 0.3, 6, 12), glowy(v.pal.b, 0.35)); this.hw.add(r); c.rings.push(r); }
+      c.arm = cylG(0.05, M.dark); c.rod = cylG(0.035, v.gmodel ? M.steel : M.lime); if (!v.custom) this.hw.add(c.arm); if (v.rings > 0) this.hw.add(c.rod); if (v.custom) c.root.visible = false;
+      c.rings = []; for (let k = 0; k < v.rings; k++) { const r = new T.Mesh(new T.TorusGeometry(v.ringR, v.ringR * 0.3, 6, 12), v.gmodel ? toon(0xb02a1c) : glowy(v.pal.b, 0.35)); this.hw.add(r); c.rings.push(r); }
       this.C.push(c);
     });
     // Fahrer
@@ -62,7 +62,7 @@ export class Rig {
     this.lever.position.set(seat[0] + 0.58 * sc, seat[1] - 0.04 * sc, seat[2] - 0.15 * sc); this.lever.scale.setScalar(sc);
     this.leverTop = V(this.lever.position.x, this.lever.position.y + 0.32 * sc, this.lever.position.z);
     // Raumfahrzeug: Fahrer und Lenkrad stecken im Modell, eigene Figur und Aufhängung ausblenden
-    if (v.model) { this.driver.visible = false; this.wheelG.visible = false; this.lever.visible = false; this.C.forEach(c => { c.arm.visible = false; }); }
+    if (v.model || v.gmodel) { this.driver.visible = false; this.wheelG.visible = false; this.lever.visible = false; if (v.model) this.C.forEach(c => { c.arm.visible = false; }); }
     // Effekte
     this.shadow = new T.Mesh(new T.PlaneGeometry(3.4, 5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
     this.shadow.position.y = 0.04; this.shadow.scale.set(v.x * 1.05, 1, v.z / 1.25); this.root.add(this.shadow);
@@ -82,8 +82,8 @@ export class Rig {
     this.bumpAt = null;
     addDetails(this);   // Motor, Auspuff, Tanks, Bügel, Profil, Funken (details.js)
     addTeile(this);   // viele weitere Bauteile (teile.js)
-    skinShared(); if (!v.custom) texturize(this.body, 1.3, paintTex(wearFor(v.id))); addFeinheiten(this, opts.number, opts.color); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
-    if (v.model) this.body.userData.onModel = () => gloss(this.body);   // Raumfahrzeug: Modell kommt evtl. erst nach dem Laden
+    skinShared(); if (!v.custom && !v.gmodel) texturize(this.body, 1.3, paintTex(wearFor(v.id))); addFeinheiten(this, opts.number, opts.color); if (this.det && this.det.g) texturize(this.det.g, 1.3); gloss(this.body); if (this.det && this.det.g) gloss(this.det.g); gloss(this.driver); gloss(this.hw, true);   // Texturen (textures.js)
+    if (v.model || v.gmodel) this.body.userData.onModel = () => gloss(this.body);   // Raumfahrzeug: Modell kommt evtl. erst nach dem Laden
     if (v.hover === 0) this.C.forEach(c => tireSkin(c.spin, v.R, v.w));
   }
   shift() { this.shiftT = 0; }
@@ -130,7 +130,7 @@ export class Rig {
     // Effekte
     // Raumfahrzeuge: Düsen zeigen auch beim normalen Beschleunigen Feuer (Kevin, 08.12.2026), beim Boost am stärksten
     if (v.model) this.accLvl = (this.accLvl || 0) + (clamp((st.ax - 0.15) / 1.5, 0, 1) - (this.accLvl || 0)) * Math.min(1, dt * 6);
-    const fl = v.model ? Math.max(this.boostLvl, (this.accLvl || 0) * 0.85) : this.boostLvl;
+    const fl = (v.model || v.gmodel) ? Math.max(this.boostLvl, (this.accLvl || 0) * 0.85) : this.boostLvl;
     this.flames.forEach((f, i) => { f.visible = fl > 0.05; const l = fl * (1.2 + 0.5 * Math.random() + 0.3 * Math.sin(this.t * 60 + i)); const n = f.userData.len || 2, wd = f.userData.big ? 0.8 + 0.2 * fl : 1; f.scale.set(wd, wd, Math.max(0.01, l * n)); f.position.z = f.userData.z0 + l * n / 2; });
     this.bubble.visible = !!st.shield;
     if (st.shield) this.bubble.material.opacity = 0.12 + 0.08 * Math.sin(this.t * 6) + ((st.shieldT || 9) < 3 ? 0.1 * Math.sin(this.t * 20) : 0);
@@ -167,6 +167,8 @@ export class Rig {
       link(a.up, sh, el); link(a.fo, el, hand); a.el.position.copy(el); a.hand.position.copy(hand);
     }
     // Figur im Raumfahrzeug neigt sich mit (Modell ist um 180° gedreht, daher Vorzeichen)
+    const gT = this.body.userData.gT;   // Fahrer aus Blender: Oberkörper und Kopf federn mit denselben Federn wie die Figur
+    if (gT) { gT.rotation.set((tx2 - lean0) * 0.7, ty2 * 0.8, tz2 * 0.7); gT.position.y = gT.userData.y0 + bb * 0.8; const gk = gT.userData.kopf; if (gk) gk.rotation.set(this.head.rotation.x * 0.8, this.head.rotation.y * 0.8, this.head.rotation.z * 0.8); }
     const fig = this.body.userData.fig;
     if (fig) fig.rotation.set(-(tx2 - lean0) * 0.5, ty2 * 1.4, -tz2 * 0.8);
   }

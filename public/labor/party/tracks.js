@@ -8,9 +8,10 @@ import { addSprintFinish } from './sprint-finish.js';
 import { tulipScenery, tulipHeights } from './scenery-tulpen.js';
 import { vineScenery, vineHeights } from './scenery-wein.js';
 import { forestAddon } from './scenery-wald.js';
+import { desertScenery, desertHeights } from './scenery-wueste.js';
 const ADDONS = { forest: forestAddon }; // Zusätze zu Strecken ohne eigene Landschaftsdatei
 import { lakeScenery, lakeHeights } from './scenery-see.js';
-const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery, lake: lakeScenery, tulips: tulipScenery, vineyard: vineScenery };
+const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery, lake: lakeScenery, tulips: tulipScenery, vineyard: vineScenery, desert: desertScenery };
 const T = THREE;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -21,10 +22,11 @@ function ctex(w, h, fn, rx, ry) {
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (rx) t.repeat.set(rx, ry || rx); return t;
 }
 
+import { SPACE_DEFS, buildSpaceTrack } from './space-track.js';
 export const TRACKS = [
-  { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Lange Runde: Boulevard, Schikane, Haarnadel, Hochhaus-Schlucht und Hügel (bis 6 % Steigung).', scale: 1.45, road: 7, defaultNight: true, lapRef: 132, elev: { a: [9, 5, 3.2, 1.6, 1.0], ph: [0.6, 2.1, 4.0, 1.2, 5.1], g: 0.06 },
+  { id: 'city', name: 'Neon-Stadt', biome: 'city', blurb: 'Lange Runde: Boulevard, Schikane, Haarnadel, Hochhaus-Schlucht und Hügel (bis 6 % Steigung).', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132, elev: { a: [9, 5, 3.2, 1.6, 1.0], ph: [0.6, 2.1, 4.0, 1.2, 5.1], g: 0.06 },
     ctrl: [[0, 0], [70, -8], [150, -30], [215, -80], [250, -150], [310, -175], [370, -140], [380, -70], [335, -20], [345, 50], [400, 100], [395, 175], [330, 215], [255, 195], [215, 140], [150, 120], [105, 165], [110, 235], [60, 280], [-20, 270], [-60, 215], [-40, 150], [-95, 115], [-160, 140], [-215, 110], [-205, 40], [-150, 5], [-165, -60], [-110, -105], [-55, -80], [-30, -35]] },
-  { id: 'forest', name: 'Märchenwald', biome: 'forest', calmKind: 'easy', marks: { calm0: 19, calm1: 22 }, blurb: 'Lange Runde: Serpentinen, enge Waldstücke und echte Anstiege (bis 10 %). Höhepunkt: die Glühwürmchen-Lichtung. Wer dort ganz locker rollt, bekommt Rückenwind für den Schluss.', scale: 1.5, road: 7.5, defaultNight: false, lapRef: 132, elev: { a: [20, 8, 4.5, 2.2, 1.2], ph: [1.9, 0.4, 3.1, 5.0, 2.2], g: 0.10 },
+  { id: 'forest', name: 'Märchenwald', biome: 'forest', calmKind: 'easy', marks: { calm0: 19, calm1: 22 }, blurb: 'Lange Runde: Serpentinen, enge Waldstücke und echte Anstiege (bis 10 %). Höhepunkt: die Glühwürmchen-Lichtung. Wer dort ganz locker rollt, bekommt Rückenwind für den Schluss.', lapLen: 3150, road: 7.5, defaultNight: false, lapRef: 132, elev: { a: [20, 8, 4.5, 2.2, 1.2], ph: [1.9, 0.4, 3.1, 5.0, 2.2], g: 0.10 },
     ctrl: [[0, 0], [80, 15], [160, 0], [230, -50], [300, -60], [350, -120], [330, -190], [260, -215], [230, -280], [270, -350], [200, -400], [120, -380], [90, -320], [30, -300], [-30, -330], [-100, -300], [-120, -230], [-60, -190], [-100, -140], [-180, -150], [-250, -100], [-240, -30], [-170, 10], [-190, 80], [-130, 130], [-60, 100], [-30, 50]] },
   // Frei nach dem Yas-Marina-Circuit (Labor-Entwurf strecken-yas), nicht maßstabsgetreu, auf 3,15 km skaliert. marks: Kontrollpunkte der markanten Stellen.
   { id: 'yas', name: 'Yas Marina', biome: 'yas', blurb: 'Abendrennen am Golf: lange Gerade neben der Achterbahn, Haarnadel, Hafenschleife unter dem Hotel mit Leuchtgitter, Meer und Jachten. Fast flach.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132, gegenwind: true, // Gegenwind-Challenges und Sturm (Idee I-08, Kevin 07.12.2026)
@@ -46,10 +48,16 @@ export const TRACKS = [
     heights: tulipHeights, marks: { calm0: 6, calm1: 10 }, gracht: [22, -60, 270], mill: [110, -310],
     ctrl: [[0, 0], [120, 0], [240, -5], [330, -30], [365, -100], [350, -190], [300, -240], [210, -255], [110, -262], [10, -255], [-70, -228], [-125, -180], [-110, -120], [-170, -70], [-150, 10], [-85, 32], [-35, 14]] },
   // Neu (Kevin, 08.12.2026): Weindorf am Fluss, fünf Kehren durch die Reben, Höhenweg, Abfahrt. river: [z, halbe Breite], cps: Kehren für die Weinlese.
+  // Neu (Flo, 09.12.2026, nach seinem Wüsten-Video): Staubpiste durch rote Tafelberge, Strommasten, Wracks, tiefe Sonne.
+  { id: 'desert', name: 'Staubpiste', biome: 'desert', country: true, lapLen: 3150, road: 8, lapRef: 135, blurb: 'Staubpiste durch rote Tafelberge: Strommasten, Wracks am Rand, Dornbüsche, tiefe warme Sonne und aufgewirbelter Staub. Lang, schnell, weit.',
+    heights: desertHeights, hill: [-80, -120, 150, 6], maxGrade: 0.04,
+    ctrl: [[0, 0], [130, 12], [250, -15], [345, -85], [350, -190], [285, -265], [180, -295], [75, -250], [-20, -295], [-125, -265], [-195, -185], [-155, -100], [-215, -30], [-150, 45], [-65, 30]] },
   { id: 'vineyard', name: 'Weinlese-Kehren', biome: 'vineyard', country: true, quiet: true, calmKind: 'climb', blurb: 'Weindorf am Fluss mit Fest am Ziel, fünf Kehren durch die Reben hinauf, Höhenweg mit Blick ins Tal. Höhepunkt: die Weinlese. Wer die Kehren ruhig hinauffährt, bekommt von jedem Winzer eine Traube und oben Rückenwind. Bis 6 %.', lapLen: 3150, road: 6, defaultNight: false, lapRef: 132, gp: 'sonntag',
     heights: vineHeights, hill: [360, -330, 130, 60], maxGrade: 0.06, river: [48, 16], marks: { calm0: 3, calm1: 10, cps: [5, 6, 7, 8, 9] },
     ctrl: [[0, 0], [140, 5], [260, -10], [330, -60], [300, -120], [385, -150], [305, -190], [390, -225], [310, -265], [395, -300], [340, -350], [230, -365], [120, -335], [20, -355], [-80, -300], [-150, -230], [-120, -150], [-170, -80], [-110, -20]] }
 ];
+// Grand Prix Raumfahrt (Kevin, 09.12.2026): vier Raumstrecken, hinten angehängt, damit die Nummern der anderen Strecken bleiben
+TRACKS.push(...SPACE_DEFS);
 // Strecken mit lapLen: Maßstab so, dass eine Runde diese Länge hat
 TRACKS.forEach(d => { if (d.lapLen) d.scale = d.lapLen / new T.CatmullRomCurve3(d.ctrl.map(p => V(p[0], 0, p[1])), true, 'catmullrom', 0.5).getLength(); });
 
@@ -62,6 +70,7 @@ function instanced(geo, mat, mats, colors, ink) {
 }
 
 export function buildTrack(def) {
+  if (def.space != null) return buildSpaceTrack(def);   // Grand Prix Raumfahrt: eigene Welt (space-track.js)
   const ROAD = def.road, group = new T.Group();
   const pts = def.ctrl.map(p => V(p[0] * def.scale, 0, p[1] * def.scale));
   const curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
@@ -111,11 +120,14 @@ export function buildTrack(def) {
   const dsd = { side: T.DoubleSide };
   const basics = []; // Materialien, die nachts abgedunkelt werden
   const basic = (o) => { const m = new T.MeshBasicMaterial(Object.assign({}, o, dsd)); basics.push(m); return m; };
-  const forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai', country = !!def.country, rural = forest || country;
+  const desert = def.biome === 'desert', forest = def.biome === 'forest', yas = def.biome === 'yas', sha = def.biome === 'shanghai', country = !!def.country, rural = forest || country;
   const GRASS = { lake: '#dfe6d2', tulips: '#6a9a48', vineyard: '#8a8a4a' }[def.biome] || '#5a9a40';
 
   // Straße, Randstreifen
-  const roadTex = country
+  const roadTex = desert
+    ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#5e4030'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1100; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(200,150,105,.1)' : 'rgba(30,14,7,.26)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(25,12,6,.5)'; x.fillRect(Math.random() * w, Math.random() * h, 1, 4 + Math.random() * 10); }
+      x.fillStyle = 'rgba(30,14,8,.45)'; x.fillRect(w * 0.2, 0, w * 0.13, h); x.fillRect(w * 0.67, 0, w * 0.13, h); x.fillStyle = 'rgba(190,140,95,.2)'; x.fillRect(w * 0.45, 0, w * 0.1, h); })
+    : country
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = '#5c5a5e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.12)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
       x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(w * 0.22, 0, w * 0.12, h); x.fillRect(w * 0.66, 0, w * 0.12, h); x.fillStyle = '#f4f2ea'; x.fillRect(5, 0, 3, h); x.fillRect(w - 8, 0, 3, h); x.fillRect(w / 2 - 2, 0, 4, h * 0.4); })
     : (yas || sha)
@@ -127,7 +139,8 @@ export function buildTrack(def) {
       x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 2, 0, 4, h * 0.45); })
     : ctex(128, 128, (x, w, h) => { x.fillStyle = '#262244'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = '#2fd5ff'; x.fillRect(4, 0, 4, h); x.fillRect(w - 8, 0, 4, h); x.fillStyle = '#ffe9a8'; x.fillRect(w / 2 - 3, 0, 6, h * 0.55); });
-  const curbTex = country // Bankett: Schotter mit Grasflecken
+  const curbTex = desert ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#3e2c20'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const r = 1 + Math.random() * 3; x.fillStyle = ['#4a3628', '#2e2018', '#5a4232', '#241610'][i % 4]; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, r, r * 0.7, 0, 0, 7); x.fill(); } })
+    : country // Bankett: Schotter mit Grasflecken
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#9b927c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(60,50,40,.35)' : 'rgba(230,220,200,.35)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 18; i++) { x.fillStyle = 'rgba(80,120,50,.7)'; x.fillRect(w * 0.6 + Math.random() * w * 0.4, Math.random() * h, 3, 4); } })
     : (yas || sha)
     ? ctex(32, 64, (x, w, h) => { x.fillStyle = '#f6efe6'; x.fillRect(0, 0, w, h); x.fillStyle = yas ? '#e8233a' : '#ff2e9a'; x.fillRect(0, 0, w, h / 2); })
@@ -139,7 +152,11 @@ export function buildTrack(def) {
   ribbon(ROAD, ROAD + 1.1, 0.05, 2, surf({ map: curbTex }));
   ribbon(-ROAD - 1.1, -ROAD, 0.05, 2, surf({ map: curbTex }));
   // Boden
-  const groundTex = country
+  const groundTex = desert
+    ? ctex(256, 256, (x, w, h) => { x.fillStyle = '#80583a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(235,175,115,.18)' : 'rgba(55,25,12,.3)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
+      for (let i = 0; i < 160; i++) { const px = Math.random() * w, py = Math.random() * h, r = 1.5 + Math.random() * 3.5; x.fillStyle = 'rgba(30,14,8,.4)'; x.beginPath(); x.ellipse(px + 1, py + 1, r, r * .7, 0, 0, 7); x.fill(); x.fillStyle = ['#8a5a3c', '#b8845a', '#6a4430', '#a07050'][i % 4]; x.beginPath(); x.ellipse(px, py, r, r * .7, 0, 0, 7); x.fill(); }
+      for (let i = 0; i < 14; i++) { x.strokeStyle = 'rgba(25,10,5,.5)'; x.lineWidth = 1; x.beginPath(); let cx = Math.random() * w, cy = Math.random() * h; x.moveTo(cx, cy); for (let j = 0; j < 6; j++) { cx += (Math.random() - 0.5) * 24; cy += (Math.random() - 0.5) * 24; x.lineTo(cx, cy); } x.stroke(); } }, 1800 / 14, 1800 / 14)
+    : country
     ? ctex(128, 128, (x, w, h) => { x.fillStyle = GRASS; x.fillRect(0, 0, w, h); for (let i = 0; i < 220; i++) { x.fillStyle = Math.random() < .5 ? 'rgba(255,255,200,.10)' : 'rgba(20,50,10,.14)'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, 7); x.fill(); }
       for (let i = 0; i < 10; i++) { x.fillStyle = ['#ffe36a', '#ffffff', '#ff9ad2'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 1800 / 12, 1800 / 12)
     : yas
@@ -334,5 +351,5 @@ export function buildTrack(def) {
   if (!country) addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def }); // Landstraßen der Sonntagsfahrt bringen ihre eigenen Details mit
   if (SPRINT) addSprintFinish(group, at, SPRINT, ROAD); // Ziellinie für den Sprint gegen die Achterbahn
   return { def, group, skyDome, stars, weather: land && land.weather, fixedNight: land ? land.fixedNight : undefined, sunPhase: land ? land.sunPhase : undefined, // Landschaft kann Wetter und feste Tageszeit vorgeben (Schwanensee-Varianten)
-    jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+    jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, look: (land && land.look) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

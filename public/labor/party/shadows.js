@@ -23,4 +23,6 @@ export function isReceiver(mesh) {
 }
 export function markReceivers(group) { group.traverse(o => { if (isReceiver(o)) o.receiveShadow = true; }); }
 export function markCasters(root) { root.traverse(o => { if (o.isMesh && o.material && o.material.type !== 'MeshBasicMaterial' && !o.material.transparent) o.castShadow = true; }); }
+export const SUN_DEFAULT = SUN_OFFSET.clone();
+export function setSunOffset(a) { SUN_OFFSET.copy(a ? new T.Vector3(a[0], a[1], a[2]) : SUN_DEFAULT); }
 export function followSun(sun, pos) { sun.target.position.copy(pos); sun.position.copy(pos).add(SUN_OFFSET); sun.target.updateMatrixWorld(); }
