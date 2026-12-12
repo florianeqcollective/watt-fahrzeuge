@@ -143,7 +143,7 @@ export function yasScenery(env) {
   const groundMod = (x, z, h) => { const wd = waterDepth(x, z) * sstep(RUN + 10, RUN + 26, dist2Track(x, z)); return wd > 0 ? Math.min(h, -0.3 + (SEABED + 0.3) * sstep(0, 14, wd)) : h; };
   const placed = [];
   const free = (x, z, r) => { if (waterDepth(x, z) > -r) return false; if (dist2Track(x, z) < RUN + 6 + r) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 3) return false; return true; };
-  let sky, sunG, water, gridMat, coaster, yachtsMoving = [], trainLead = null;
+  let sky, sunG, water, gridMat, coaster, yachtsMoving = [], trainLead = null, plusData = null;
 
   function build(groundH) {
     sky = K.skyDome([[0, '#3a7ad8'], [0.4, '#8ec4f0'], [0.5, '#f0e2c0'], [0.52, '#c8a878'], [1, '#8a6a48']],
@@ -235,8 +235,8 @@ export function yasScenery(env) {
       for (let k = 0; k < NS; k++) { const a = pts[k], b = pts[(k + 1) % NS], t = b.clone().sub(a).normalize(), side = t.clone().cross(up).normalize(), nrm = side.clone().cross(t).normalize(); bm.push(a.clone().addScaledVector(nrm, -1.5)); tl.push(a.clone().addScaledVector(nrm, -0.98)); }
       group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(bm, true), NS * 2, 0.55, 10, true), beamM));
       group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(tl, true), NS * 2, 0.11, 6, true), lineM));
-      const supM = new T.MeshLambertMaterial({ color: PICK4.beam, emissive: 0x3a0610 });
-      for (let k = 0; k < NS; k += 8) { const a = bm[k]; if (a.y > 4 && Math.hypot(a.x - PARK.x, a.z - PARK.z) > PR * 1.1) { const h = a.y - 0.5, c = new T.Mesh(new T.CylinderGeometry(0.5, 0.75, h, 8), supM); c.position.set(a.x, h / 2, a.z); group.add(c);
+      const supM = new T.MeshLambertMaterial({ color: PICK4.beam, emissive: 0x3a0610 }), sups = [];
+      for (let k = 0; k < NS; k += 8) { const a = bm[k]; if (a.y > 4 && Math.hypot(a.x - PARK.x, a.z - PARK.z) > PR * 1.1) { const h = a.y - 0.5, c = new T.Mesh(new T.CylinderGeometry(0.5, 0.75, h, 8), supM); c.position.set(a.x, h / 2, a.z); group.add(c); sups.push([a.x, h, a.z]);
           const ln = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, h, 4), lineM); ln.position.set(a.x + 0.62, h / 2, a.z); group.add(ln); } if (k % 4 === 0) placed.push([a.x, a.z, 4]); }
       for (let k = 0; k < NS; k += 3) if (pts[k].y > 14) glow(PICK4.glow, 3, tl[k].x, tl[k].y + 0.2, tl[k].z);
       // Zug: schwebender Formel-1-Frontwagen und vier Glaskapseln mit Fahrgästen (Teile aus coaster-f1.js, dort Fahrtrichtung +x)
@@ -251,7 +251,7 @@ export function yasScenery(env) {
       let bob = 0; const place = () => { bob += 0.05; cars.forEach((g, c) => { const u = (((st.s - OFF[c]) % LEN + LEN) % LEN) / LEN; curve.getPointAt(u, ta); curve.getPointAt((u + 0.6 / LEN) % 1, tb); g.position.copy(ta); g.position.y += 0.15 * Math.sin(bob * 3 + c); g.lookAt(tb.x * 2 - ta.x, tb.y * 2 - ta.y, tb.z * 2 - ta.z); g.rotateY(Math.PI);
         const sp = g.userData.inner.userData.hoverSprite; if (sp) sp.material.opacity = 0.6 + 0.25 * Math.sin(bob * 9 + c); }); };
       trainLead = () => cars[0].position;
-      return { st, launch() { if (st.phase === 'wait') { st.phase = 'launch'; st.v = 0; } },
+      return { st, pts, tl, rl, rr, cars, sups, NS, len: LEN, launch() { if (st.phase === 'wait') { st.phase = 'launch'; st.v = 0; } },
         // Duell: Der Zug steht dort, wo die Rennlogik ihn rechnet (u Meter ab dem Bezugspunkt der Geraden)
         follow(u, v) { st.phase = 'duel'; st.s = sOfU(u); st.v = v; place(); },
         release() { st.phase = 'ride'; st.E = 0.5 * st.v * st.v + 9.81 * yAt(st.s); },
@@ -264,6 +264,8 @@ export function yasScenery(env) {
         } };
     })();
 
+    // Daten für die Ausschmückung in yas-plus.js (Achterbahn-Effekte, Riesenrad, Feuerwerk …)
+    plusData = { coaster, toW, L: LB, dB, nB, PARK, PR, MAR, HP, WATER, RUN, free, placed, groundH, shoreZ, bounds };
     // Tribüne innen an der Start-Ziel-Geraden, Boxengebäude außen, Fans als bunte Klötzchen
     { const side = 1, i0 = N - Math.round(60 / DS), i1 = Math.round(110 / DS), rows = 9, seatM = lam(0x3a3554), fanG = new T.BoxGeometry(0.55, 1.1, 0.4);
       const fanMats = [0xe8233a, 0x2fd5ff, 0xffcf2a, 0xf3f0ff, 0x12c9b5, 0xff7a2a, 0xff2e9a].map(c => lam(c));
@@ -285,7 +287,7 @@ export function yasScenery(env) {
       for (let k = 0; k < 30; k++) { const x = bx0 + rnd() * (bx1 - bx0), z = bz1 + 230 + rnd() * 280, w = 30 + rnd() * 50, d = 25 + rnd() * 40; if (!free(x, z, Math.max(w, d) / 1.4)) continue; placed.push([x, z, Math.max(w, d) / 1.4]); facBox(w, 10 + rnd() * 35, d, pick(['resid', 'hotel', 'office']), x, groundH(x, z) - 0.5, z, rnd() * 0.5); } }
   }
   return {
-    groundMod, build, far: 3200, trainPos: () => trainLead && trainLead(),
+    groundMod, build, far: 3200, plus: () => plusData, trainPos: () => trainLead && trainLead(),
     theme(n, ctx) {
       sky.set(n); sunG.visible = n; K.glows.forEach(g => { g.visible = n; });
       ctx.scene.background = new T.Color(n ? 0x2a1a40 : 0x8ec4f0); ctx.scene.fog = new T.Fog(n ? 0x5a3a5e : 0xe8dcc0, n ? 160 : 220, n ? 1500 : 1900);

@@ -6,6 +6,7 @@
 import { W, SECTION, SHARED, buildTrackMesh, buildSection } from './space-world.js';
 import { Ship } from './space-ships.js';
 import { INK } from './vehicles.js';
+import { addYasPlus } from './yas-plus.js';
 const T = THREE;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -41,9 +42,9 @@ function pbrOf(m, cache) {
     const hsl = {}; m.color.getHSL(hsl);
     n = new T.MeshStandardMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || new T.Color(0), emissiveMap: m.emissiveMap || null, transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, alphaTest: m.alphaTest,
       roughness: m.metalness != null && m.metalness > 0.5 ? 0.3 : 0.5 + 0.25 * (1 - hsl.s), metalness: m.metalness != null ? m.metalness : (hsl.s < 0.15 && hsl.l > 0.45 ? 0.55 : 0.08), envMapIntensity: ENV_K });
-  } else if (m.isMeshBasicMaterial && !m.transparent && !isGlow(m)) {
+  } else if (m.isMeshBasicMaterial && !m.transparent && !isGlow(m) && m.fog !== false && m.side !== T.BackSide && m.depthWrite !== false) { // Himmel und Leuchtflächen bleiben
     const hsl = {}; m.color.getHSL(hsl);
-    if (m.map) n = new T.MeshStandardMaterial({ color: m.color, map: m.map, emissive: new T.Color(0xffffff), emissiveMap: m.map, emissiveIntensity: 0.45, roughness: 0.6, metalness: 0.1, side: m.side, vertexColors: m.vertexColors, envMapIntensity: ENV_K });
+    if (m.map) n = new T.MeshStandardMaterial({ color: m.color, map: m.map, emissive: new T.Color(0xffffff), emissiveMap: m.map, emissiveIntensity: 0.55, roughness: 0.7, metalness: 0.05, side: m.side, vertexColors: m.vertexColors, envMapIntensity: 1.1 });
     else if (hsl.l < 0.62 || hsl.s < 0.5) n = new T.MeshStandardMaterial({ color: m.color, roughness: 0.62, metalness: 0.08, side: m.side, vertexColors: m.vertexColors, envMapIntensity: ENV_K });
   }
   cache.set(m, n); return n;
@@ -264,6 +265,7 @@ export function addAutobahn(track) {
   // ---------- Anschluss ans Spiel (wie bei den Raumstrecken: attach, step, input, key, update) ----------
   const update0 = track.update, drawMini0 = track.drawMini; let envRT = null;
   realLook(group); // Welt: Glanzmaterialien statt Comic-Schattierung, keine Konturen
+  let plus = { update() {} }; try { plus = addYasPlus(track); } catch (e) { console.warn('yas-plus', e); } // Ausschmückung: fällt sie aus, fährt die Strecke trotzdem
   // Kamera-Look: kühle Schatten, warmes Licht, leichte Vignette, wenig Korn, kräftiges Glühen nur bei hellen Lichtern
   track.look = Object.assign({}, track.look || {}, { grade: { shade: [0.9, 0.96, 1.05], light: [1.06, 1.0, 0.93], vig: 0.26, grain: 0.018, sat: 1.04, glow: 0.45, thr: 0.8, blur: 0 } });
   track.attach = ctx => {
@@ -290,6 +292,7 @@ export function addAutobahn(track) {
   };
   track.update = function (px, pz, t, dt, ...rest) {
     update0.call(this, px, pz, t, dt, ...rest);
+    plus.update(t, dt);
     if (!X) return;
     light(dt); policeVisual(dt); panel(); trafficVisual(t); itemsVisual(t);
   };
