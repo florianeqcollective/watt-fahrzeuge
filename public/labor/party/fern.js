@@ -25,8 +25,8 @@ async function localLink(code, onMsg) {
 async function roomLink(code, onMsg) {
   // vom PC aus erreicht das Handy "localhost" nicht; ?fern=room erzwingt den Weg trotzdem (zum Testen am PC)
   if ((isLocalHost() && !/[?&]fern=room/.test(location.search)) || !SERVER_URL) return null;
-  const net = new NetClient(), seen = {}; let n = 0;
-  net.on('state', (st) => {
+  let net = null, n = 0, retry = null, closed = false, lastMsg = Date.now(); const seen = {};
+  const onState = (st) => {
     const others = (st.members || []).filter(m => m.id !== net.you);
     if (others.length) onMsg({ t: 'hi' });
     for (const m of others) {
@@ -34,11 +34,19 @@ async function roomLink(code, onMsg) {
       const first = seen[m.id] == null; seen[m.id] = x[1];
       if (!first || x[1] !== '0') onMsg(x[2] === 'F' ? { t: 'fire' } : { t: 'lane', d: x[2] === 'L' ? -1 : 1 }); // "L0R" ist der Startwert des Handys, kein Druck
     }
-  });
-  try { await net.connect(serverUrl(), code, { name: 'Spiel', color: 'S1', veh: 0 }); } catch (e) { return null; }
-  const ping = setInterval(() => net.send({ t: 'ping' }), 20000);
+  };
+  // Verbindung zum Raum halten: bei Abbruch nach kurzer Pause mit demselben Code neu beitreten
+  const join = async () => {
+    if (closed) return false; clearTimeout(retry);
+    if (net) { net.off('closed'); net.close(); net = null; }
+    const c = new NetClient(); lastMsg = Date.now(); c.on('state', onState); c.on('*', () => { lastMsg = Date.now(); }); c.on('closed', () => { if (!closed) retry = setTimeout(join, 1000); });
+    try { await c.connect(serverUrl(), code, { name: 'Spiel', color: 'S1', veh: 0 }); net = c; return true; } catch (e) { if (net) retry = setTimeout(join, 2000); return false; }
+  };
+  if (!await join()) return null;
+  // Wächter: Ping alle 5 s, ohne Antwort seit 25 s neu beitreten (Verbindung kann still abreißen)
+  const ping = setInterval(() => { if (net && net.open) net.send({ t: 'ping' }); if (!closed && Date.now() - lastMsg > 25000) join(); }, 5000);
   const url = location.origin + FERN_PATH + '?c=' + code + '&m=r';
-  return { local: false, url, send: o => { if (o.t === 'state') net.send({ t: 'set', color: (o.buzz ? 'B' : 'S') + o.lane + Math.min(9, o.pucks || 0) + 'x' + (++n % 1000) }); }, close: () => { clearInterval(ping); net.close(); } };
+  return { local: false, url, send: o => { if (o.t === 'state' && net) net.send({ t: 'set', color: (o.buzz ? 'B' : 'S') + o.lane + Math.min(9, o.pucks || 0) + 'x' + (++n % 1000) }); }, close: () => { closed = true; clearInterval(ping); clearTimeout(retry); if (net) net.close(); } };
 }
 
 export async function startFern(onLane, onFire) {

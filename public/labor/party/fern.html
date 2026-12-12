@@ -33,7 +33,7 @@
   <button id="R">▶<small>Spur rechts</small></button>
 </main>
 <button id="F" disabled>🎯 Feuer <small id="pk">0 / 3</small></button>
-<div id="hint">Tipp: Display-Abschaltung am Handy für die Fahrt verlängern.</div>
+<div id="hint">Bildschirm bleibt an. Falls nicht: Display-Abschaltung am Handy verlängern.</div>
 <script type="module">
 // Handy als Lenker: zwei große Tasten schicken "Spur links/rechts" über den lokalen Handy-Server ans Spiel.
 const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -55,18 +55,26 @@ addEventListener('keydown', e => { if (e.key === 'ArrowLeft') press(-1, document
 if (code.length === 4 && new URLSearchParams(location.search).get('m') === 'r') {
   // Stage: über den Raum-Server (siehe fern.js). Befehl steckt im Feld "color": L<Zähler><L|R>
   const { NetClient, serverUrl } = await import('./net/client.js');
-  const net = new NetClient(); let lastGame = '';
-  net.on('state', st => {
+  let net = null, lastGame = '', retry = null, lastMsg = Date.now();
+  const onState = st => {
     const g = (st.members || []).find(m => m.id !== net.you && /^[SB]\d/.test(m.color || ''));
     if (!g) { status('Verbunden, warte auf das Spiel …'); return; }
     if (g.color === lastGame) return; lastGame = g.color;
     const lane = +g.color[1], pucks = /^[SB]\d(\d)x/.test(g.color) ? +g.color[2] : null; showState(lane, LANE_TXT[lane] || 'Verbunden ✓', g.color[0] === 'B', pucks);
-  });
-  net.on('closed', () => status('Verbindung weg – Seite neu laden', 'bad'));
-  send = (d, n) => net.send({ t: 'set', color: 'L' + (n % 1000) + (d === 0 ? 'F' : d < 0 ? 'L' : 'R') });
-  net.connect(serverUrl(), code, { name: 'Handy', color: 'L0R', veh: 0 }).then(() => status('Verbunden, warte auf das Spiel …'))
-    .catch(e => status('Keine Verbindung: ' + (e.message || 'Fehler'), 'bad'));
-  setInterval(() => net.send({ t: 'ping' }), 20000);
+  };
+  // Verbindung halten: reißt sie ab (z. B. Bildschirm kurz aus), verbindet die Seite sich von selbst neu (Kevin, 12.12.2026: „ab achterbahn ging es nicht mehr“)
+  const join = () => {
+    clearTimeout(retry); retry = null; if (net) { net.off('closed'); net.close(); }
+    net = new NetClient(); lastGame = ''; lastMsg = Date.now(); net.on('state', onState); net.on('*', () => { lastMsg = Date.now(); });
+    net.on('closed', () => { status('Verbindung weg – verbinde neu …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 800); });
+    net.connect(serverUrl(), code, { name: 'Handy', color: 'L0R', veh: 0 }).then(() => status('Verbunden, warte auf das Spiel …'))
+      .catch(e => { status('Keine Verbindung (' + (e.message || 'Fehler') + '), versuche erneut …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 1500); });
+  };
+  join();
+  const stale = () => !net || !net.open || Date.now() - lastMsg > 25000;
+  send = (d, n) => { if (stale()) { join(); return; } net.send({ t: 'set', color: 'L' + (n % 1000) + (d === 0 ? 'F' : d < 0 ? 'L' : 'R') }); };
+  setInterval(() => { if (net && net.open) net.send({ t: 'ping' }); if (stale() && !retry) join(); }, 5000); // Wächter: ohne Antwort vom Server neu verbinden
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stale()) join(); });
 } else if (code.length === 4) {
   // lokal: über den Handy-Server im Heimnetz
   const post = (o) => fetch('/fern/' + code + '/send?to=game', { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'application/json' } })
@@ -84,6 +92,8 @@ if (code.length === 4 && new URLSearchParams(location.search).get('m') === 'r') 
 // Bildschirm anlassen (Wake Lock), nach dem Zurückkehren neu anfordern
 let lock = null; const wake = async () => { try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch (e) { /* nicht erlaubt, z. B. ohne HTTPS */ } };
 wake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+// Manche Handys erlauben die Bildschirmsperre erst nach einer Berührung
+document.addEventListener('pointerdown', () => { if (!lock || lock.released) wake(); }, true);
 </script>
 </body>
 </html>

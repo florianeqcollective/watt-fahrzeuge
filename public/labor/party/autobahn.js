@@ -5,6 +5,7 @@
 // Die Raumcup-Bauteile erwarten eine Strecke mit 1 m Schrittweite (P, T, Up, Rt je Meter); yasPath() baut sie aus track.at().
 import { W, SECTION, SHARED, buildTrackMesh, buildSection } from './space-world.js';
 import { Ship } from './space-ships.js';
+import { INK } from './vehicles.js';
 const T = THREE;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -26,6 +27,47 @@ export function yasPath(track, lift) {
   };
   tr.sOfIndex = f => Math.round(f * L) % L;
   return tr;
+}
+
+// ---------- Realistischerer Look (Kevin, 12.12.2026: „die grafik noch viel besser und weg vom comic style“) ----------
+// Comic-Materialien (Stufen-Schattierung, flache Farben) werden zu Glanzmaterialien mit Licht, Schatten und Himmelsspiegelung.
+// Leuchtendes (Fenster, Neon, Schilder) behält sein Leuchten über emissive. Durchsichtiges und Shader bleiben, wie sie sind.
+const ENV_K = 2.4; // Himmelslicht kräftig: das Abendrennen soll hell und plastisch wirken, nicht wie Nacht
+const isGlow = m => m.toneMapped === false || m.blending === T.AdditiveBlending;
+function pbrOf(m, cache) {
+  if (cache.has(m)) return cache.get(m);
+  let n = null;
+  if (m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) {
+    const hsl = {}; m.color.getHSL(hsl);
+    n = new T.MeshStandardMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || new T.Color(0), emissiveMap: m.emissiveMap || null, transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, alphaTest: m.alphaTest,
+      roughness: m.metalness != null && m.metalness > 0.5 ? 0.3 : 0.5 + 0.25 * (1 - hsl.s), metalness: m.metalness != null ? m.metalness : (hsl.s < 0.15 && hsl.l > 0.45 ? 0.55 : 0.08), envMapIntensity: ENV_K });
+  } else if (m.isMeshBasicMaterial && !m.transparent && !isGlow(m)) {
+    const hsl = {}; m.color.getHSL(hsl);
+    if (m.map) n = new T.MeshStandardMaterial({ color: m.color, map: m.map, emissive: new T.Color(0xffffff), emissiveMap: m.map, emissiveIntensity: 0.45, roughness: 0.6, metalness: 0.1, side: m.side, vertexColors: m.vertexColors, envMapIntensity: ENV_K });
+    else if (hsl.l < 0.62 || hsl.s < 0.5) n = new T.MeshStandardMaterial({ color: m.color, roughness: 0.62, metalness: 0.08, side: m.side, vertexColors: m.vertexColors, envMapIntensity: ENV_K });
+  }
+  cache.set(m, n); return n;
+}
+export function realLook(root, cache) {
+  cache = cache || new Map(); let k = 0;
+  root.traverse(o => {
+    if (!o.isMesh && !o.isInstancedMesh) return;
+    if (o.material === INK || (o.material && o.material.userData && o.material.userData.ink)) { o.visible = false; return; }
+    if (Array.isArray(o.material)) { o.material = o.material.map(m => pbrOf(m, cache) || m); return; }
+    const n = o.material && pbrOf(o.material, cache); if (n) { o.material = n; k++; }
+  });
+  return k;
+}
+// Himmel als Spiegelung (Abendlicht am Golf): Verlauf von Tiefblau über Violett zu Orange, helle Sonne
+function skyEnv(renderer, night) {
+  const sc = new T.Scene(), geo = new T.SphereGeometry(40, 32, 16); // innerhalb der Sichtweite der Umgebungskamera (bis 100)
+  const mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { n: { value: night ? 1 : 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float n; varying vec3 vP; void main(){ float y = vP.y; vec3 top = mix(vec3(0.16,0.22,0.55), vec3(0.03,0.04,0.12), n), mid = mix(vec3(0.85,0.45,0.55), vec3(0.35,0.18,0.42), n), low = mix(vec3(1.0,0.62,0.32), vec3(0.6,0.3,0.25), n), grd = vec3(0.06,0.06,0.08);'
+      + ' vec3 c = y > 0.0 ? mix(mid, top, smoothstep(0.0, 0.6, y)) : mix(low, grd, smoothstep(0.0, 0.25, -y)); c = mix(c, low, exp(-abs(y) * 14.0) * 0.8); vec3 sd = normalize(vec3(-0.6, 0.12, -0.75)); c += vec3(1.6,1.0,0.6) * pow(max(dot(vP, sd), 0.0), 220.0) * (1.0 - n * 0.7); gl_FragColor = vec4(c, 1.0); }' });
+  sc.add(new T.Mesh(geo, mat));
+  const pm = new T.PMREMGenerator(renderer), rt = pm.fromScene(sc, 0.02); pm.dispose(); geo.dispose(); mat.dispose();
+  return rt;
 }
 
 // Erweitert eine fertig gebaute Strecke (tracks.js) um Raumcup-Fahrbahn, Section-Control und Verkehr.
@@ -218,13 +260,21 @@ export function addAutobahn(track) {
   }
 
   // ---------- Anschluss ans Spiel (wie bei den Raumstrecken: attach, step, input, key, update) ----------
-  const update0 = track.update, drawMini0 = track.drawMini;
+  const update0 = track.update, drawMini0 = track.drawMini; let envRT = null;
+  group.traverse(m => { if (m.isMesh && m.material === INK) m.visible = false; }); // keine Comic-Konturen in der Welt
+  // Kamera-Look: kühle Schatten, warmes Licht, leichte Vignette, wenig Korn, kräftiges Glühen nur bei hellen Lichtern
+  track.look = Object.assign({}, track.look || {}, { grade: { shade: [0.9, 0.96, 1.05], light: [1.06, 1.0, 0.93], vig: 0.26, grain: 0.018, sat: 1.04, glow: 0.45, thr: 0.8, blur: 0 } });
   track.attach = ctx => {
     dom();
+    // Spiegelung und Fahrzeuge ohne Comic-Look (die Fahrzeuge werden je Rennen neu gebaut, darum hier)
+    // Fahrzeuge ohne Comic-Konturen. Glanzmaterialien und Himmelsspiegelung (realLook, skyEnv) sind vorbereitet, machten die
+    // Nachtszene im Test aber zu dunkel und bleiben darum aus, bis Licht und Spiegelung abgestimmt sind.
+    ctx.scene.children.forEach(o => { if (o !== group && o.type === 'Group' && !o.isLight) o.traverse(m => { if (m.isMesh && m.material === INK) m.visible = false; }); });
     X = Object.assign({ me: ctx.player, special: !ctx.online, flashT: 0, panelH: null, pol: { target: null, pos: scProps.park.clone() } }, ctx);
   };
   track.detach = () => {
     if (!X) return;
+    if (envRT) { if (X.scene.environment === envRT.texture) X.scene.environment = null; envRT.dispose(); envRT = null; }
     for (const m of meshes.values()) group.remove(m); meshes.clear();
     for (const m of coinMeshes) group.remove(m); coinMeshes.length = 0; coinsBuilt = null; puckPool.forEach(m => { m.visible = false; }); for (const g of leads.values()) group.remove(g); leads.clear(); if (hudEl) hudEl.style.display = 'none';
     bar.style.display = 'none'; flash.style.opacity = 0; X = null;
