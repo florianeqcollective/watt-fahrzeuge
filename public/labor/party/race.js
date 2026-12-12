@@ -119,7 +119,7 @@ export class Race {
       if (r.air) r.ax = 0; else { r.ax = a; r.v = Math.max(0, r.v + a * dt); } // in der Luft bleibt das Tempo
       r.s += r.v * dt;
       if (J) this.flight(r, dt, lp0, lapPos(r.s));
-      if (this.coins && r.coin && !r.air && !(r.sc && r.sc.phase)) { const c = stepCoins(r.coin, sOld, r.s, r.lat, this.coins, tr.LEN, tr.lanes); if (grantPucks(r, c.picked) && r.isPlayer) this.emit((r.items[r.items.length - 1] === 'blei' ? 'Blei-Anhänger' : 'Plasma-Puck') + ' bekommen (' + r.pucks + '/' + PUCK.max + '): Feuer am Handy oder Enter', 'reward', r); if (c.boost) { r.fx.boostK = r.fx.boost > 0 ? Math.max(r.fx.boostK || 0, COINS.boostK) : COINS.boostK; r.fx.boost = Math.max(r.fx.boost, COINS.boostSecs); this.emit(r.isPlayer ? 'MÜNZ-BOOST! ' + COINS.goal + ' Münzen: ' + COINS.boostSecs + ' s Boost' : r.name + ' hat ' + COINS.goal + ' Münzen: Boost', 'reward', r); } }
+      if (this.coins && r.coin && !r.air && !(r.sc && r.sc.phase)) { const c = stepCoins(r.coin, sOld, r.s, r.lat, this.coins, tr.LEN, tr.lanes, this.t); if (c.picked && r.isPlayer && this.onCoin) this.onCoin(r.coin.count); if (grantPucks(r, c.picked) && r.isPlayer) this.emit((r.items[r.items.length - 1] === 'blei' ? 'Blei-Anhänger' : 'Plasma-Puck') + ' bekommen (' + r.pucks + '/' + PUCK.max + '): Feuer am Handy oder Enter', 'reward', r); if (c.boost) { r.fx.boostK = r.fx.boost > 0 ? Math.max(r.fx.boostK || 0, COINS.boostK) : COINS.boostK; r.fx.boost = Math.max(r.fx.boost, COINS.boostSecs); this.emit(r.isPlayer ? 'MÜNZ-BOOST! ' + COINS.goal + ' Münzen: ' + COINS.boostSecs + ' s Boost' : r.name + ' hat ' + COINS.goal + ' Münzen: Boost', 'reward', r); } }
       if (tr.sprint && r.isPlayer) this.duelStep(r, dt, lp0, lapPos(r.s), topE);
       if (r.gw) this.gegenwind(r, dt, o, rk);
       // Spur-Zeit alle 10 m
@@ -339,7 +339,7 @@ export class Race {
   // Spur der nächsten noch nicht geholten Münzreihe in 30 bis 90 m (für die Bots), sonst -1
   coinLane(r) {
     if (!this.coins || !r.coin) return -1; const LEN = this.track.LEN, lap = Math.floor(r.s / LEN), w = r.s - lap * LEN;
-    for (const c of this.coins) { const d = ((c.s - w) % LEN + LEN) % LEN; if (d > 30 && d < 90 && !(r.coin.lap === lap && r.coin.got.has(c.i))) return c.lane; }
+    for (const c of this.coins) { const d = ((c.s - w) % LEN + LEN) % LEN; if (d > 30 && d < 90 && this.t >= c.until) return c.lane; }
     return -1;
   }
   // Spurwechsel, Überholen, weiche Trennung
@@ -383,7 +383,7 @@ export class Race {
       if (r.finished || r.remote || r.air || r.splash > 0) continue;
       const ds = wrapRel(q.s - r.s, tr.LEN), dl = r.lat - q.lat, reach = q.len / 2 + 2.1;
       if (Math.abs(ds) < reach && Math.abs(dl) < 2.4) {
-        if (ds > 0 && Math.abs(dl) < 1.6) { r.v = Math.min(r.v, q.v * 0.995); r.s -= reach - ds - 0.02; }
+        if (ds > 0 && Math.abs(dl) < 1.6) { const dv = r.v - q.v; if (dv > 0.6 && this.t - (r.bumpAt || -9) > 0.8) { r.bumpAt = this.t; if (this.onBump) this.onBump({ back: r, front: q, dv }); } r.v = Math.min(r.v, q.v * 0.995); r.s -= reach - ds - 0.02; }
         else r.lat += Math.sign(dl || 1) * Math.min(2.4 - Math.abs(dl), 3 * dt);
       }
     }
@@ -393,6 +393,7 @@ export class Race {
       const ds = a.s - b.s, dl = a.lat - b.lat;
       if (Math.abs(ds) < 4.2 && Math.abs(dl) < 2.0) {
         const back = ds < 0 ? a : b, front = ds < 0 ? b : a;
+        const dv = back.v - (front.v * 0.995 + 0.2); if (dv > 0.6 && this.t - (back.bumpAt || -9) > 0.8) { back.bumpAt = this.t; if (this.onBump) this.onBump({ back, front, dv }); } // Rempler: Ton und Funken (main.js)
         back.v = Math.min(back.v, front.v * 0.995 + 0.2); back.s = Math.min(back.s, front.s - 4.2 + 0.02);
         // seitlich sanft auseinander (pro Sekunde, nicht pro Schritt), Richtung bei gleicher Spur fest nach Startnummer
         const dir = Math.abs(dl) > 0.05 ? Math.sign(dl) : (a.num < b.num ? 1 : -1), push = Math.min(2.0 - Math.abs(dl), 3 * dt) * 0.5 * dir; a.lat += push; b.lat -= push;

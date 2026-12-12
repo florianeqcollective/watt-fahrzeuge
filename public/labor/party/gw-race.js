@@ -4,7 +4,8 @@
 // Andere: kleine Regenwolke über Getroffenen, fliegende Sturmwolke vom Auslöser zu den Zielen.
 import { stormLevel, stormGrade, inBand, bandText, GW } from './gegenwind.js';
 import { Sfx } from './storm-sfx.js';
-import { miniCloud, puffyCloud, drawWind } from './storm-fx.js';
+import { drawWind } from './storm-fx.js';
+import { stormCell as puffyCloud, miniStorm as miniCloud } from './storm-real.js'; // neue Optik ohne Comic-Gesicht (Kevin, 12.12.2026)
 import { streakTex } from './storm-tex.js';
 import { glowTex } from './vehicles.js';
 import { gwCard } from './gw-card.js';
@@ -62,7 +63,7 @@ export class GwRace {
     this.d = { tint: bg.querySelector('.tint'), flashD: bg.querySelector('.flash'), cv: bg.querySelector('canvas'), card: q('.card'), storm: q('.storm'), stormS: q('.storm span'), bub: q('.bub'), res: q('.res'), resT: q('.rt'), resB: q('.res .bar i'), resS: q('.res small') };
     // 3D: große Wolke, angedeuteter Regen, Papierfetzen im Wind, Blitz, fliegende Sturmwolken
     this.evil = puffyCloud(); this.evil.g.visible = false; scene.add(this.evil.g); // freche weiße Wolke (Kevin, 07.12.2026)
-    const N = 320; this.rp = new Float32Array(N * 6); this.drops = Array.from({ length: N }, () => [Math.random() * 50 - 25, Math.random() * 20, Math.random() * 50 - 25]);
+    const N = 900; this.rp = new Float32Array(N * 6); this.drops = Array.from({ length: N }, () => [Math.random() * 50 - 25, Math.random() * 20, Math.random() * 50 - 25]);
     this.rain = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(this.rp, 3)), new T.LineBasicMaterial({ color: 0xb8c4ff, transparent: true, opacity: 0, fog: false })); this.rain.frustumCulled = false; this.rain.visible = false; scene.add(this.rain);
     this.debris = new T.Group(); this.debris.visible = false; scene.add(this.debris);
     // Wind wie im Sturm-Video: weiche Luftschlieren und feiner Staub, die beim Pusten aus dem Mund auf dich zuströmen
@@ -127,8 +128,8 @@ export class GwRace {
       this.evil.set(cheek, open, grinK, t); this.evil.g.scale.multiplyScalar(0.55 + 0.45 * kk);
       gk = kk * blow;
       // Regen (nur angedeutet) um die Kamera
-      for (let i = 0; i < this.drops.length; i++) { const d = this.drops[i]; d[1] -= dt * 26; if (d[1] < 0) { d[1] = 20; d[0] = Math.random() * 50 - 25; d[2] = Math.random() * 50 - 25; } this.rp.set([d[0], d[1], d[2], d[0], d[1] + 1.4, d[2]], i * 6); }
-      this.rain.geometry.attributes.position.needsUpdate = true; this.rain.position.set(cam.position.x, rp.position.y, cam.position.z); this.rain.material.opacity = 0.22 * kk;
+      for (let i = 0; i < this.drops.length; i++) { const d = this.drops[i]; d[1] -= dt * 26; if (d[1] < 0) { d[1] = 20; d[0] = Math.random() * 50 - 25; d[2] = Math.random() * 50 - 25; } this.rp.set([d[0], d[1], d[2], d[0] + fx * 0.9, d[1] + 2.0, d[2] + fz * 0.9], i * 6); } // schräg: der Wind treibt den Regen auf dich zu
+      this.rain.geometry.attributes.position.needsUpdate = true; this.rain.position.set(cam.position.x, rp.position.y, cam.position.z); this.rain.material.opacity = 0.42 * kk;
       // Luftschlieren und Staub strömen beim Pusten vom Mund auf dich zu
       const mouth = this.evil.face.localToWorld(new T.Vector3(0, -1.1, 0.7)), rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const emit = (pool, n, dur, spread) => { for (const q of pool) { if (n <= 0) break; if (q.u < 1) continue; n--; q.u = 0; q.dur = dur * (0.7 + Math.random() * 0.6); q.a.copy(mouth); const a = Math.random() * Math.PI * 2, r = spread * Math.sqrt(Math.random()); q.b.set(rp.position.x + rx * Math.cos(a) * r * 1.6 - fx * 5, Math.max(rp.position.y + 0.3, rp.position.y + 1 + Math.sin(a) * r * 0.7), rp.position.z + rz * Math.cos(a) * r * 1.6 - fz * 5); } };
@@ -143,7 +144,7 @@ export class GwRace {
     if (b) { if (b.fog && this.scene.fog) { const sc = new T.Color(0x2a1640); this.scene.fog.color.copy(b.fog.c).lerp(sc, k * 0.6); this.scene.fog.near = b.fog.n * (1 - 0.6 * k); this.scene.fog.far = b.fog.f * (1 - 0.7 * k); } if (b.hemi) b.hemi.o.intensity = b.hemi.i * (1 - 0.3 * k) + this.flash * 0.8; }
     // Blitze
     if (show && Math.random() < dt * 0.6 * k) { this.flash = 1; Sfx.thunder(0.3 + Math.random() * 0.5); }
-    this.bolt.visible = show && this.flash > 0.7;
+    this.bolt.visible = false; if (this.evil.flash) this.evil.flash(show ? this.flash : 0); // verästelte Blitze zeichnet die Gewitterzelle selbst
     if (this.bolt.visible) { let x = this.evil.g.position.x + (Math.random() - 0.5) * 14, y = this.evil.g.position.y, z = this.evil.g.position.z; for (let i = 0; i < 16; i++) { this.bp.set([x, y, z], i * 3); y -= 0.6; x += (Math.random() - 0.5) * 1.4; } this.bolt.geometry.attributes.position.needsUpdate = true; }
     this.d.flashD.style.opacity = this.flash * 0.5; this.flash = Math.max(0, this.flash - dt * 2.5);
     drawWind(this.d.cv, mx, my, 0, t); // die 2D-Comiclinien sind ersetzt durch Luftschlieren in 3D (leert nur die Ebene)
@@ -164,7 +165,7 @@ export class GwRace {
     d.storm.classList.toggle('on', on && stT < 2.6); if (on) d.stormS.textContent = 'von ' + (P.stormFrom ? P.stormFrom.name : '?') + '! Dein Widerstand steigt';
     d.res.classList.toggle('on', on);
     if (on) { const gr = stormGrade(stT, GW, P.stormLen); d.resT.textContent = `Gegenwind +${fmt(gr)} % · noch ${Math.ceil((P.stormLen || GW.stormS) - stT)} s`; d.resB.style.width = (gr / GW.peakGrade) * 100 + '%'; d.resS.textContent = this.trainer && this.trainer.connected && this.trainer.cp ? 'am Trainer spürbar' : 'nur im Spiel (Trainer ohne Steuerung)'; }
-    const bOn = show && t - this.laughAt > 0.25 && t - this.laughAt < 3.4; d.bub.classList.toggle('on', bOn);
+    const bOn = false && show && t - this.laughAt > 0.25 && t - this.laughAt < 3.4; // Sprechblase „HEHEHE!“ entfällt mit dem Comic-Gesicht d.bub.classList.toggle('on', bOn);
     if (bOn) { const p = this.evil.face.localToWorld(new T.Vector3(-6.5, 3.4, 0)).project(this.camera); d.bub.style.left = ((p.x + 1) / 2 * 100) + '%'; d.bub.style.top = ((1 - p.y) / 2 * 100) + '%'; }
   }
 }

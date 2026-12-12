@@ -48,12 +48,18 @@ describe('Münzen', () => {
     const c = makeCoins(3150, 3, rng); expect(c).toHaveLength(COINS.groups * COINS.perGroup);
     for (let g = 1; g < COINS.groups; g++) expect(c[g * COINS.perGroup].lane).not.toBe(c[(g - 1) * COINS.perGroup].lane);
   });
-  it('nur auf der richtigen Spur, je Runde einmal, bei 50 Boost', () => {
+  it('nur auf der richtigen Spur, bei 50 Boost', () => {
     const coins = makeCoins(3150, 3, rng), st = createCoinState();
-    expect(stepCoins(st, 0, 3150, 20, coins, 3150, LANES).picked).toBe(0); // neben der Fahrbahn
+    expect(stepCoins(st, 0, 3150, 20, coins, 3150, LANES, 0).picked).toBe(0); // neben der Fahrbahn
     let total = 0, boost = false;
-    for (let lap = 0; lap < 2; lap++) for (const c of coins) { const r = stepCoins(st, lap * 3150 + c.s - 1, lap * 3150 + c.s + 1, LANES[c.lane], coins, 3150, LANES); total += r.picked; boost = boost || r.boost; }
+    for (let lap = 0; lap < 2; lap++) for (const c of coins) { const r = stepCoins(st, lap * 3150 + c.s - 1, lap * 3150 + c.s + 1, LANES[c.lane], coins, 3150, LANES, lap * 100); total += r.picked; boost = boost || r.boost; }
     expect(total).toBe(100); expect(boost).toBe(true); expect(st.boosts).toBe(2);
+  });
+  it('der Vordermann schnappt sie weg, nach 6 s liegt sie wieder da', () => {
+    const coins = makeCoins(3150, 3, rng), a = createCoinState(), b = createCoinState(), c = coins[0], L = LANES[c.lane];
+    expect(stepCoins(a, c.s - 1, c.s + 1, L, coins, 3150, LANES, 10).picked).toBe(1);
+    expect(stepCoins(b, c.s - 1, c.s + 1, L, coins, 3150, LANES, 12).picked).toBe(0); // 2 s später: weg
+    expect(stepCoins(b, c.s - 1, c.s + 1, L, coins, 3150, LANES, 10 + COINS.respawn + 0.1).picked).toBe(1);
   });
 });
 

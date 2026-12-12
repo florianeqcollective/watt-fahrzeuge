@@ -113,7 +113,7 @@ const BASE_LIST = [
     top: 1.05, acc: 0.95, hand: 1.3, mass: 0.9, boostMul: 1, sprintNeed: 4, shieldMul: 1, sogMul: 1.2, bumpMul: 0.2,
     R: 0.3, w: 0.3, x: 0.75, z: 0.85, rest: 0.92, sx: 0.5, sy: 0.1, rings: 0, ringR: 0.08, lugs: false, hover: 0.4,
     seat: [0, -0.25, -0.44], sc: 0.63, lean0: 0, pal: { a: 0xf3f0ff, b: 0xff2e9a, h: 0xf3f0ff, s: 0x12c9b5 }, bubble: 2.8,
-    rz: 1.4, plate: 0, tail: [0, 0], flames: [[-0.15, 0, 1.5], [0.15, 0, 1.5]] }
+    rz: 1.4, plate: 0, tail: [0, 0], flames: [[-0.52, -0.05, 1.62], [0.52, -0.05, 1.62]] }
 ];
 // Modellmaße in o sind in Blender-Metern; MS skaliert sie auf die Größe der übrigen Fahrzeuge.
 const MS = 1.35;

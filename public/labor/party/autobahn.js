@@ -44,7 +44,8 @@ function pbrOf(m, cache) {
       roughness: m.metalness != null && m.metalness > 0.5 ? 0.3 : 0.5 + 0.25 * (1 - hsl.s), metalness: m.metalness != null ? m.metalness : (hsl.s < 0.15 && hsl.l > 0.45 ? 0.55 : 0.08), envMapIntensity: ENV_K });
   } else if (m.isMeshBasicMaterial && !m.transparent && !isGlow(m) && m.fog !== false && m.side !== T.BackSide && m.depthWrite !== false) { // Himmel und Leuchtflächen bleiben
     const hsl = {}; m.color.getHSL(hsl);
-    if (m.map) n = new T.MeshStandardMaterial({ color: m.color, map: m.map, emissive: new T.Color(0xffffff), emissiveMap: m.map, emissiveIntensity: 0.55, roughness: 0.7, metalness: 0.05, side: m.side, vertexColors: m.vertexColors, envMapIntensity: 1.1 });
+    if (m.userData && m.userData.matte) n = new T.MeshStandardMaterial({ color: m.color, map: m.map || null, roughness: 0.92, metalness: 0, side: m.side, envMapIntensity: 0.9 });
+    else if (m.map) n = new T.MeshStandardMaterial({ color: m.color, map: m.map, emissive: new T.Color(0xffffff), emissiveMap: m.map, emissiveIntensity: 0.55, roughness: 0.7, metalness: 0.05, side: m.side, vertexColors: m.vertexColors, envMapIntensity: 1.1 });
     else if (hsl.l < 0.62 || hsl.s < 0.5) n = new T.MeshStandardMaterial({ color: m.color, roughness: 0.62, metalness: 0.08, side: m.side, vertexColors: m.vertexColors, envMapIntensity: ENV_K });
   }
   cache.set(m, n); return n;
@@ -154,29 +155,53 @@ export function addAutobahn(track) {
   const box = (g, w, h, l, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, l), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
   const glass = mat(0x1a2433, { roughness: 0.15, metalness: 0.6 }), tyre = mat(0x111114, { roughness: 0.9 }), chrome = mat(0xc8ccd4, { metalness: 0.9, roughness: 0.25 });
   const PAINT = { lkw: [0xf2f2ee, 0x2f6fd6, 0xe0782a, 0xd8312e], transporter: [0xf4f4f4, 0xb9c2cc, 0xf1c232], kombi: [0xc9b18a, 0x6e8b5a, 0x8a5a44, 0x9aa6b8] };
+  // Beschriftung der Lastwagen und Transporter (eigene Fantasie-Firmen)
+  const BRANDS = [['WATT-LOGISTIK', '#e8233a'], ['KADENZ CARGO', '#1c5f96'], ['FTP EXPRESS', '#f1a208'], ['SOG & SÖHNE', '#12a58c']];
+  const sideTex = (txt, col, dark) => { const c = document.createElement('canvas'); c.width = 512; c.height = 192; const x = c.getContext('2d'); x.fillStyle = dark ? '#2b2f3a' : '#eceef2'; x.fillRect(0, 0, 512, 192); x.fillStyle = col; x.fillRect(0, 150, 512, 42); x.beginPath(); x.moveTo(0, 0); x.lineTo(150, 0); x.lineTo(60, 150); x.lineTo(0, 150); x.fill();
+    x.fillStyle = dark ? '#fff' : '#1b1f2a'; x.font = '900 58px system-ui'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 150, 76, 340); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; for (let k = 1; k < 6; k++) { x.beginPath(); x.moveTo(k * 85, 0); x.lineTo(k * 85, 150); x.stroke(); } return new T.CanvasTexture(c); };
+  const rearTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#dfe2e8'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#6a6f7c'; x.lineWidth = 3; x.strokeRect(4, 4, 58, 120); x.strokeRect(66, 4, 58, 120); x.fillStyle = '#6a6f7c'; for (const u of [56, 70]) x.fillRect(u, 30, 3, 70);
+    for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#e8233a' : '#f2f2ee'; x.fillRect(k * 16, 116, 16, 12); } return new T.CanvasTexture(c); })();
+  const plateTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#f4f4ee'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#1b3fa0'; x.fillRect(0, 0, 14, 32); x.fillStyle = '#111'; x.font = '900 24px system-ui'; x.textBaseline = 'middle'; x.fillText('WF·' + 'ZZZ 70', 18, 17); return new T.CanvasTexture(c); })();
+  const tailM = new T.MeshBasicMaterial({ color: 0xff2020, toneMapped: false }), amberM = new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false }), headM = new T.MeshBasicMaterial({ color: 0xfff2d0, toneMapped: false });
   function vehicleMesh(t) {
-    const g = new T.Group(), cols = PAINT[t.kind], paint = mat(cols[Math.floor(Math.random() * cols.length)], { roughness: 0.35, metalness: 0.3 });
-    const wheels = (pairs, r, w) => { for (const z of pairs) for (const sx of [-1, 1]) { const wh = new T.Mesh(new T.CylinderGeometry(r, r, 0.4, 14), tyre); wh.rotation.z = Math.PI / 2; wh.position.set(sx * (w / 2 - 0.15), r, z); g.add(wh); } };
-    let half, w;
+    const g = new T.Group(), cols = PAINT[t.kind], paint = mat(cols[Math.floor(Math.random() * cols.length)], { roughness: 0.3, metalness: 0.45, envMapIntensity: 2 });
+    const wheels = (pairs, r, w) => { for (const z of pairs) for (const sx of [-1, 1]) { const wh = new T.Mesh(new T.CylinderGeometry(r, r, 0.42, 18), tyre); wh.rotation.z = Math.PI / 2; wh.position.set(sx * (w / 2 - 0.16), r, z); g.add(wh); const rim = new T.Mesh(new T.CylinderGeometry(r * 0.55, r * 0.55, 0.44, 12), chrome); rim.rotation.z = Math.PI / 2; rim.position.copy(wh.position); g.add(rim); } };
+    const plane = (w, h, tex, x, y, z, ry) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 })); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
+    const brand = BRANDS[Math.floor(Math.random() * BRANDS.length)];
+    let half, w, tailY = 0.95;
     if (t.kind === 'lkw') {
-      w = 2.5; half = t.len / 2;
-      box(g, w, 2.6, 2.3, paint, 0, 1.75, -half + 1.15); box(g, w - 0.1, 1.0, 0.1, glass, 0, 2.3, -half - 0.01);
-      box(g, w, 3.3, t.len - 2.6, mat(0xe9e9e6), 0, 2.15, 1.3); box(g, w + 0.05, 0.4, t.len - 2.6, paint, 0, 0.75, 1.3);
-      wheels([-half + 1.1, half - 2.2, half - 0.9], 0.55, w);
+      w = 2.5; half = t.len / 2; const boxL = t.len - 2.7, bz = 1.35;
+      box(g, w, 2.5, 2.2, paint, 0, 1.85, -half + 1.1); box(g, w + 0.02, 0.9, 0.08, glass, 0, 2.45, -half - 0.02);                    // Fahrerhaus, Frontscheibe
+      for (const sx of [-1, 1]) { box(g, 0.06, 0.8, 1.1, glass, sx * (w / 2 + 0.01), 2.45, -half + 0.85); box(g, 0.5, 0.3, 0.12, chrome, sx * (w / 2 + 0.3), 2.5, -half + 0.2); const hl = new T.Mesh(new T.BoxGeometry(0.5, 0.22, 0.06), headM); hl.position.set(sx * 0.85, 0.95, -half - 0.03); g.add(hl); }
+      box(g, w, 0.35, 0.3, mat(0x2a2e3a), 0, 0.7, -half - 0.05); box(g, w * 0.8, 0.22, 0.6, paint, 0, 3.2, -half + 1.0);                 // Stoßfänger, Dachspoiler
+      box(g, w, 3.2, boxL, mat(0xe9ebf0, { roughness: 0.5 }), 0, 2.3, bz); box(g, w + 0.06, 0.12, boxL + 0.06, chrome, 0, 0.72, bz);    // Koffer, Rahmen
+      for (const sx of [-1, 1]) plane(boxL - 0.1, 3.0, sideTex(brand[0], brand[1]), sx * (w / 2 + 0.012), 2.35, bz, sx * Math.PI / 2);
+      plane(w - 0.1, 3.0, rearTex, 0, 2.35, half + 0.012, 0);
+      box(g, w, 0.14, 0.14, mat(0x2a2e3a), 0, 0.55, half - 0.05);                                                                       // Unterfahrschutz
+      for (const sx of [-1, 1]) { box(g, 0.5, 0.5, 0.05, mat(0x15171c), sx * (w / 2 - 0.3), 0.55, half - 0.5); for (const k of [-1, 0, 1]) { const ml = new T.Mesh(new T.SphereGeometry(0.05, 6, 5), amberM); ml.position.set(sx * (w / 2 + 0.02), 0.85, bz + k * boxL * 0.35); g.add(ml); } }
+      for (const sx of [-0.8, -0.4, 0, 0.4, 0.8]) { const ml = new T.Mesh(new T.SphereGeometry(0.045, 6, 5), amberM); ml.position.set(sx, 3.95, half - 0.02); g.add(ml); }
+      wheels([-half + 1.1, half - 2.3, half - 1.0], 0.55, w); tailY = 1.0;
     } else if (t.kind === 'transporter') {
       w = 2.1; half = t.len / 2;
-      box(g, w, 2.2, t.len, paint, 0, 1.45, 0); box(g, w - 0.1, 0.8, 0.1, glass, 0, 1.95, -half - 0.01); box(g, w + 0.02, 0.5, 1.6, glass, 0, 1.95, -half + 1.0);
+      box(g, w, 1.5, t.len, paint, 0, 1.1, 0); box(g, w - 0.08, 0.95, t.len - 1.5, paint, 0, 2.3, 0.7);                                  // Körper, Hochdach hinten
+      const hood = box(g, w - 0.08, 0.95, 1.5, glass, 0, 2.2, -half + 0.85); hood.rotation.x = -0.25;                                    // Frontscheibe schräg
+      for (const sx of [-1, 1]) { plane(t.len - 1.9, 1.5, sideTex(brand[0], brand[1], true), sx * (w / 2 + 0.012), 1.75, 0.85, sx * Math.PI / 2); box(g, 0.06, 0.6, 0.9, glass, sx * (w / 2 + 0.005), 2.05, -half + 1.0); const hl = new T.Mesh(new T.BoxGeometry(0.4, 0.2, 0.06), headM); hl.position.set(sx * 0.7, 0.9, -half - 0.03); g.add(hl); }
+      plane(w - 0.2, 1.9, rearTex, 0, 1.75, half + 0.012, 0); box(g, w + 0.04, 0.25, 0.2, mat(0x2a2e3a), 0, 0.5, half); box(g, w + 0.04, 0.25, 0.2, mat(0x2a2e3a), 0, 0.5, -half);
       wheels([-half + 1.0, half - 1.0], 0.42, w);
     } else {
       w = 1.85; half = t.len / 2;
-      box(g, w, 0.8, t.len, paint, 0, 0.8, 0); box(g, w - 0.15, 0.7, t.len * 0.62, paint, 0, 1.55, 0.25); box(g, w - 0.1, 0.55, t.len * 0.6, glass, 0, 1.56, 0.25);
-      box(g, w * 0.8, 0.08, 1.4, chrome, 0, 1.95, 0.3); // Dachgepäckträger
-      wheels([-half + 0.8, half - 0.8], 0.36, w);
+      box(g, w, 0.62, t.len, paint, 0, 0.72, 0); box(g, w - 0.06, 0.2, t.len - 0.1, paint, 0, 1.1, 0);                                    // Karosserie mit Schulter
+      box(g, w - 0.22, 0.62, t.len * 0.6, glass, 0, 1.5, 0.3); box(g, w - 0.18, 0.08, t.len * 0.62, paint, 0, 1.84, 0.3);                 // Fenster ringsum, Dach
+      for (const sx of [-1, 1]) for (const z of [-0.45, 0.3, 1.05]) box(g, 0.08, 0.62, 0.09, paint, sx * (w / 2 - 0.12), 1.5, z);         // Säulen
+      box(g, w * 0.82, 0.1, 1.5, chrome, 0, 1.95, 0.35); box(g, w * 0.7, 0.34, 1.2, mat(0x2a2e3a, { roughness: 0.6 }), 0, 2.17, 0.35);     // Träger mit Dachbox
+      for (const z of [-half, half]) box(g, w + 0.06, 0.2, 0.16, mat(0x2a2e3a), 0, 0.5, z);
+      for (const sx of [-1, 1]) { const hl = new T.Mesh(new T.BoxGeometry(0.36, 0.16, 0.06), headM); hl.position.set(sx * 0.62, 0.82, -half - 0.03); g.add(hl); }
+      wheels([-half + 0.8, half - 0.8], 0.36, w); tailY = 0.85;
     }
-    // Rücklichter und Blinker hinten (+z ist hinten)
-    const tail = new T.MeshBasicMaterial({ color: 0xff2020, toneMapped: false });
-    for (const sx of [-1, 1]) { const l = new T.Mesh(new T.BoxGeometry(0.35, 0.18, 0.06), tail); l.position.set(sx * (w / 2 - 0.25), 0.95, half + 0.02); g.add(l); }
-    const bl = [-1, 1].map(sx => { const m = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false })); m.position.set(sx * (w / 2 - 0.05), 1.25, half + 0.05); g.add(m); return m; });
+    // Rücklichter, Kennzeichen, Blinker hinten (+z ist hinten)
+    for (const sx of [-1, 1]) { const l = new T.Mesh(new T.BoxGeometry(0.34, 0.2, 0.06), tailM); l.position.set(sx * (w / 2 - 0.25), tailY, half + 0.03); g.add(l); }
+    const pl = new T.Mesh(new T.PlaneGeometry(0.62, 0.16), new T.MeshBasicMaterial({ map: plateTex })); pl.position.set(0, tailY - 0.28, half + 0.1); g.add(pl);
+    const bl = [-1, 1].map(sx => { const m = new T.Mesh(new T.BoxGeometry(0.2, 0.2, 0.08), new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false })); m.position.set(sx * (w / 2 - 0.02), tailY + 0.24, half + 0.04); g.add(m); return m; });
     g.userData.blink = bl;
     return g;
   }
@@ -191,17 +216,32 @@ export function addAutobahn(track) {
   }
 
   // ---------- Münzen, Plasma-Pucks, Blei-Anhänger, Anzeige ----------
-  const coinGeo = new T.CylinderGeometry(0.62, 0.62, 0.14, 28).rotateX(Math.PI / 2);
-  const coinMat = new T.MeshStandardMaterial({ color: 0xffc83a, emissive: 0xffa000, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.25 });
-  const coinRim = new T.MeshBasicMaterial({ color: 0xfff1a8, toneMapped: false });
-  const rimGeo = new T.TorusGeometry(0.62, 0.06, 8, 28);
+  // Watt-Münze (überarbeitet 12.12.2026, Kevin: „die münzen müssen auch cooler aussehen“): sechseckige Goldmünze mit geprägtem
+  // Blitz, gegenläufig kreisender Neonring, Lichtsäule und Leuchtfleck auf der Fahrbahn; beim Einsammeln platzt ein Lichtring auf.
+  const coinFace = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(52, 44, 6, 64, 64, 64); g.addColorStop(0, '#fff6c2'); g.addColorStop(0.55, '#ffc531'); g.addColorStop(1, '#c97a00'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = '#8a4e00'; x.lineWidth = 7; x.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; x[k ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); } x.closePath(); x.stroke();
+    x.fillStyle = '#fffbe6'; x.strokeStyle = '#8a4e00'; x.lineWidth = 4; x.beginPath(); [[72, 20], [42, 70], [60, 70], [52, 108], [88, 54], [68, 54]].forEach(([px, py], k) => x[k ? 'lineTo' : 'moveTo'](px, py)); x.closePath(); x.fill(); x.stroke(); return new T.CanvasTexture(c); })();
+  const coinGeo = new T.CylinderGeometry(0.66, 0.66, 0.16, 6).rotateX(Math.PI / 2);
+  const coinSide = new T.MeshStandardMaterial({ color: 0xffb41f, emissive: 0xb86a00, emissiveIntensity: 0.5, metalness: 1, roughness: 0.22, envMapIntensity: 2.5 });
+  const coinCap = new T.MeshStandardMaterial({ map: coinFace, emissive: 0xffffff, emissiveMap: coinFace, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.25, envMapIntensity: 2.5 });
+  const ringGeo = new T.TorusGeometry(0.95, 0.045, 6, 36), ringMat = new T.MeshBasicMaterial({ color: 0x7af7ff, toneMapped: false });
+  const beamTex = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,220,120,0)'); g.addColorStop(1, 'rgba(255,200,80,.75)'); x.fillStyle = g; x.fillRect(0, 0, 32, 128); const h = x.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = h; x.fillRect(0, 0, 32, 128); return new T.CanvasTexture(c); })();
   const glowTexC = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,220,120,0.9)'); g.addColorStop(1, 'rgba(255,160,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const addM = (o) => new T.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide }, o));
+  const beamGeo = new T.PlaneGeometry(1.1, 3.4).translate(0, 1.2, 0), spotGeo = new T.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), popGeo = new T.RingGeometry(0.75, 1, 28);
   const coinMeshes = []; let coinsBuilt = null;
   function buildCoins(coins, lanes) {
     for (const c of coins) {
-      const g = new T.Group(), d = new T.Mesh(coinGeo, coinMat), rim = new T.Mesh(rimGeo, coinRim); d.castShadow = true; g.add(d, rim);
-      const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexC, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); sp.scale.set(2.6, 2.6, 1); g.add(sp);
-      track.at(c.s, tmpA); g.position.set(tmpA.x + tmpA.lx * lanes[c.lane], (tmpA.y || 0) + 1.15, tmpA.z + tmpA.lz * lanes[c.lane]); g.userData.yaw = Math.atan2(-tmpA.tx, -tmpA.tz); g.userData.y = g.position.y;
+      const g = new T.Group(), spin = new T.Group(); g.add(spin);
+      const d = new T.Mesh(coinGeo, [coinSide, coinCap, coinCap]); d.castShadow = true; spin.add(d);
+      const ring = new T.Mesh(ringGeo, ringMat); ring.rotation.x = 1.15; g.add(ring);
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexC, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); sp.scale.set(3, 3, 1); g.add(sp);
+      const beam = new T.Mesh(beamGeo, addM({ map: beamTex, opacity: 0.5 })); beam.position.y = -1.1; g.add(beam); const beam2 = beam.clone(); beam2.rotation.y = Math.PI / 2; g.add(beam2);
+      const spot = new T.Mesh(spotGeo, addM({ map: glowTexC, opacity: 0.7 })); spot.position.y = -1.08; g.add(spot);
+      track.at(c.s, tmpA); const x = tmpA.x + tmpA.lx * lanes[c.lane], z = tmpA.z + tmpA.lz * lanes[c.lane], y = (tmpA.y || 0) + 1.2; g.position.set(x, y, z);
+      // Lichtring beim Einsammeln (liegt außerhalb der Münzgruppe, damit er nach dem Verschwinden weiterläuft)
+      const pop = new T.Mesh(popGeo, addM({ color: 0xffe27a, opacity: 0 })); pop.position.set(x, y, z); pop.visible = false; group.add(pop);
+      g.userData = { yaw: Math.atan2(-tmpA.tx, -tmpA.tz), y, spin, ring, pop, k: 1, was: true, popT: 0 };
       group.add(g); coinMeshes.push(g);
     }
     coinsBuilt = coins;
@@ -231,9 +271,14 @@ export function addAutobahn(track) {
   function itemsVisual(t) {
     const race = X.race, me = X.me;
     if (race.coins) {
-      if (coinsBuilt !== race.coins) { for (const m of coinMeshes) group.remove(m); coinMeshes.length = 0; buildCoins(race.coins, track.lanes); }
-      const lap = Math.floor(me.s / LEN), st = me.coin;
-      coinMeshes.forEach((m, i) => { const got = st && st.lap === lap && st.got.has(i); m.visible = !got && Math.abs(wrapRel2(m.position, me)) < 400; m.rotation.y = m.userData.yaw + t * 3 + i * 0.3; m.position.y = m.userData.y + Math.sin(t * 2.5 + i) * 0.15; });
+      if (coinsBuilt !== race.coins) { for (const m of coinMeshes) { group.remove(m); group.remove(m.userData.pop); } coinMeshes.length = 0; buildCoins(race.coins, track.lanes); }
+      const dtc = Math.min(0.1, Math.max(0, t - (itemsVisual.t || t))); itemsVisual.t = t;
+      coinMeshes.forEach((m, i) => { const c = race.coins[i], u = m.userData, there = race.t >= c.until;
+        if (u.was && !there) { u.popT = 1; u.pop.visible = true; } u.was = there;                     // gerade eingesammelt: Lichtring
+        if (u.popT > 0) { u.popT = Math.max(0, u.popT - dtc * 3); const s = 1 + (1 - u.popT) * 3; u.pop.scale.set(s, s, s); u.pop.material.opacity = u.popT * 0.9; u.pop.quaternion.copy(X.camera.quaternion); if (u.popT <= 0) u.pop.visible = false; }
+        u.k += ((there ? 1 : 0) - u.k) * Math.min(1, dtc * (there ? 5 : 14));                           // weich wieder einblenden
+        m.visible = u.k > 0.02 && wrapRel2(m.position, me) < 420; if (!m.visible) return;
+        m.scale.setScalar(u.k); u.spin.rotation.y = u.yaw + t * 2.6 + i * 0.3; u.ring.rotation.z = -t * 1.9 + i; m.position.y = u.y + Math.sin(t * 2.5 + i) * 0.14; });
     }
     puckPool.forEach(m => { m.visible = false; });
     race.pucks.forEach((p, i) => { const m = puckMesh(i); track.at(p.s, tmpA); m.visible = true; m.position.set(tmpA.x + tmpA.lx * p.lat, (tmpA.y || 0) + 0.6, tmpA.z + tmpA.lz * p.lat); m.rotation.y = Math.atan2(-tmpA.tx, -tmpA.tz); m.children[0].rotation.y = t * 20; });
@@ -280,7 +325,7 @@ export function addAutobahn(track) {
     if (!X) return;
     if (envRT) { if (X.scene.environment === envRT.texture) X.scene.environment = null; envRT.dispose(); envRT = null; }
     for (const m of meshes.values()) group.remove(m); meshes.clear();
-    for (const m of coinMeshes) group.remove(m); coinMeshes.length = 0; coinsBuilt = null; puckPool.forEach(m => { m.visible = false; }); for (const g of leads.values()) group.remove(g); leads.clear(); if (hudEl) hudEl.style.display = 'none';
+    for (const m of coinMeshes) { group.remove(m); group.remove(m.userData.pop); } coinMeshes.length = 0; coinsBuilt = null; puckPool.forEach(m => { m.visible = false; }); for (const g of leads.values()) group.remove(g); leads.clear(); if (hudEl) hudEl.style.display = 'none';
     bar.style.display = 'none'; flash.style.opacity = 0; X = null;
   };
   track.step = dt => { if (X && X.special) sectionStep(dt); };

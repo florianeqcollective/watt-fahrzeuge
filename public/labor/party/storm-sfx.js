@@ -10,6 +10,12 @@ export const Sfx = {
   },
   ok() { if (!this.on) return false; this.init(); if (!this.ctx) return false; if (this.ctx.state === 'suspended') this.ctx.resume(); return true; },
   tone(f, t0, d, type = 'square', g = 0.12) { const c = this.ctx, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.value = f; a.gain.setValueAtTime(0, t0); a.gain.linearRampToValueAtTime(g, t0 + 0.01); a.gain.exponentialRampToValueAtTime(0.001, t0 + d); o.connect(a).connect(this.master); o.start(t0); o.stop(t0 + d + 0.05); },
+  // Münze eingesammelt: kurzer heller Doppelton, steigt innerhalb einer Fünferreihe an (Kevin, 12.12.2026)
+  coin(n = 0) { if (!this.ok()) return; const t = this.ctx.currentTime, k = 1 + (n % 5) * 0.06; this.tone(1175 * k, t, 0.09, 'triangle', 0.11); this.tone(1568 * k, t + 0.065, 0.24, 'triangle', 0.1); },
+  // Rempler: dumpfer Schlag plus kurzes Blech-Rauschen, k = Stärke 0 bis 1
+  bump(k = 0.6) { if (!this.ok()) return; const c = this.ctx, t = c.currentTime, g = 0.25 + 0.5 * k;
+    const o = c.createOscillator(), a = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.2); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.26); o.connect(a).connect(this.master); o.start(t); o.stop(t + 0.3);
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), b = c.createGain(); n.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 900 + 900 * k; f.Q.value = 0.8; b.gain.setValueAtTime(g * 0.7, t); b.gain.exponentialRampToValueAtTime(0.001, t + 0.16); n.connect(f).connect(b).connect(this.master); n.start(t, Math.random()); n.stop(t + 0.2); },
   jingle() { if (!this.ok()) return; const t = this.ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.08, 0.18)); },
   success() { if (!this.ok()) return; const t = this.ctx.currentTime; [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, t + i * 0.06, 0.25, 'sawtooth', 0.08)); },
   fail() { if (!this.ok()) return; const t = this.ctx.currentTime; [330, 262, 196].forEach((f, i) => this.tone(f, t + i * 0.16, 0.3, 'triangle', 0.15)); },

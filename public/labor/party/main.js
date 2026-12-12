@@ -22,6 +22,7 @@ import { GwRace } from './gw-race.js';
 import { forceOffer, GW } from './gegenwind.js';
 import { CALM, calmProgress, calmIn, zoneOfKind, zoneTask } from './calm.js';
 import { shiftLane, nearestLane } from './lanes.js';
+import { Sfx } from './storm-sfx.js';
 import { startFern, laneBadge } from './fern.js';
 const music = new Music();
 
@@ -210,6 +211,25 @@ function pipRender(dt) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
 }
 const _pv = new T.Vector3();
+// Rempler (Kevin, 12.12.2026: „bei remplern akustisch und visuell“): dumpfer Schlag, Funken an der Stoßstelle, Kamera wackelt, Bildrand blitzt
+const bumpFx = (() => { const N = 36, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const pts = new T.Points(g, new T.PointsMaterial({ size: 0.34, color: 0xffc070, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false })); pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  const edge = document.createElement('div'); edge.style.cssText = 'position:fixed;inset:0;z-index:28;pointer-events:none;opacity:0;box-shadow:inset 0 0 calc(120px*var(--u,1)) calc(30px*var(--u,1)) rgba(255,150,60,.85)'; document.body.appendChild(edge);
+  return { pts, pos, vel, N, life: 0, shake: 0, edge }; })();
+function onBump(b) {
+  if (!race || !player || (b.back !== player && b.front !== player)) return;
+  const k = clamp(b.dv / 7, 0.25, 1), rb = rigs[b.back.id]; Sfx.bump(k); bumpFx.shake = Math.max(bumpFx.shake, 0.25 + 0.5 * k); if (!rb) return;
+  const p = rb.root.position, y = rb.root.rotation.y, fx = -Math.sin(y), fz = -Math.cos(y);
+  for (let i = 0; i < bumpFx.N; i++) { bumpFx.pos.set([p.x + fx * 2 + (Math.random() - 0.5) * 1.2, p.y + 0.5 + Math.random() * 0.5, p.z + fz * 2 + (Math.random() - 0.5) * 1.2], i * 3); bumpFx.vel.set([(Math.random() - 0.5) * 9 - fx * 3, 2 + Math.random() * 5, (Math.random() - 0.5) * 9 - fz * 3], i * 3); }
+  bumpFx.life = 1; bumpFx.pts.visible = true;
+}
+function bumpFrame(dt) {
+  const f = bumpFx; f.edge.style.opacity = f.shake > 0.02 ? f.shake * 0.9 : 0;
+  if (f.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * f.shake * 0.5; camera.position.y += (Math.random() - 0.5) * f.shake * 0.35; f.shake *= Math.exp(-dt * 7); }
+  if (f.life <= 0) return; f.life -= dt * 2.2;
+  for (let i = 0; i < f.N * 3; i += 3) { f.vel[i + 1] -= 16 * dt; f.pos[i] += f.vel[i] * dt; f.pos[i + 1] += f.vel[i + 1] * dt; f.pos[i + 2] += f.vel[i + 2] * dt; }
+  f.pts.geometry.attributes.position.needsUpdate = true; f.pts.material.opacity = Math.max(0, f.life); if (f.life <= 0) f.pts.visible = false;
+}
 function onHit(h) {
   if (!race || !player) return; const mine = h.by === player, me = h.q === player; if (!mine && !me) return;
   const i = race.R.indexOf(mine ? h.q : h.by);
@@ -294,7 +314,7 @@ function startRace(lobby, ti) {
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
   race.grid(); if (race.gwOn) { const back = race.R.reduce((a, b) => (b.s < a.s ? b : a)); if (back !== player) { [back.s, player.s] = [player.s, back.s]; [back.lat, player.lat] = [player.lat, back.lat]; back.latT = back.lat; player.latT = player.lat; } }
   netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
-  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onHit = onHit; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
+  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onHit = onHit; race.onCoin = n => Sfx.coin(n); race.onBump = onBump; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
   ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
   startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
@@ -423,6 +443,7 @@ function frame(ts) {
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);
+  bumpFrame(dt);
   if (bloom && S.quality !== 'low') bloom.render(scene, camera); else renderer.render(scene, camera);
   pipRender(dt);
   hud.swing(dt, player, hacc);
@@ -439,7 +460,7 @@ window.__party = {
   get env() { return env; },
   S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
-  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx, laneCmd, fernCmd, get fern() { return fern; },
+  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx, laneCmd, fernCmd, Sfx, get fern() { return fern; },
   gwForce(kind) { if (race && player && player.gw && player.gw.phase === 'idle') { forceOffer(player.gw, GW, kind || null); race.emit('Gegenwind-Challenge: ' + player.gw.type.name, 'gw-offer', player, { type: player.gw.type }); } },
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
 };

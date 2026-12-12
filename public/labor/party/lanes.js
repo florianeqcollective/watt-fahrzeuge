@@ -52,7 +52,7 @@ export function laneAI(st, look, vSelf, dt, t, lats, curLat, rnd, coinLane) {
 }
 
 // ---------- Münzen (Kevin, 12.12.2026: „bei 50/50 Münzen gibts einen recht guten boost für 20 sekunden“) ----------
-export const COINS = { groups: 10, perGroup: 5, spacing: 7, goal: 50, boostSecs: 20, boostK: 0.6, catch: 1.7 };
+export const COINS = { groups: 10, perGroup: 5, spacing: 7, goal: 50, boostSecs: 20, boostK: 0.6, catch: 1.7, respawn: 6 };
 
 // Münzreihen je Runde, jede Reihe auf einer anderen Spur als die vorige (wer alle will, muss wechseln). Nicht im Startbereich.
 export function makeCoins(len, nLanes, rnd) {
@@ -60,23 +60,22 @@ export function makeCoins(len, nLanes, rnd) {
   for (let g = 0; g < COINS.groups; g++) {
     let lane; do { lane = Math.floor(rnd() * nLanes); } while (lane === prev && nLanes > 1); prev = lane;
     const s0 = 250 + span * (g + 0.2 + rnd() * 0.6) / COINS.groups;
-    for (let k = 0; k < COINS.perGroup; k++) out.push({ i: out.length, g, lane, s: s0 + k * COINS.spacing });
+    for (let k = 0; k < COINS.perGroup; k++) out.push({ i: out.length, g, lane, s: s0 + k * COINS.spacing, until: -1 });
   }
   return out;
 }
-export const createCoinState = () => ({ count: 0, lap: -1, got: new Set(), boosts: 0 });
+export const createCoinState = () => ({ count: 0, boosts: 0 });
 
-// Fahrer fuhr von s0 nach s1 (über mehrere Runden gezählt) auf Seitenlage lat. Jede Münze zählt einmal pro Runde.
-// Rückgabe: { picked, boost }. Bei 50 Münzen gibt es den Boost, der Zähler beginnt wieder bei 0.
-export function stepCoins(st, s0, s1, lat, coins, len, lats) {
+// Fahrer fuhr von s0 nach s1 (über mehrere Runden gezählt) auf Seitenlage lat, t = Rennzeit.
+// Die Münzen gehören allen: Wer zuerst kommt, schnappt sie weg; erst nach COINS.respawn Sekunden liegt sie wieder da
+// (Kevin, 12.12.2026: „dass der vordermann einem sie wegschnappen kann“). Rückgabe: { picked, boost }. Bei 50 Münzen gibt es den Boost.
+export function stepCoins(st, s0, s1, lat, coins, len, lats, t = 0) {
   const res = { picked: 0, boost: false }; if (s1 <= s0) return res;
   for (let base = Math.floor(s0 / len) * len; base <= s1; base += len) {
-    const lap = Math.round(base / len);
     for (const c of coins) {
       const at = base + c.s; if (at <= s0 || at > s1) continue;
-      if (st.lap !== lap) { st.lap = lap; st.got = new Set(); }
-      if (st.got.has(c.i) || Math.abs(lat - lats[c.lane]) > COINS.catch) continue;
-      st.got.add(c.i); st.count++; res.picked++;
+      if (t < c.until || Math.abs(lat - lats[c.lane]) > COINS.catch) continue;
+      c.until = t + COINS.respawn; c.by = st; st.count++; res.picked++;
       if (st.count >= COINS.goal) { st.count -= COINS.goal; st.boosts++; res.boost = true; }
     }
   }

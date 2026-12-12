@@ -156,14 +156,18 @@ export function yasScenery(env) {
     const duneM = lam(0xa07a4e); for (let k = 0; k < 18; k++) { const a = 0.2 + (k / 18) * (Math.PI - 0.4), d = 1500 + rnd() * 700, r = 160 + rnd() * 240; const m = new T.Mesh(new T.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), duneM); m.scale.set(r, 25 + rnd() * 45, r * 0.6); m.position.set(CX + Math.cos(a) * d * 1.3, 0, CZ + Math.sin(a) * d); group.add(m); }
 
     // Auslaufzone, Leitplanke mit Werbebanden, Fangzaun
-    const runM = flat({ map: ctex(64, 64, (x, w, h) => { x.fillStyle = '#3a4560'; x.fillRect(0, 0, w, h); x.fillStyle = '#4a5a7e'; for (let k = 0; k < 4; k++) x.fillRect(0, k * 16, w, 8); }) });
+    // Auslaufzone wie am echten Kurs: dunkler Asphalt mit schrägen blauen und weißen Lackstreifen, Körnung, weiße Randlinie (matt, wird beleuchtet)
+    const runM = flat({ map: ctex(256, 256, (x, w, h) => { x.fillStyle = '#23262f'; x.fillRect(0, 0, w, h);
+      x.save(); x.beginPath(); x.rect(w * 0.18, 0, w * 0.82, h); x.clip(); for (let k = -2; k < 6; k++) { x.fillStyle = k % 2 ? '#1c5f96' : '#d9dee6'; x.beginPath(); x.moveTo(w * 0.18, k * 64); x.lineTo(w, k * 64 + 96); x.lineTo(w, k * 64 + 128); x.lineTo(w * 0.18, k * 64 + 32); x.closePath(); x.fill(); } x.restore();
+      for (let k = 0; k < 2600; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.07)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      x.fillStyle = '#f2f2ee'; x.fillRect(w * 0.02, 0, w * 0.035, h); }) }); runM.userData.matte = true;
     ribbon(ROAD + 1.1, RUN, 0.02, 6, runM); ribbon(-RUN, -ROAD - 1.1, 0.02, 6, runM);
     const ads = ['WATT', 'YAS', 'KADENZ', 'FTP', 'TURBO', 'MARINA', 'WINDSCHATTEN', 'SPRINT'], cols = ['#e8233a', '#12c9b5', '#ffb347', '#3a6bff', '#f6efe6', '#8f6bff', '#ff2e9a', '#2fd5ff'];
     const bandTex = ctex(1024, 64, (x, w, h) => { for (let k = 0; k < 8; k++) { x.fillStyle = '#141024'; x.fillRect(k * 128, 0, 128, h); x.fillStyle = cols[k]; x.font = 'bold 30px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ads[k], k * 128 + 64, h / 2 + 2); x.fillRect(k * 128, 0, 128, 5); } });
     const bandR = bandTex.clone(); bandR.needsUpdate = true; bandR.repeat.set(-1, 1);
     wall(RUN, 0, 0.9, flat({ map: bandTex }), 0, N, 64); wall(-RUN, 0, 0.9, flat({ map: bandR }), 0, N, 64);
     [RUN, -RUN].forEach(o => wall(o, 0.9, 1.15, flat({ color: 0xc8c4d8 })));
-    const fence = flat({ transparent: true, depthWrite: false, map: ctex(64, 64, (x, w, h) => { x.strokeStyle = 'rgba(220,220,235,.35)'; x.lineWidth = 2; for (let k = -64; k < 128; k += 16) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 64, h); x.stroke(); x.beginPath(); x.moveTo(k + 64, 0); x.lineTo(k, h); x.stroke(); } x.fillStyle = 'rgba(160,160,180,.8)'; x.fillRect(0, 0, 3, h); }) });
+    const fence = flat({ transparent: true, depthWrite: false, map: ctex(64, 64, (x, w, h) => { x.strokeStyle = 'rgba(200,205,225,.2)'; x.lineWidth = 1.5; for (let k = -64; k < 128; k += 16) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 64, h); x.stroke(); x.beginPath(); x.moveTo(k + 64, 0); x.lineTo(k, h); x.stroke(); } x.fillStyle = 'rgba(160,160,180,.8)'; x.fillRect(0, 0, 3, h); }) });
     [RUN + 0.2, -RUN - 0.2].forEach(o => wall(o, 1.15, 4.2, fence, 0, N, 3));
     // Flutlichtmasten
     const poleM = lam(0x9a96ae), headM = flat({ color: 0xfff6e0 });

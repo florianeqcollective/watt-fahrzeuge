@@ -67,13 +67,57 @@ const BUILD = {
     nozzle(B, 0, 0, 1.06, 0.22, 0.2, 0xff8a2a);
     return { seat: [0, -0.22, -0.32], sc: 0.62, pose: 'sitz', hands: () => [V(-0.1, 0.33, -0.7), V(0.1, 0.33, -0.7)] };
   },
+  // Ente (Entenflügler), überarbeitet am 12.12.2026 (Kevin: „grafik für fahrzeug ente deutlich verbessern“): schlanker Jet mit
+  // Blechstößen und Nieten auf den Flügeln, Triebwerksgondeln mit Leuchtringen, Winglets mit Positionslichtern, Lufteinlässen,
+  // Rückenfinne, größerer Kanzel mit Rahmen und orangefarbener Schnabelspitze.
   ente(B, col) {
-    const g = B.g, wh = toon(0xf3f0ff), tq = toon(col ?? 0x12c9b5), hex = '#' + new T.Color(col ?? 0x12c9b5).getHexString();
-    const f = fuselage([[-1.55, 0.0], [-1.2, 0.15], [-0.4, 0.3], [0.6, 0.3], [1.2, 0.26]], 0xf3f0ff, (x, w, h) => { x.fillStyle = hex; x.fillRect(0, h * 0.12, w, h * 0.03); for (let i = 0; i < 6; i++) x.fillRect(w * 0.4, h * (0.3 + i * 0.07), w * 0.2, h * 0.025); x.fillStyle = '#ff2e9a'; x.fillRect(0, h * 0.7, w, h * 0.02); }); f.scale.y = 0.85; g.add(f);
-    g.add(wing(sym([[0.2, -0.1], [1.3, 0.85], [1.3, 1.0], [0.2, 1.05]]), 0.06, wh, -0.08)); g.add(wing(sym([[0.2, -1.0], [0.62, -0.72], [0.62, -0.62], [0.2, -0.62]]), 0.04, tq, 0.04));
-    for (const sx of [-1, 1]) { const fin = profile([[0.6, 0.15], [0.95, 0.75], [1.12, 0.75], [1.18, 0.15]], 0.05, tq, { bevel: 0.02, sharp: true }); fin.position.x = sx * 0.26; fin.rotation.z = -sx * 0.28; g.add(fin); nozzle(B, sx * 0.13, 0, 1.2, 0.12, 0.2, 0xff8a2a); put(g, new T.Mesh(new T.BoxGeometry(0.05, 0.03, 1.2), neon(0xff2e9a)), sx * 0.7, -0.05, 0.4, 0, -sx * 0.78, 0); }
-    pad(B, 0, -0.3, -0.9, 0.14, 0x48e8ff); pad(B, -0.75, -0.12, 0.6, 0.17, 0x48e8ff); pad(B, 0.75, -0.12, 0.6, 0.17, 0x48e8ff);
-    canopy(g, 0.16, -0.5, 0.55, 0.24, 0.4, tq);
+    const g = B.g, base = col ?? 0x12c9b5, tq = toon(base), hex = '#' + new T.Color(base).getHexString(), dark = toon(0x23263a), steel = toon(0x9aa3b8), orange = toon(0xff9a1f);
+    // Rumpf: Lackierung mit Farbkeil an der Nase, Längsstreifen, Blechstößen und Wartungsklappen
+    const f = fuselage([[-1.62, 0.0], [-1.5, 0.05], [-1.2, 0.16], [-0.6, 0.29], [0.1, 0.33], [0.7, 0.3], [1.15, 0.22], [1.25, 0.16]], 0xf3f0ff, (x, w, h) => {
+      x.fillStyle = hex; x.fillRect(0, 0, w, h * 0.16); x.fillRect(0, h * 0.9, w, h * 0.1);
+      x.fillStyle = '#ff2e9a'; x.fillRect(0, h * 0.16, w, h * 0.014);
+      x.fillStyle = hex; for (const u of [0.22, 0.72]) { x.beginPath(); x.moveTo(w * u, h * 0.2); x.lineTo(w * (u + 0.06), h * 0.2); x.lineTo(w * (u + 0.035), h * 0.86); x.lineTo(w * (u + 0.025), h * 0.86); x.closePath(); x.fill(); }
+      x.strokeStyle = 'rgba(20,24,40,.38)'; x.lineWidth = 2; for (const v of [0.3, 0.45, 0.6, 0.75]) { x.beginPath(); x.moveTo(0, h * v); x.lineTo(w, h * v); x.stroke(); }
+      for (let k = 0; k < 8; k++) { x.beginPath(); x.moveTo(w * k / 8, h * 0.18); x.lineTo(w * k / 8, h * 0.9); x.stroke(); }
+      x.fillStyle = 'rgba(20,24,40,.5)'; for (let k = 0; k < 8; k++) for (const v of [0.3, 0.45, 0.6, 0.75]) for (let d = 0; d < 6; d++) x.fillRect(w * (k / 8 + 0.012 + d * 0.02), h * v + 4, 2, 2);
+      x.fillStyle = '#23263a'; for (const u of [0.1, 0.6]) x.fillRect(w * u, h * 0.5, w * 0.05, h * 0.05);
+    }); f.scale.y = 0.82; g.add(f);
+    put(g, lathe([[-0.13, 0.0], [-0.08, 0.035], [0.0, 0.052]], orange, 20), 0, 0, -1.5);          // Schnabelspitze
+    g.add(rod(V(0, 0, -1.6), V(0, 0, -1.86), 0.012, steel)); put(g, new T.Mesh(new T.SphereGeometry(0.022, 8, 6), neon(0xff3b3b)), 0, 0, -1.87);
+    // Flügel mit Blechstößen (Textur kachelt je Meter), farbige Vorderkante, Leuchtleiste, Querruder
+    const panel = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#eef0f6'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(30,34,52,.45)'; x.lineWidth = 2; x.strokeRect(1, 1, w - 2, h - 2); x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.stroke(); x.fillStyle = 'rgba(30,34,52,.5)'; for (let k = 6; k < w; k += 12) { x.fillRect(k, 5, 2, 2); x.fillRect(k, h - 7, 2, 2); x.fillRect(5, k, 2, 2); } });
+    panel.wrapS = panel.wrapT = T.RepeatWrapping; panel.repeat.set(2.2, 2.2); const wingM = toon(0xffffff, { map: panel });
+    g.add(wing(sym([[0.22, -0.2], [0.5, 0.2], [1.38, 0.88], [1.38, 1.02], [0.22, 1.06]]), 0.07, wingM, -0.08));
+    g.add(wing(sym([[0.2, -1.05], [0.66, -0.74], [0.66, -0.62], [0.2, -0.6]]), 0.045, tq, 0.05));       // Entenflügel vorn
+    for (const sx of [-1, 1]) {
+      put(g, new T.Mesh(new T.BoxGeometry(0.07, 0.05, 1.12), tq), sx * 0.94, -0.06, 0.56, 0, -sx * 0.915, 0);          // Vorderkante in Farbe
+      put(g, new T.Mesh(new T.BoxGeometry(0.03, 0.02, 1.1), neon(0xff2e9a)), sx * 0.97, -0.03, 0.53, 0, -sx * 0.915, 0);   // Leuchtleiste
+      put(g, new T.Mesh(new T.BoxGeometry(0.62, 0.025, 0.1), dark), sx * 0.86, -0.05, 1.0);                               // Querruder
+      put(g, new T.Mesh(new T.BoxGeometry(0.03, 0.02, 0.36), neon(0x48e8ff)), sx * 0.63, 0.085, -0.72, 0, -sx * 0.6, 0);    // Leuchtkante am Entenflügel
+      // Winglet mit Positionslicht (links rot, rechts grün)
+      const wl = profile([[0.84, -0.06], [0.98, 0.3], [1.1, 0.3], [1.04, -0.06]], 0.035, tq, { bevel: 0.012, sharp: true }); wl.position.x = sx * 1.38; wl.rotation.z = -sx * 0.22; g.add(wl);
+      const nav = sx < 0 ? 0xff3b3b : 0x3bff7a; put(g, new T.Mesh(new T.SphereGeometry(0.035, 10, 8), neon(nav)), sx * 1.44, 0.25, 1.0); put(g, sprite(nav, 0.5, 0.7), sx * 1.44, 0.25, 1.0);
+      // Triebwerksgondel: Einlauf mit Leuchtring, Mantel mit Kühlrippen, Düse
+      put(g, lathe([[-0.62, 0.1], [-0.56, 0.15], [-0.2, 0.165], [0.25, 0.15], [0.42, 0.125]], dark, 28), sx * 0.45, -0.04, 0.72);
+      put(g, new T.Mesh(new T.TorusGeometry(0.125, 0.022, 10, 28), neon(0x48e8ff)), sx * 0.45, -0.04, 0.11);
+      put(g, new T.Mesh(new T.CircleGeometry(0.105, 20), basic(0x07030f)), sx * 0.45, -0.04, 0.105, 0, Math.PI, 0);
+      for (const z of [0.5, 0.62, 0.74]) put(g, new T.Mesh(new T.TorusGeometry(0.168, 0.012, 6, 28), steel), sx * 0.45, -0.04, z);
+      nozzle(B, sx * 0.45, -0.04, 1.3, 0.13, 0.18, 0xff8a2a);
+      // Seitenleitwerk: nach außen geneigt, weißer Streifen, Leuchtspitze
+      const fin = profile([[0.62, 0.14], [0.98, 0.8], [1.16, 0.8], [1.22, 0.14]], 0.05, tq, { bevel: 0.02, sharp: true }); fin.position.x = sx * 0.3; fin.rotation.z = -sx * 0.3; g.add(fin);
+      put(g, new T.Mesh(new T.BoxGeometry(0.058, 0.07, 0.34), toon(0xf3f0ff)), sx * 0.44, 0.58, 1.04, 0, 0, -sx * 0.3);
+      put(g, new T.Mesh(new T.BoxGeometry(0.03, 0.03, 0.2), neon(0xff2e9a)), sx * 0.535, 0.87, 1.07);
+      // Lufteinlass am Rumpf
+      put(g, new T.Mesh(new T.BoxGeometry(0.07, 0.13, 0.34), dark), sx * 0.27, 0.02, -0.12, 0, sx * 0.12, 0); put(g, new T.Mesh(new T.PlaneGeometry(0.11, 0.1), basic(0x07030f)), sx * 0.3, 0.02, -0.295, 0, Math.PI, 0);
+    }
+    // Rückenfinne mit Leuchtlinie, Antenne
+    const spine = profile([[0.1, 0.24], [0.5, 0.36], [1.05, 0.3], [1.1, 0.2]], 0.06, tq, { bevel: 0.02 }); g.add(spine);
+    put(g, new T.Mesh(new T.BoxGeometry(0.02, 0.02, 0.7), neon(0x48e8ff)), 0, 0.365, 0.62);
+    g.add(rod(V(0, 0.3, 0.2), V(0, 0.52, 0.28), 0.01, steel)); put(g, new T.Mesh(new T.SphereGeometry(0.02, 8, 6), neon(0xffe14a)), 0, 0.53, 0.28);
+    // Bauch: Leuchtstreifen und Schwebekissen
+    put(g, new T.Mesh(new T.BoxGeometry(0.06, 0.02, 1.5), neon(0x48e8ff)), 0, -0.275, 0.1);
+    pad(B, 0, -0.3, -0.95, 0.14, 0x48e8ff); pad(B, -0.8, -0.13, 0.62, 0.17, 0x48e8ff); pad(B, 0.8, -0.13, 0.62, 0.17, 0x48e8ff);
+    canopy(g, 0.15, -0.56, 0.62, 0.27, 0.46, dark);
     return { seat: [0, -0.22, -0.38], sc: 0.55, pose: 'sitz', hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)] };
   }
 };
