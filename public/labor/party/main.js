@@ -21,6 +21,8 @@ import { Music } from './music.js';
 import { GwRace } from './gw-race.js';
 import { forceOffer, GW } from './gegenwind.js';
 import { CALM, calmProgress, calmIn, zoneOfKind, zoneTask } from './calm.js';
+import { shiftLane, nearestLane } from './lanes.js';
+import { startFern, laneBadge } from './fern.js';
 const music = new Music();
 
 // ---------- Ergebnisfenster für Sprung und Achterbahn-Duell, mit Bestenliste im Browser ----------
@@ -151,6 +153,26 @@ async function sendReport(kind) { const r = await tel.finish(kind); if (r) toast
 // ---------- Rennen ----------
 let race = null, netBind = null, rigs = {}, player = null, running = false, last = 0, acc = 0, speedMul = 1, paused = false, cdShown = 99, finishedShown = false;
 const ctl = { mode: 'trainer', manual: false, r: 0.85, sprint: false };
+// Spurwahl (Handy oder Pfeiltasten, nur auf Strecken mit laneCtl und nicht online): fern = Handy-Verbindung, laneUi = Spuranzeige
+let fern = null, laneUi = null, laneHint = -99, laneTick = 0;
+function laneCmd(d) {
+  if (!race || !player || !player.laneSt || !race.track.lanes) return;
+  const first = player.laneSt.lane == null;
+  if (shiftLane(player.laneSt, d, race.t, race.track.lanes, player.lat) && first) toast('Spurwahl aktiv: Du wählst die Spur jetzt selbst (◀ ▶). Blockiert dich jemand, wechsle zum Überholen.');
+  laneShow();
+}
+function laneShow() {
+  if (!player || !player.laneSt || !race.track.lanes) return;
+  const own = player.laneSt.lane != null, i = own ? player.laneSt.lane : nearestLane(race.track.lanes, player.lat);
+  if (laneUi) laneUi.lane(i);
+  if (fern) fern.state(i, own ? 'Spur ' + ['links', 'Mitte', 'rechts'][i] : 'Automatisch – tippe, um selbst zu wählen');
+}
+function laneFrame(dt) {
+  if (!player || !player.laneSt || race.t < 0) return;
+  laneTick += dt; if (laneTick > 0.25) { laneTick = 0; laneShow(); }
+  if (player.blocked && player.laneSt.lane != null && race.t - laneHint > 12) { laneHint = race.t; toast('Vor dir fährt jemand: Spur wechseln (◀ ▶), um zu überholen'); if (fern) fern.state(player.laneSt.lane, 'Blockiert – Spur wechseln!', true); }
+}
+function laneStop() { if (fern) fern.close(); if (laneUi && laneUi !== (fern && fern.panel)) laneUi.close(); fern = null; laneUi = null; }
 let startHold = false; // Trainer-Modus: Countdown startet erst, wenn auf dem Trainer getreten wird (über START_W) oder eine andere Steuerung gewählt wird
 const START_W = 30;
 const feel = new Feel(); // Widerstand am Trainer folgt der Steigung der Strecke (nicht bei Gegenwind, dort steuert gw-race.js)
@@ -210,6 +232,7 @@ function startRace(lobby, ti) {
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
   race.grid(); if (race.gwOn) { const back = race.R.reduce((a, b) => (b.s < a.s ? b : a)); if (back !== player) { [back.s, player.s] = [player.s, back.s]; [back.lat, player.lat] = [player.lat, back.lat]; back.latT = back.lat; player.latT = player.lat; } }
   netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
+  if (track.lanes && !lobby.online) { player.laneSt = { lane: null }; laneHint = -99; const myRace = race; startFern(laneCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); laneShow(); }); }
   ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
   startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
@@ -223,7 +246,7 @@ function startRace(lobby, ti) {
 }
 function stopRace() {
   calmEl.style.display = 'none'; if (bloom) bloom.setLook(null); setSunOffset(null);
-  music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop();
+  music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop(); laneStop();
   running = false; if (netBind) { netBind.close(); netBind = null; } if (!race) return;
   if (tel.active && !race.over && race.t > 15) sendReport('abgebrochen'); else tel.active = false;
   for (const id in rigs) scene.remove(rigs[id].root); rigs = {}; scene.remove(race.track.group); if (race.track.detach) race.track.detach(); if (env) { env.dispose(); env = null; } race = null; player = null; hud.show(false); noTrainer(); document.getElementById('wfFull').style.display = '';
@@ -243,13 +266,14 @@ function buildCtl() {
   document.getElementById('kMus').onclick = () => { music.toggle(); mus(); };
   document.getElementById('kFull').onclick = toggleFull;
   document.getElementById('kEnd').onclick = () => { stopRace(); menu.go('start'); };
-  document.getElementById('help').textContent = (race && race.gwOn ? 'G Gegenwind-Challenge · S Test-Sturm · ' : '') + '↑/↓ ±5 % · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
+  document.getElementById('help').textContent = (race && race.gwOn ? 'G Gegenwind-Challenge · S Test-Sturm · ' : '') + (race && race.track.lanes ? '←/→ Spur · ' : '') + '↑/↓ ±5 % · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
 }
 // Zahlentaste 1 bis 4 (auch Ziffernblock): wählt die Aufgabe mit dieser Nummer in der Anzeige (vorher fest 1 Sprint, 2 Intervall, 3 Kadenz)
 const pickNo = e => { const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || ''); return m ? +m[1] : '1234'.includes(e.key) && e.key.length === 1 ? +e.key : 0; };
 addEventListener('keydown', e => {
   if (!race || !player) return; const k = e.key;
   // ↑/↓: Leistung in 5-%-Schritten der FTP, Halten wiederholt; nie, solange der Trainer gewählt und verbunden ist
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { if (player.laneSt) { e.preventDefault(); laneCmd(k === 'ArrowLeft' ? -1 : 1); } return; }
   if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); if (ctl.mode === 'trainer' && trainer.connected) return; if (ctl.mode !== 'keys') setMode('keys'); const d = k === 'ArrowUp' ? 0.05 : -0.05; ctl.r = clamp(Math.round((ctl.r + d) * 20) / 20, 0.3, 2); return; }
   if (race.track.key && race.track.key(k)) return; // Raumstrecken: U (UFO-Jagd) und B (Blitzer) zum Ausprobieren
   if ((k === 'g' || k === 'G') && race.gwOn) { window.__party.gwForce(); return; } // Test: Gegenwind-Challenge sofort holen
@@ -302,7 +326,7 @@ function frame(ts) {
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
     if (race.done && !race.over) { race.over = true; feelStop(); sendReport('beendet'); menu.go('results', race); }
   }
-  calmBar(); tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
+  calmBar(); laneFrame(dt); tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
   // Darstellung
   const track = race.track; let hacc = 0;
   for (const r of race.R) {
@@ -350,7 +374,7 @@ window.__party = {
   get env() { return env; },
   S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
-  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx,
+  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx, laneCmd, get fern() { return fern; },
   gwForce(kind) { if (race && player && player.gw && player.gw.phase === 'idle') { forceOffer(player.gw, GW, kind || null); race.emit('Gegenwind-Challenge: ' + player.gw.type.name, 'gw-offer', player, { type: player.gw.type }); } },
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
 };

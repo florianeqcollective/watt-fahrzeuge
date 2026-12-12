@@ -11,6 +11,7 @@ import { forestAddon } from './scenery-wald.js';
 import { desertScenery, desertHeights } from './scenery-wueste.js';
 const ADDONS = { forest: forestAddon }; // Zusätze zu Strecken ohne eigene Landschaftsdatei
 import { lakeScenery, lakeHeights } from './scenery-see.js';
+import { laneLats } from './lanes.js';
 const SCENERY = { yas: yasScenery, shanghai: shanghaiScenery, lake: lakeScenery, tulips: tulipScenery, vineyard: vineScenery, desert: desertScenery };
 const T = THREE;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -29,7 +30,7 @@ export const TRACKS = [
   { id: 'forest', name: 'Märchenwald', biome: 'forest', calmKind: 'easy', marks: { calm0: 19, calm1: 22 }, blurb: 'Lange Runde: Serpentinen, enge Waldstücke und echte Anstiege (bis 10 %). Höhepunkt: die Glühwürmchen-Lichtung. Wer dort ganz locker rollt, bekommt Rückenwind für den Schluss.', lapLen: 3150, road: 7.5, defaultNight: false, lapRef: 132, elev: { a: [20, 8, 4.5, 2.2, 1.2], ph: [1.9, 0.4, 3.1, 5.0, 2.2], g: 0.10 },
     ctrl: [[0, 0], [80, 15], [160, 0], [230, -50], [300, -60], [350, -120], [330, -190], [260, -215], [230, -280], [270, -350], [200, -400], [120, -380], [90, -320], [30, -300], [-30, -330], [-100, -300], [-120, -230], [-60, -190], [-100, -140], [-180, -150], [-250, -100], [-240, -30], [-170, 10], [-190, 80], [-130, 130], [-60, 100], [-30, 50]] },
   // Frei nach dem Yas-Marina-Circuit (Labor-Entwurf strecken-yas), nicht maßstabsgetreu, auf 3,15 km skaliert. marks: Kontrollpunkte der markanten Stellen.
-  { id: 'yas', name: 'Yas Marina', biome: 'yas', blurb: 'Abendrennen am Golf: lange Gerade neben der Achterbahn, Haarnadel, Hafenschleife unter dem Hotel mit Leuchtgitter, Meer und Jachten. Fast flach.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132, gegenwind: true, // Gegenwind-Challenges und Sturm (Idee I-08, Kevin 07.12.2026)
+  { id: 'yas', name: 'Yas Marina', biome: 'yas', blurb: 'Abendrennen am Golf: lange Gerade neben der Achterbahn, Haarnadel, Hafenschleife unter dem Hotel mit Leuchtgitter, Meer und Jachten. Fast flach.', lapLen: 3150, road: 7, defaultNight: true, lapRef: 132, gegenwind: true, laneCtl: true, // laneCtl: Spurwahl per Handy/Pfeiltasten (Test, Kevin 12.12.2026) // Gegenwind-Challenges und Sturm (Idee I-08, Kevin 07.12.2026)
     heights: yasHeights, marks: { hair: 7, back0: 8, back1: 11, chi: 18, hotel: 22 },
     ctrl: [[175, 0], [100, 0], [20, 10], [0, 80], [30, 140], [0, 200], [-50, 260], [-40, 320], [10, 332], [250, 322], [500, 310], [700, 300], [780, 290], [850, 262], [875, 200], [850, 150], [760, 140], [620, 150], [540, 125], [490, 150], [452, 110], [445, 40], [420, -25], [360, -45], [315, -15], [250, 0]] },
   // Frei nach Shanghai (Labor-Entwurf Huangpu-Grand-Tour): Westufer mit alten Fassaden, zwei Brücken über den Huangpu, Ostufer mit der Skyline von Pudong. river: Flussband in x (Entwurfs-Einheiten).
@@ -348,5 +349,5 @@ export function buildTrack(def) {
     const a = near(def.marks.back0), b = near(def.marks.back1); SPRINT = { s0: a * DS, s1: (b < a ? b + N : b) * DS, i0: a, i1: b }; }
   if (!country) addTrackDetail({ group, PTS, TAN, LEFT, HS, N, DS, LEN, ROAD, KS, GAPF, basic, def }); // Landstraßen der Sonntagsfahrt bringen ihre eigenen Details mit
   if (SPRINT) addSprintFinish(group, at, SPRINT, ROAD); // Ziellinie für den Sprint gegen die Achterbahn
-  return { def, group, skyDome, stars, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, look: (land && land.look) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
+  return { def, group, skyDome, stars, jump: JUMP, sprint: SPRINT, calm: CALMZ, calmFx: (land && land.calmFx) || (addon && addon.calmFx) || null, look: (land && land.look) || null, trainPos: land && land.trainPos ? land.trainPos : null, N, LEN, DS, ROAD, lanes: def.laneCtl ? laneLats(ROAD) : null, HS, PTS, TAN, LEFT, KS, at, kmaxAhead, bumps, bumpAt, theme, update, drawMini, mini, info: { len: Math.round(LEN), hoehe: +(hMax - hMin).toFixed(1), maxSteigung: +(gMax * 100).toFixed(1), minR: +(1 / Math.max(...KS)).toFixed(1), clear: +minClear.toFixed(1) }, defaultNight: def.defaultNight };
 }

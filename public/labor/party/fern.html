@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#140c3c">
+<title>Watt-Fahrzeuge · Handy-Lenker</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #140c3c; color: #fff; font: 600 16px system-ui, sans-serif; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  #st { font-size: 14px; opacity: .85; }
+  #st.ok { color: #7dffb0; opacity: 1; }
+  #st.bad { color: #ffb0b0; }
+  .lanes { display: flex; gap: 6px; }
+  .lanes i { width: 26px; height: 34px; border-radius: 6px; background: rgba(255,255,255,.14); display: block; }
+  .lanes i.on { background: #2fd5ff; box-shadow: 0 0 12px #2fd5ff; }
+  main { flex: 1; display: flex; gap: 10px; padding: 0 10px 10px; }
+  button { flex: 1; border: 0; border-radius: 22px; font: 800 64px system-ui; color: #fff; background: linear-gradient(160deg, #3a2a8a, #24186a); box-shadow: inset 0 0 0 3px rgba(255,255,255,.15); touch-action: none; }
+  button.hit { background: linear-gradient(160deg, #ff2e9a, #c0157a); transform: scale(.98); }
+  button small { display: block; font: 700 18px system-ui; opacity: .8; margin-top: 6px; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; opacity: .7; pointer-events: none; }
+</style>
+</head>
+<body>
+<header><span id="st">Verbinde …</span><span class="lanes"><i></i><i></i><i></i></span></header>
+<main>
+  <button id="L">◀<small>Spur links</small></button>
+  <button id="R">▶<small>Spur rechts</small></button>
+</main>
+<div id="hint">Tipp: Display-Abschaltung am Handy für die Fahrt verlängern.</div>
+<script type="module">
+// Handy als Lenker: zwei große Tasten schicken "Spur links/rechts" über den lokalen Handy-Server ans Spiel.
+const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+const st = document.getElementById('st'), lanes = [...document.querySelectorAll('.lanes i')];
+const status = (t, cls) => { st.textContent = t; st.className = cls || ''; };
+if (code.length !== 4) status('Kein Code – bitte den QR-Code im Spiel scannen', 'bad');
+const LANE_TXT = ['Spur links', 'Mitte', 'Spur rechts'];
+const showState = (lane, text, buzz) => { status(text || 'Verbunden ✓', 'ok'); lanes.forEach((el, i) => el.classList.toggle('on', i === lane)); if (buzz && navigator.vibrate) navigator.vibrate([60, 40, 60]); };
+let seq = 0, send = () => {};
+function press(d, el) {
+  send(d, ++seq);
+  if (navigator.vibrate) navigator.vibrate(25);
+  el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140);
+}
+for (const [id, d] of [['L', -1], ['R', 1]]) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.preventDefault(); press(d, el); }); }
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') press(-1, document.getElementById('L')); if (e.key === 'ArrowRight') press(1, document.getElementById('R')); });
+if (code.length === 4 && new URLSearchParams(location.search).get('m') === 'r') {
+  // Stage: über den Raum-Server (siehe fern.js). Befehl steckt im Feld "color": L<Zähler><L|R>
+  const { NetClient, serverUrl } = await import('./net/client.js');
+  const net = new NetClient(); let lastGame = '';
+  net.on('state', st => {
+    const g = (st.members || []).find(m => m.id !== net.you && /^[SB]\d/.test(m.color || ''));
+    if (!g) { status('Verbunden, warte auf das Spiel …'); return; }
+    if (g.color === lastGame) return; lastGame = g.color;
+    const lane = +g.color[1]; showState(lane, LANE_TXT[lane] || 'Verbunden ✓', g.color[0] === 'B');
+  });
+  net.on('closed', () => status('Verbindung weg – Seite neu laden', 'bad'));
+  send = (d, n) => net.send({ t: 'set', color: 'L' + (n % 1000) + (d < 0 ? 'L' : 'R') });
+  net.connect(serverUrl(), code, { name: 'Handy', color: 'L0R', veh: 0 }).then(() => status('Verbunden, warte auf das Spiel …'))
+    .catch(e => status('Keine Verbindung: ' + (e.message || 'Fehler'), 'bad'));
+  setInterval(() => net.send({ t: 'ping' }), 20000);
+} else if (code.length === 4) {
+  // lokal: über den Handy-Server im Heimnetz
+  const post = (o) => fetch('/fern/' + code + '/send?to=game', { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'application/json' } })
+    .then(r => r.json()).then(j => { if (!j.n) status('Spiel nicht erreichbar – läuft das Rennen?', 'bad'); }).catch(() => status('Keine Verbindung zum PC', 'bad'));
+  send = (d, n) => post({ t: 'lane', d, n });
+  const es = new EventSource('/fern/' + code + '/events?role=phone');
+  es.onopen = () => { status('Verbunden mit dem PC, warte auf das Spiel …'); post({ t: 'hi' }); };
+  es.onerror = () => status('Verbindung unterbrochen, versuche erneut …', 'bad');
+  es.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.t === 'peer' && m.role === 'game') post({ t: 'hi' });
+    if (m.t === 'state') showState(m.lane, m.text, m.buzz);
+  };
+}
+// Bildschirm anlassen (Wake Lock), nach dem Zurückkehren neu anfordern
+let lock = null; const wake = async () => { try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch (e) { /* nicht erlaubt, z. B. ohne HTTPS */ } };
+wake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+</script>
+</body>
+</html>

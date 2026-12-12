@@ -295,7 +295,13 @@ export class Race {
     for (const r of this.R) {
       if (r.remote) continue;
       let want = r.pref != null ? r.pref : 0, block = null;
-      for (const q of this.R) {
+      // Selbst gewählte Spur (Handy oder Pfeiltasten): kein automatisches Ausweichen, wer blockiert ist, bleibt dahinter (Windschatten) oder wechselt
+      const own = r.laneSt && r.laneSt.lane != null && tr.lanes;
+      if (own) {
+        want = tr.lanes[r.laneSt.lane];
+        r.blocked = this.R.some(q => q !== r && !q.finished && q.s - r.s > 0.5 && q.s - r.s < 9 && Math.abs(q.lat - r.lat) < 2.2);
+      }
+      if (!own) for (const q of this.R) {
         if (q === r || q.finished) continue;
         const ds = q.s - r.s;
         if (ds > 0.5 && ds < 22 && Math.abs(q.lat - r.lat) < 2.6 && (q.v < r.v + 1.5 || ds < 8)) { block = q; break; }
@@ -305,10 +311,10 @@ export class Race {
         if (r.passQ !== block || r.passSide == null) { const left = block.lat + 2.9, right = block.lat - 2.9; r.passSide = (Math.abs(left) <= maxL && (Math.abs(right) > maxL || Math.abs(left - r.lat) <= Math.abs(right - r.lat))) ? 1 : -1; r.passQ = block; }
         r.passHold = 0.8; r.passing = this.t;
       } else if (r.passHold > 0) r.passHold -= dt; else { r.passQ = null; r.passSide = null; }
-      if (r.passQ && r.passSide != null) want = clamp(r.passQ.lat + 2.9 * r.passSide, -maxL, maxL);
+      if (!own && r.passQ && r.passSide != null) want = clamp(r.passQ.lat + 2.9 * r.passSide, -maxL, maxL);
       r.latT = want;
-      // weich lenken: Seitentempo folgt dem Ziel gedämpft statt sprunghaft
-      const vT = clamp((r.latT - r.lat) * 2.2, -2.6, 2.6); r.latV = (r.latV || 0) + (vT - (r.latV || 0)) * Math.min(1, dt * 6);
+      // weich lenken: Seitentempo folgt dem Ziel gedämpft statt sprunghaft; eigene Spurwahl reagiert flotter (etwa 1 s pro Spur)
+      const vMax = own ? 4.2 : 2.6, vT = clamp((r.latT - r.lat) * (own ? 3 : 2.2), -vMax, vMax); r.latV = (r.latV || 0) + (vT - (r.latV || 0)) * Math.min(1, dt * 6);
       const d = r.latV * dt; r.lat = clamp(r.lat + d, -maxL, maxL);
       r.steer = clamp(d / dt / 3, -1, 1) * 0.5 + clamp(tr.at(r.s).ks * r.v * 1.4, -1, 1) * 0.7;
       r.alat = tr.at(r.s).ks * r.v * r.v * -0.5;
