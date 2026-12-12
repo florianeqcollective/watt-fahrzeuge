@@ -3,7 +3,7 @@
 // Übernimmt aus dem Grand Prix Raumfahrt (space-world.js): Fahrbahn mit drei leuchtenden Spuren, Borde mit Leuchtleisten,
 // Portale, Leitplanken, Section-Control mit Radarportalen, Polizei und Parkbucht. Dazu die Schleicher (Logik in traffic.js).
 // Die Raumcup-Bauteile erwarten eine Strecke mit 1 m Schrittweite (P, T, Up, Rt je Meter); yasPath() baut sie aus track.at().
-import { W, SECTION, SHARED, buildTrackMesh, buildSection } from './space-world.js';
+import { W, SECTION, SHARED, buildTrackMesh, buildSection, logoTex } from './space-world.js';
 import { Ship } from './space-ships.js';
 import { INK } from './vehicles.js';
 import { addYasPlus } from './yas-plus.js';
@@ -154,54 +154,112 @@ export function addAutobahn(track) {
   const mat = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.15 }, o || {}));
   const box = (g, w, h, l, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, l), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
   const glass = mat(0x1a2433, { roughness: 0.15, metalness: 0.6 }), tyre = mat(0x111114, { roughness: 0.9 }), chrome = mat(0xc8ccd4, { metalness: 0.9, roughness: 0.25 });
-  const PAINT = { lkw: [0xf2f2ee, 0x2f6fd6, 0xe0782a, 0xd8312e], transporter: [0xf4f4f4, 0xb9c2cc, 0xf1c232], kombi: [0xc9b18a, 0x6e8b5a, 0x8a5a44, 0x9aa6b8] };
-  // Beschriftung der Lastwagen und Transporter (eigene Fantasie-Firmen)
+  const PAINT = { lkw: [0xf2f2ee, 0x2f6fd6, 0xe0782a, 0xd8312e], transporter: [0xf4f4f4, 0xb9c2cc, 0xf1c232], kombi: [0xc9b18a, 0x6e8b5a, 0x8a5a44, 0x9aa6b8, 0x2f6fd6, 0xd8312e], wohnmobil: [0xf2efe6, 0xdfe4ee] };
+  // Schleicher, detailreich (Kevin, 12.12.2026: „müssen viel detailreicher gestaltet sein und sollen das wattzzz up logo tragen teilweise“).
+  // Vier Sorten: Sattelzug, Transporter, Kombi mit Fahrradträger, Wohnmobil. Etwa die Hälfte trägt das Wattzzz-Up-Logo,
+  // die anderen eigene Fantasie-Firmen. Fahrtrichtung der Modelle ist −z, hinten ist +z.
   const BRANDS = [['WATT-LOGISTIK', '#e8233a'], ['KADENZ CARGO', '#1c5f96'], ['FTP EXPRESS', '#f1a208'], ['SOG & SÖHNE', '#12a58c']];
-  const sideTex = (txt, col, dark) => { const c = document.createElement('canvas'); c.width = 512; c.height = 192; const x = c.getContext('2d'); x.fillStyle = dark ? '#2b2f3a' : '#eceef2'; x.fillRect(0, 0, 512, 192); x.fillStyle = col; x.fillRect(0, 150, 512, 42); x.beginPath(); x.moveTo(0, 0); x.lineTo(150, 0); x.lineTo(60, 150); x.lineTo(0, 150); x.fill();
-    x.fillStyle = dark ? '#fff' : '#1b1f2a'; x.font = '900 58px system-ui'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 150, 76, 340); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; for (let k = 1; k < 6; k++) { x.beginPath(); x.moveTo(k * 85, 0); x.lineTo(k * 85, 150); x.stroke(); } return new T.CanvasTexture(c); };
-  const rearTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#dfe2e8'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#6a6f7c'; x.lineWidth = 3; x.strokeRect(4, 4, 58, 120); x.strokeRect(66, 4, 58, 120); x.fillStyle = '#6a6f7c'; for (const u of [56, 70]) x.fillRect(u, 30, 3, 70);
-    for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#e8233a' : '#f2f2ee'; x.fillRect(k * 16, 116, 16, 12); } return new T.CanvasTexture(c); })();
-  const plateTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#f4f4ee'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#1b3fa0'; x.fillRect(0, 0, 14, 32); x.fillStyle = '#111'; x.font = '900 24px system-ui'; x.textBaseline = 'middle'; x.fillText('WF·' + 'ZZZ 70', 18, 17); return new T.CanvasTexture(c); })();
-  const tailM = new T.MeshBasicMaterial({ color: 0xff2020, toneMapped: false }), amberM = new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false }), headM = new T.MeshBasicMaterial({ color: 0xfff2d0, toneMapped: false });
+  const cv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; };
+  const sideTex = (txt, col, dark) => cv(512, 192, (x) => { x.fillStyle = dark ? '#2b2f3a' : '#eceef2'; x.fillRect(0, 0, 512, 192); x.fillStyle = col; x.fillRect(0, 150, 512, 42); x.beginPath(); x.moveTo(0, 0); x.lineTo(150, 0); x.lineTo(60, 150); x.lineTo(0, 150); x.fill();
+    x.fillStyle = dark ? '#fff' : '#1b1f2a'; x.font = '900 58px system-ui'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 150, 76, 340); x.strokeStyle = 'rgba(0,0,0,.22)'; x.lineWidth = 2; for (let k = 1; k < 6; k++) { x.beginPath(); x.moveTo(k * 85, 0); x.lineTo(k * 85, 150); x.stroke(); }
+    x.fillStyle = 'rgba(0,0,0,.28)'; for (let k = 0; k < 60; k++) x.fillRect(8 + k * 8.4, 4, 2, 2); });
+  // Seitenwand mit großem Wattzzz-Up-Logo (gelbes Schild wie im Menü) auf dunklem Grund mit Farbkeil
+  const logoSide = (dark) => cv(512, 192, (x) => { x.fillStyle = dark ? '#191c26' : '#f1f2f5'; x.fillRect(0, 0, 512, 192); x.fillStyle = '#ff2e9a'; x.beginPath(); x.moveTo(380, 0); x.lineTo(512, 0); x.lineTo(512, 192); x.lineTo(300, 192); x.fill(); x.fillStyle = '#2fd5ff'; x.beginPath(); x.moveTo(350, 0); x.lineTo(380, 0); x.lineTo(300, 192); x.lineTo(270, 192); x.fill();
+    const L = logoTex().image; x.save(); x.translate(26, 40); x.rotate(-0.03); x.drawImage(L, 0, 0, 330, 103); x.restore(); x.fillStyle = dark ? '#cfd6e6' : '#3a4050'; x.font = '700 22px system-ui'; x.fillText('Smarttrainer-Party', 34, 172); });
+  const rearTex = cv(128, 128, (x) => { x.fillStyle = '#dfe2e8'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#6a6f7c'; x.lineWidth = 3; x.strokeRect(4, 4, 58, 108); x.strokeRect(66, 4, 58, 108); x.fillStyle = '#6a6f7c'; for (const u of [56, 70]) x.fillRect(u, 22, 3, 74); for (const v of [20, 56, 92]) for (const u of [6, 118]) x.fillRect(u, v, 5, 9);
+    for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#e8233a' : '#f2f2ee'; x.fillRect(k * 16, 114, 16, 14); } });
+  const rearLogo = cv(128, 128, (x) => { x.drawImage(rearTex.image, 0, 0); x.drawImage(logoTex().image, 14, 34, 100, 31); });
+  const grilleTex = cv(64, 64, (x) => { x.fillStyle = '#15171c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#aeb4c0'; for (let k = 0; k < 8; k++) x.fillRect(3, 4 + k * 7.5, 58, 2.5); x.fillRect(30, 0, 4, 64); });
+  const plateTex = cv(128, 32, (x) => { x.fillStyle = '#f4f4ee'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#1b3fa0'; x.fillRect(0, 0, 14, 32); x.fillStyle = '#111'; x.font = '900 24px system-ui'; x.textBaseline = 'middle'; x.fillText('WF·ZZZ 70', 18, 17); });
+  const tailM = new T.MeshBasicMaterial({ color: 0xff2020, toneMapped: false }), amberM = new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false }), headM = new T.MeshBasicMaterial({ color: 0xfff2d0, toneMapped: false }), reflM = new T.MeshBasicMaterial({ color: 0xff7a1a });
+  const darkM = mat(0x23262f, { roughness: 0.6 }), blackM = mat(0x111318, { roughness: 0.85 }), rubberM = tyre;
+  const lit = tex => new T.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.12, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2 });
   function vehicleMesh(t) {
-    const g = new T.Group(), cols = PAINT[t.kind], paint = mat(cols[Math.floor(Math.random() * cols.length)], { roughness: 0.3, metalness: 0.45, envMapIntensity: 2 });
-    const wheels = (pairs, r, w) => { for (const z of pairs) for (const sx of [-1, 1]) { const wh = new T.Mesh(new T.CylinderGeometry(r, r, 0.42, 18), tyre); wh.rotation.z = Math.PI / 2; wh.position.set(sx * (w / 2 - 0.16), r, z); g.add(wh); const rim = new T.Mesh(new T.CylinderGeometry(r * 0.55, r * 0.55, 0.44, 12), chrome); rim.rotation.z = Math.PI / 2; rim.position.copy(wh.position); g.add(rim); } };
-    const plane = (w, h, tex, x, y, z, ry) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 })); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
-    const brand = BRANDS[Math.floor(Math.random() * BRANDS.length)];
-    let half, w, tailY = 0.95;
+    const g = new T.Group(), cols = PAINT[t.kind] || PAINT.kombi, paint = mat(cols[Math.floor(Math.random() * cols.length)], { roughness: 0.28, metalness: 0.5, envMapIntensity: 2.2 });
+    const cyl = (r, len, m, x, y, z, axis) => { const c = new T.Mesh(new T.CylinderGeometry(r, r, len, 14), m); if (axis === 'x') c.rotation.z = Math.PI / 2; else if (axis === 'z') c.rotation.x = Math.PI / 2; c.position.set(x, y, z); c.castShadow = true; g.add(c); return c; };
+    const plane = (w, h, tex, x, y, z, ry, m) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m || lit(tex)); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
+    const wheel = (x, r, z, wide) => { cyl(r, wide, rubberM, x, r, z, 'x'); cyl(r * 0.58, wide + 0.03, chrome, x, r, z, 'x'); cyl(r * 0.2, wide + 0.06, darkM, x, r, z, 'x'); };
+    const axle = (z, r, w, dual) => { for (const sx of [-1, 1]) { wheel(sx * (w / 2 - 0.2), r, z, dual ? 0.62 : 0.34); box(g, 0.5, 0.06, r * 2.5, blackM, sx * (w / 2 - 0.22), r * 2 + 0.08, z); box(g, 0.44, r * 0.9, 0.04, blackM, sx * (w / 2 - 0.22), r * 0.75, z + r * 1.22); } };
+    const mirror = (sx, w, y, z) => { box(g, 0.34, 0.05, 0.05, blackM, sx * (w / 2 + 0.17), y, z); box(g, 0.08, 0.42, 0.26, blackM, sx * (w / 2 + 0.36), y - 0.05, z); };
+    const lamp = (m, w, h, x, y, z) => { const l = new T.Mesh(new T.BoxGeometry(w, h, 0.06), m); l.position.set(x, y, z); g.add(l); return l; };
+    const useLogo = Math.random() < 0.5, brand = BRANDS[Math.floor(Math.random() * BRANDS.length)];
+    let half = t.len / 2, w, tailY = 0.95;
     if (t.kind === 'lkw') {
-      w = 2.5; half = t.len / 2; const boxL = t.len - 2.7, bz = 1.35;
-      box(g, w, 2.5, 2.2, paint, 0, 1.85, -half + 1.1); box(g, w + 0.02, 0.9, 0.08, glass, 0, 2.45, -half - 0.02);                    // Fahrerhaus, Frontscheibe
-      for (const sx of [-1, 1]) { box(g, 0.06, 0.8, 1.1, glass, sx * (w / 2 + 0.01), 2.45, -half + 0.85); box(g, 0.5, 0.3, 0.12, chrome, sx * (w / 2 + 0.3), 2.5, -half + 0.2); const hl = new T.Mesh(new T.BoxGeometry(0.5, 0.22, 0.06), headM); hl.position.set(sx * 0.85, 0.95, -half - 0.03); g.add(hl); }
-      box(g, w, 0.35, 0.3, mat(0x2a2e3a), 0, 0.7, -half - 0.05); box(g, w * 0.8, 0.22, 0.6, paint, 0, 3.2, -half + 1.0);                 // Stoßfänger, Dachspoiler
-      box(g, w, 3.2, boxL, mat(0xe9ebf0, { roughness: 0.5 }), 0, 2.3, bz); box(g, w + 0.06, 0.12, boxL + 0.06, chrome, 0, 0.72, bz);    // Koffer, Rahmen
-      for (const sx of [-1, 1]) plane(boxL - 0.1, 3.0, sideTex(brand[0], brand[1]), sx * (w / 2 + 0.012), 2.35, bz, sx * Math.PI / 2);
-      plane(w - 0.1, 3.0, rearTex, 0, 2.35, half + 0.012, 0);
-      box(g, w, 0.14, 0.14, mat(0x2a2e3a), 0, 0.55, half - 0.05);                                                                       // Unterfahrschutz
-      for (const sx of [-1, 1]) { box(g, 0.5, 0.5, 0.05, mat(0x15171c), sx * (w / 2 - 0.3), 0.55, half - 0.5); for (const k of [-1, 0, 1]) { const ml = new T.Mesh(new T.SphereGeometry(0.05, 6, 5), amberM); ml.position.set(sx * (w / 2 + 0.02), 0.85, bz + k * boxL * 0.35); g.add(ml); } }
-      for (const sx of [-0.8, -0.4, 0, 0.4, 0.8]) { const ml = new T.Mesh(new T.SphereGeometry(0.045, 6, 5), amberM); ml.position.set(sx, 3.95, half - 0.02); g.add(ml); }
-      wheels([-half + 1.1, half - 2.3, half - 1.0], 0.55, w); tailY = 1.0;
+      // ---- Sattelzug: Zugmaschine mit Hochdach, Auspuff, Tank, Stufen; Kofferauflieger mit Unterfahrschutz und Stützen ----
+      w = 2.5; const cz = -half + 1.1, boxL = t.len - 2.9, bz = half - boxL / 2;
+      box(g, 0.9, 0.28, t.len - 0.8, darkM, 0, 0.82, 0.3);                                                                  // Rahmen
+      box(g, w, 1.35, 2.2, paint, 0, 1.6, cz); box(g, w - 0.06, 1.25, 2.05, paint, 0, 2.9, cz + 0.07);                       // Fahrerhaus unten, oben
+      const ws = box(g, w - 0.22, 1.0, 0.06, glass, 0, 2.9, -half - 0.0); ws.rotation.x = -0.1;                              // Frontscheibe
+      box(g, w + 0.04, 0.14, 0.42, blackM, 0, 3.5, -half - 0.12);                                                            // Sonnenblende
+      plane(w * 0.74, 0.8, grilleTex, 0, 1.55, -half - 0.012, Math.PI);                                                       // Kühlergrill
+      box(g, w + 0.06, 0.4, 0.34, darkM, 0, 0.72, -half - 0.08); for (const sx of [-1, 1]) { lamp(headM, 0.46, 0.2, sx * 0.9, 1.05, -half - 0.03); lamp(amberM, 0.16, 0.12, sx * 1.16, 1.05, -half - 0.03); lamp(headM, 0.2, 0.1, sx * 0.6, 0.66, -half - 0.26); }
+      const wed = box(g, w - 0.3, 0.08, 1.5, paint, 0, 3.86, cz + 0.2); wed.rotation.x = 0.36; box(g, 0.08, 0.5, 1.3, paint, w / 2 - 0.2, 3.72, cz + 0.3); box(g, 0.08, 0.5, 1.3, paint, -w / 2 + 0.2, 3.72, cz + 0.3);   // Dachspoiler
+      for (const sx of [-0.5, 0.5]) cyl(0.07, 0.6, chrome, sx, 3.62, cz - 0.55, 'z'); for (const sx of [-0.9, -0.45, 0, 0.45, 0.9]) { const ml = new T.Mesh(new T.SphereGeometry(0.05, 6, 5), amberM); ml.position.set(sx, 3.56, -half - 0.02); g.add(ml); }
+      for (const sx of [-1, 1]) { box(g, 0.06, 0.85, 1.0, glass, sx * (w / 2 + 0.005), 2.95, cz - 0.25); box(g, 0.03, 1.9, 0.03, blackM, sx * (w / 2 + 0.01), 2.2, cz + 0.42); box(g, 0.03, 0.08, 0.2, chrome, sx * (w / 2 + 0.02), 2.1, cz + 0.2);   // Fenster, Türfuge, Griff
+        mirror(sx, w, 3.05, -half + 0.3); for (const y of [0.55, 0.95]) box(g, 0.3, 0.06, 0.7, chrome, sx * (w / 2 - 0.1), y, cz - 0.1); }                                                                                                // Spiegel, Trittstufen
+      cyl(0.11, 3.0, chrome, w / 2 - 0.2, 2.4, cz + 1.22, 'y'); cyl(0.14, 0.5, darkM, w / 2 - 0.2, 3.5, cz + 1.22, 'y');      // Auspuff mit Hitzeschild
+      cyl(0.36, 1.3, chrome, -(w / 2 - 0.42), 0.82, cz + 1.9, 'z'); cyl(0.3, 0.9, darkM, w / 2 - 0.45, 0.82, cz + 2.0, 'z');   // Tank, Luftkessel
+      box(g, w - 0.5, 0.12, 1.4, darkM, 0, 1.12, cz + 2.0);                                                                   // Sattelplatte
+      // Auflieger
+      box(g, w, 3.1, boxL, mat(0xeceef2, { roughness: 0.45, metalness: 0.2 }), 0, 2.75, bz); box(g, w + 0.05, 0.12, boxL + 0.05, chrome, 0, 1.18, bz); box(g, w + 0.05, 0.08, boxL + 0.05, chrome, 0, 4.32, bz);
+      const st = useLogo ? logoSide(false) : sideTex(brand[0], brand[1]);
+      for (const sx of [-1, 1]) { plane(boxL - 0.12, 2.95, st, sx * (w / 2 + 0.012), 2.78, bz, sx * Math.PI / 2); box(g, 0.05, 0.42, boxL * 0.55, chrome, sx * (w / 2 - 0.05), 0.72, bz - 0.4);                      // Seitlicher Unterfahrschutz
+        for (const k of [-0.42, -0.14, 0.14, 0.42]) { const ml = new T.Mesh(new T.SphereGeometry(0.05, 6, 5), amberM); ml.position.set(sx * (w / 2 + 0.03), 1.3, bz + k * boxL); g.add(ml); } cyl(0.06, 0.75, darkM, sx * 0.8, 0.6, bz - boxL / 2 + 1.5, 'y'); }
+      plane(w - 0.08, 2.95, useLogo ? rearLogo : rearTex, 0, 2.78, half + 0.012, 0);
+      box(g, w, 0.14, 0.14, darkM, 0, 0.6, half - 0.06); for (const sx of [-1, 1]) { box(g, 0.1, 0.5, 0.1, darkM, sx * 0.8, 0.85, half - 0.06); lamp(reflM, 0.5, 0.08, sx * 0.75, 1.3, half + 0.02); }
+      for (const sx of [-0.8, -0.4, 0, 0.4, 0.8]) { const ml = new T.Mesh(new T.SphereGeometry(0.045, 6, 5), tailM); ml.position.set(sx, 4.3, half + 0.01); g.add(ml); }
+      axle(-half + 1.1, 0.55, w, false); axle(-half + 3.3, 0.55, w, true); axle(half - 2.5, 0.55, w, true); axle(half - 1.25, 0.55, w, true); tailY = 1.02;
     } else if (t.kind === 'transporter') {
-      w = 2.1; half = t.len / 2;
-      box(g, w, 1.5, t.len, paint, 0, 1.1, 0); box(g, w - 0.08, 0.95, t.len - 1.5, paint, 0, 2.3, 0.7);                                  // Körper, Hochdach hinten
-      const hood = box(g, w - 0.08, 0.95, 1.5, glass, 0, 2.2, -half + 0.85); hood.rotation.x = -0.25;                                    // Frontscheibe schräg
-      for (const sx of [-1, 1]) { plane(t.len - 1.9, 1.5, sideTex(brand[0], brand[1], true), sx * (w / 2 + 0.012), 1.75, 0.85, sx * Math.PI / 2); box(g, 0.06, 0.6, 0.9, glass, sx * (w / 2 + 0.005), 2.05, -half + 1.0); const hl = new T.Mesh(new T.BoxGeometry(0.4, 0.2, 0.06), headM); hl.position.set(sx * 0.7, 0.9, -half - 0.03); g.add(hl); }
-      plane(w - 0.2, 1.9, rearTex, 0, 1.75, half + 0.012, 0); box(g, w + 0.04, 0.25, 0.2, mat(0x2a2e3a), 0, 0.5, half); box(g, w + 0.04, 0.25, 0.2, mat(0x2a2e3a), 0, 0.5, -half);
-      wheels([-half + 1.0, half - 1.0], 0.42, w);
+      // ---- Transporter: Kastenwagen mit Schiebetür, Dachträger und Leiter ----
+      w = 2.1;
+      box(g, w, 1.25, t.len, paint, 0, 1.1, 0); box(g, w - 0.06, 1.0, t.len - 1.55, paint, 0, 2.2, 0.72);
+      const hood = box(g, w - 0.14, 1.0, 1.25, glass, 0, 2.08, -half + 1.02); hood.rotation.x = -0.42; box(g, w - 0.04, 0.5, 0.9, paint, 0, 1.55, -half + 0.45);
+      plane(w * 0.6, 0.36, grilleTex, 0, 1.05, -half - 0.012, Math.PI); box(g, w + 0.05, 0.3, 0.24, darkM, 0, 0.58, -half - 0.02); box(g, w + 0.05, 0.3, 0.24, darkM, 0, 0.58, half + 0.02);
+      const st = useLogo ? logoSide(true) : sideTex(brand[0], brand[1], true);
+      for (const sx of [-1, 1]) { plane(t.len - 2.0, 1.7, st, sx * (w / 2 + 0.012), 1.75, 0.85, sx * Math.PI / 2); box(g, 0.06, 0.62, 0.95, glass, sx * (w / 2 + 0.005), 2.05, -half + 1.25); mirror(sx, w, 2.1, -half + 0.85);
+        lamp(headM, 0.42, 0.2, sx * 0.72, 1.12, -half - 0.03); lamp(amberM, 0.14, 0.14, sx * 0.98, 1.12, -half - 0.03); box(g, 0.03, 1.7, 0.03, blackM, sx * (w / 2 + 0.012), 1.75, -half + 1.85); box(g, 0.03, 0.03, t.len - 2.2, blackM, sx * (w / 2 + 0.012), 2.62, 0.8); box(g, 0.03, 0.07, 0.18, chrome, sx * (w / 2 + 0.02), 1.6, -half + 2.0); }
+      plane(w - 0.16, 1.9, useLogo ? rearLogo : rearTex, 0, 1.75, half + 0.012, 0);
+      for (const z of [-0.2, 0.9, 2.0]) box(g, w - 0.1, 0.06, 0.08, chrome, 0, 2.78, z - 0.3); for (const sx of [-1, 1]) box(g, 0.06, 0.06, 2.6, chrome, sx * (w / 2 - 0.12), 2.78, 0.6);          // Dachträger
+      for (const sx of [0.35, 0.75]) box(g, 0.04, 2.0, 0.04, chrome, sx, 1.8, half + 0.06); for (const y of [1.0, 1.4, 1.8, 2.2, 2.6]) box(g, 0.44, 0.04, 0.04, chrome, 0.55, y, half + 0.06);   // Leiter
+      axle(-half + 1.0, 0.42, w, false); axle(half - 1.05, 0.42, w, false); tailY = 0.98;
+    } else if (t.kind === 'wohnmobil') {
+      // ---- Wohnmobil: Alkoven über dem Fahrerhaus, Markise, Dachhaube, Fahrräder am Heck ----
+      w = 2.3; const cabL = 1.9, bodyL = t.len - cabL, bz = half - bodyL / 2, cream = mat(0xf2efe6, { roughness: 0.45, metalness: 0.15 });
+      box(g, w - 0.2, 1.1, cabL, paint, 0, 1.05, -half + cabL / 2); const hood = box(g, w - 0.3, 0.9, 1.0, glass, 0, 1.95, -half + 1.0); hood.rotation.x = -0.5;
+      plane(w * 0.55, 0.32, grilleTex, 0, 0.95, -half - 0.012, Math.PI); box(g, w - 0.1, 0.28, 0.22, darkM, 0, 0.55, -half - 0.02);
+      box(g, w, 2.35, bodyL, cream, 0, 1.8, bz); box(g, w, 0.95, 1.7, cream, 0, 2.52, -half + 1.2);                                              // Aufbau, Alkoven
+      const st = useLogo ? logoSide(false) : cv(512, 192, (x) => { x.fillStyle = '#f2efe6'; x.fillRect(0, 0, 512, 192); x.strokeStyle = brand[1]; x.lineWidth = 16; x.beginPath(); x.moveTo(0, 150); x.bezierCurveTo(160, 60, 320, 190, 512, 90); x.stroke(); x.strokeStyle = '#2fd5ff'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, 170); x.bezierCurveTo(160, 80, 320, 210, 512, 110); x.stroke(); x.fillStyle = '#3a4050'; x.font = '800 30px system-ui'; x.fillText('SONNTAGSFAHRER 520', 150, 40); });
+      for (const sx of [-1, 1]) { plane(bodyL - 0.1, 2.2, st, sx * (w / 2 + 0.012), 1.82, bz, sx * Math.PI / 2); for (const z of [-0.9, 0.9]) { box(g, 0.05, 0.6, 0.95, glass, sx * (w / 2 + 0.02), 2.05, bz + z); box(g, 0.06, 0.68, 1.03, blackM, sx * (w / 2 + 0.008), 2.05, bz + z); }
+        mirror(sx, w - 0.2, 1.85, -half + 0.75); lamp(headM, 0.4, 0.2, sx * 0.72, 1.05, -half - 0.03); box(g, 0.05, 0.5, 0.75, glass, sx * (w / 2 - 0.09), 1.85, -half + 1.2); }
+      cyl(0.09, bodyL - 0.8, mat(0xd8233a, { roughness: 0.5 }), w / 2 + 0.08, 2.85, bz, 'z');                                                     // Markise
+      box(g, 0.9, 0.16, 0.9, mat(0xdfe4ee), 0, 3.06, bz + 0.4); box(g, 0.5, 0.1, 1.2, darkM, 0, 3.03, bz - 1.4);                                   // Dachhaube, Solarfeld
+      plane(w - 0.3, 1.2, rearTex, 0, 2.2, half + 0.012, 0); if (useLogo) plane(1.4, 0.44, logoTex(), 0, 2.72, half + 0.02, 0);
+      // Fahrradträger mit zwei Rädern
+      box(g, 1.9, 0.05, 0.05, chrome, 0, 1.0, half + 0.35); for (const sx of [-0.8, 0.8]) box(g, 0.05, 0.05, 0.4, chrome, sx, 1.0, half + 0.18);
+      for (const [dz, c] of [[0.24, 0xe8233a], [0.46, 0x2fd5ff]]) { const fm = mat(c, { roughness: 0.4 }); for (const sx of [-0.5, 0.5]) { const wl = new T.Mesh(new T.TorusGeometry(0.33, 0.028, 6, 22), blackM); wl.position.set(sx, 1.36, half + dz); g.add(wl); }
+        box(g, 1.0, 0.035, 0.035, fm, 0, 1.36, half + dz); const tb = box(g, 0.62, 0.035, 0.035, fm, -0.12, 1.6, half + dz); tb.rotation.z = 0.5; const sb = box(g, 0.55, 0.035, 0.035, fm, 0.18, 1.6, half + dz); sb.rotation.z = -0.9; box(g, 0.22, 0.05, 0.08, blackM, 0.3, 1.86, half + dz); box(g, 0.05, 0.05, 0.36, blackM, -0.42, 1.86, half + dz); }
+      axle(-half + 0.95, 0.4, w - 0.1, false); axle(half - 1.5, 0.4, w, false); tailY = 0.9;
     } else {
-      w = 1.85; half = t.len / 2;
-      box(g, w, 0.62, t.len, paint, 0, 0.72, 0); box(g, w - 0.06, 0.2, t.len - 0.1, paint, 0, 1.1, 0);                                    // Karosserie mit Schulter
-      box(g, w - 0.22, 0.62, t.len * 0.6, glass, 0, 1.5, 0.3); box(g, w - 0.18, 0.08, t.len * 0.62, paint, 0, 1.84, 0.3);                 // Fenster ringsum, Dach
-      for (const sx of [-1, 1]) for (const z of [-0.45, 0.3, 1.05]) box(g, 0.08, 0.62, 0.09, paint, sx * (w / 2 - 0.12), 1.5, z);         // Säulen
-      box(g, w * 0.82, 0.1, 1.5, chrome, 0, 1.95, 0.35); box(g, w * 0.7, 0.34, 1.2, mat(0x2a2e3a, { roughness: 0.6 }), 0, 2.17, 0.35);     // Träger mit Dachbox
-      for (const z of [-half, half]) box(g, w + 0.06, 0.2, 0.16, mat(0x2a2e3a), 0, 0.5, z);
-      for (const sx of [-1, 1]) { const hl = new T.Mesh(new T.BoxGeometry(0.36, 0.16, 0.06), headM); hl.position.set(sx * 0.62, 0.82, -half - 0.03); g.add(hl); }
-      wheels([-half + 0.8, half - 0.8], 0.36, w); tailY = 0.85;
+      // ---- Kombi: Familienauto mit Dachbox, Fensterrahmen, Türgriffen, Auspuff ----
+      w = 1.85;
+      box(g, w, 0.55, t.len, paint, 0, 0.7, 0); box(g, w - 0.05, 0.22, t.len - 0.12, paint, 0, 1.08, 0); const bon = box(g, w - 0.1, 0.1, 1.2, paint, 0, 1.2, -half + 0.72); bon.rotation.x = 0.06;
+      box(g, w - 0.2, 0.6, t.len * 0.58, glass, 0, 1.5, 0.42); box(g, w - 0.16, 0.07, t.len * 0.6, paint, 0, 1.83, 0.42);
+      const wsF = box(g, w - 0.24, 0.66, 0.06, glass, 0, 1.5, -half + 1.42); wsF.rotation.x = -0.5; const wsR = box(g, w - 0.24, 0.6, 0.06, glass, 0, 1.5, half - 0.42); wsR.rotation.x = 0.35;
+      for (const sx of [-1, 1]) { for (const z of [-0.28, 0.5, 1.28]) box(g, 0.07, 0.6, 0.09, paint, sx * (w / 2 - 0.11), 1.5, z); mirror(sx, w - 0.1, 1.28, -half + 1.5);
+        for (const z of [-0.1, 0.75]) { box(g, 0.02, 0.5, 0.02, blackM, sx * (w / 2 + 0.005), 0.92, z + 0.4); box(g, 0.03, 0.04, 0.16, chrome, sx * (w / 2 + 0.015), 1.06, z + 0.15); }
+        lamp(headM, 0.4, 0.16, sx * 0.62, 0.86, -half - 0.03); lamp(amberM, 0.12, 0.1, sx * 0.86, 0.86, -half - 0.03); box(g, 0.05, 0.05, t.len * 0.5, chrome, sx * (w / 2 - 0.2), 1.9, 0.42); box(g, w + 0.02, 0.06, 0.02, blackM, 0, 0.62, 0); }
+      plane(w * 0.6, 0.22, grilleTex, 0, 0.72, -half - 0.012, Math.PI); for (const z of [-half - 0.02, half + 0.02]) box(g, w + 0.06, 0.22, 0.18, darkM, 0, 0.48, z);
+      for (const z of [0.0, 0.85]) box(g, w * 0.86, 0.05, 0.06, chrome, 0, 1.94, z);
+      const rb = box(g, w * 0.62, 0.36, 1.7, mat(useLogo ? 0xffd21f : 0x23262f, { roughness: 0.45 }), 0, 2.16, 0.42); rb.castShadow = true;                 // Dachbox
+      if (useLogo) for (const sx of [-1, 1]) plane(1.0, 0.31, logoTex(), sx * (w * 0.31 + 0.012), 2.16, 0.42, sx * Math.PI / 2);
+      if (useLogo) plane(0.9, 0.28, logoTex(), 0, 1.02, half + 0.02, 0);
+      cyl(0.04, 0.3, chrome, 0.55, 0.36, half - 0.05, 'z');
+      axle(-half + 0.85, 0.36, w, false); axle(half - 0.85, 0.36, w, false); tailY = 0.86;
     }
-    // Rücklichter, Kennzeichen, Blinker hinten (+z ist hinten)
-    for (const sx of [-1, 1]) { const l = new T.Mesh(new T.BoxGeometry(0.34, 0.2, 0.06), tailM); l.position.set(sx * (w / 2 - 0.25), tailY, half + 0.03); g.add(l); }
-    const pl = new T.Mesh(new T.PlaneGeometry(0.62, 0.16), new T.MeshBasicMaterial({ map: plateTex })); pl.position.set(0, tailY - 0.28, half + 0.1); g.add(pl);
-    const bl = [-1, 1].map(sx => { const m = new T.Mesh(new T.BoxGeometry(0.2, 0.2, 0.08), new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false })); m.position.set(sx * (w / 2 - 0.02), tailY + 0.24, half + 0.04); g.add(m); return m; });
+    // Rücklichter, Kennzeichen, Blinker hinten
+    for (const sx of [-1, 1]) { lamp(tailM, 0.34, 0.2, sx * (w / 2 - 0.26), tailY, half + 0.035); lamp(reflM, 0.12, 0.2, sx * (w / 2 - 0.52), tailY, half + 0.035); }
+    const pl = new T.Mesh(new T.PlaneGeometry(0.62, 0.16), new T.MeshBasicMaterial({ map: plateTex })); pl.position.set(0, tailY - 0.3, half + 0.13); g.add(pl);
+    const bl = [-1, 1].map(sx => lamp(new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false }), 0.2, 0.2, sx * (w / 2 - 0.04), tailY + 0.24, half + 0.045));
     g.userData.blink = bl;
     return g;
   }

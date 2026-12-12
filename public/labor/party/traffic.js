@@ -6,6 +6,7 @@ export const TRAFFIC = {
     { id: 'lkw', len: 9, v: [8.5, 10.5] },     // Lastwagen
     { id: 'transporter', len: 6, v: [10, 12.5] },
     { id: 'kombi', len: 4.6, v: [11, 13.5] },  // Sonntagsfahrer
+    { id: 'wohnmobil', len: 7, v: [9.5, 12] }, // mit Fahrrädern am Heck
   ],
   gap: 22,            // m Mindestabstand zum Vordermann derselben Spur
   laneEvery: [18, 40], // s zwischen zwei Spurwechseln eines Schleichers
