@@ -114,7 +114,9 @@ export class Race {
       // Turbo-Anlauf vor der Schanze: Absprungtempo nur aus dem Schnitt des FTP-Anteils im Anlauf (fair für alle FTP)
       let toJump = 0; if (J && !r.air) { toJump = (J.s0 - lapPos(r.s) + tr.LEN) % tr.LEN; if (toJump > 0 && toJump < APPROACH) { r.jr += o.r * dt; r.jt += dt; vt = takeoffSpeed(J.vNeed, r.jr / Math.max(0.1, r.jt)); } else if (r.jt) { r.jr = 0; r.jt = 0; } }
       if (this.t < 0.4) vt = 0;
-      const a = clamp((vt - r.v) * (toJump > 0 && toJump < APPROACH ? 1.8 : 1.25) * accE, -9, (toJump > 0 && toJump < APPROACH ? 8 : 4.8) * accE);
+      // Tempo folgt der Leistung direkter (Kevin, 12.12.2026): Annäherung ans Zieltempo mit 3,0 statt 1,25 pro Sekunde (rund 0,35 s statt 0,8 s
+      // bis zwei Drittel einer Änderung), Beschleunigung bis 9 statt 4,8 m/s². Der Anlauf zur Schanze bleibt wie er war.
+      const a = clamp((vt - r.v) * (toJump > 0 && toJump < APPROACH ? 1.8 : 3.0) * accE, -9, (toJump > 0 && toJump < APPROACH ? 8 : 9) * accE);
       const lp0 = lapPos(r.s), sOld = r.s;
       if (r.air) r.ax = 0; else { r.ax = a; r.v = Math.max(0, r.v + a * dt); } // in der Luft bleibt das Tempo
       r.s += r.v * dt;

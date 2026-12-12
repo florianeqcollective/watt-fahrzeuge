@@ -27,7 +27,9 @@ export function makeCyclingPowerParser() {
 // Glättung der Trainerwerte (Flo, 07.12.2026: „die Leistung kommt irgendwie sekundenweise rüber“). Der Kickr meldet etwa einmal pro Sekunde,
 // häufiger abfragen geht also nicht; stattdessen läuft der Wert pro Bild weich auf den letzten Messwert zu (Tiefpass, Zeitkonstante tau in s).
 // tau = 0,8 s ist ein Vorschlag von Claude (nach rund 2,4 s sind 95 % einer Sprungänderung erreicht), nicht mit echtem Trainer abgestimmt.
-export const SMOOTH_TAU = 0.8;
+// 12.12.2026 (Kevin: Schub und Tempo direkter an die Watt): 0,4 statt 0,8 s. Die Stufen des Kickr (ein Wert pro Sekunde) werden dadurch etwas
+// deutlicher, dafür kommt ein Antritt doppelt so schnell an. Ebenfalls nicht mit echtem Trainer abgestimmt.
+export const SMOOTH_TAU = 0.4;
 export function smoothStep(cur, target, dt, tau = SMOOTH_TAU) { return cur + (target - cur) * (1 - Math.exp(-Math.max(0, dt) / tau)); }
 
 export class Trainer {
