@@ -118,7 +118,7 @@ export class Race {
       if (r.air) r.ax = 0; else { r.ax = a; r.v = Math.max(0, r.v + a * dt); } // in der Luft bleibt das Tempo
       r.s += r.v * dt;
       if (J) this.flight(r, dt, lp0, lapPos(r.s));
-      if (this.coins && r.coin && !r.air && !(r.sc && r.sc.phase)) { const c = stepCoins(r.coin, sOld, r.s, r.lat, this.coins, tr.LEN, tr.lanes); if (grantPucks(r, c.picked) && r.isPlayer) this.emit('Plasma-Puck bekommen (' + r.pucks + '/' + PUCK.max + '): Feuer am Handy oder Enter', 'reward', r); if (c.boost) { r.fx.boostK = r.fx.boost > 0 ? Math.max(r.fx.boostK || 0, COINS.boostK) : COINS.boostK; r.fx.boost = Math.max(r.fx.boost, COINS.boostSecs); this.emit(r.isPlayer ? 'MÜNZ-BOOST! ' + COINS.goal + ' Münzen: ' + COINS.boostSecs + ' s Boost' : r.name + ' hat ' + COINS.goal + ' Münzen: Boost', 'reward', r); } }
+      if (this.coins && r.coin && !r.air && !(r.sc && r.sc.phase)) { const c = stepCoins(r.coin, sOld, r.s, r.lat, this.coins, tr.LEN, tr.lanes); if (grantPucks(r, c.picked) && r.isPlayer) this.emit((r.items[r.items.length - 1] === 'blei' ? 'Blei-Anhänger' : 'Plasma-Puck') + ' bekommen (' + r.pucks + '/' + PUCK.max + '): Feuer am Handy oder Enter', 'reward', r); if (c.boost) { r.fx.boostK = r.fx.boost > 0 ? Math.max(r.fx.boostK || 0, COINS.boostK) : COINS.boostK; r.fx.boost = Math.max(r.fx.boost, COINS.boostSecs); this.emit(r.isPlayer ? 'MÜNZ-BOOST! ' + COINS.goal + ' Münzen: ' + COINS.boostSecs + ' s Boost' : r.name + ' hat ' + COINS.goal + ' Münzen: Boost', 'reward', r); } }
       if (tr.sprint && r.isPlayer) this.duelStep(r, dt, lp0, lapPos(r.s), topE);
       if (r.gw) this.gegenwind(r, dt, o, rk);
       // Spur-Zeit alle 10 m
@@ -132,8 +132,8 @@ export class Race {
       for (const r of this.R) { stepSpin(r, dt); if (botWantsFire(r, this.R, dt, Math.random)) this.fire(r); }
       for (const e of stepPucks(this.pucks, dt, this.R, this.traffic, tr.LEN)) {
         const me = e.q && e.q.isPlayer, mine = e.p.owner.isPlayer;
-        if (e.kind === 'hit' && (me || mine)) this.emit(me ? 'Getroffen von ' + e.p.owner.name + '!' : 'Treffer: ' + e.q.name + ' trudelt', me ? 'fail' : 'reward', e.q, { puck: true });
-        else if (e.kind === 'shield' && (me || mine)) this.emit(me ? 'Schild hat den Puck abgewehrt' : e.q.name + ' wehrt mit Schild ab', 'info', e.q);
+        if (e.kind === 'hit') { if (me || mine) this.emit(me ? 'Getroffen von ' + e.p.owner.name + '!' : 'Treffer: ' + e.q.name + ' trudelt', me ? 'fail' : 'reward', e.q, { puck: true }); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.q }); }
+        else if (e.kind === 'shield') { if (me || mine) this.emit(me ? 'Schild hat den Puck abgewehrt' : e.q.name + ' wehrt mit Schild ab', 'info', e.q); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.q, shield: true }); }
         else if (e.kind === 'blocked' && mine) this.emit('Puck am Lastwagen zerschellt', 'info', e.p.owner);
       }
     }
@@ -313,13 +313,16 @@ export class Race {
   }
 
   // Plasma-Puck abfeuern (Spieler per Handy oder Enter, Bots selbst)
-  fire(r) {
+  // Teil abfeuern (Spieler per Handy oder Enter, Bots selbst). want: gewähltes Ziel oder null (dann der nächste Fahrer).
+  // onHit({ item, by, q, shield }) meldet Treffer an die Anzeige (Fenster im Spiel und am Handy).
+  fire(r, want) {
     if (!this.puckOn || this.t <= 0) return false;
-    const u = useItem(this.pucks, r, r.laneSt && this.track.lanes ? this.track.lanes[r.laneSt.lane] : r.lat, this.R); if (!u) return false;
-    const me = u.q && u.q.isPlayer;
-    if (u.kind === 'blei-none') { if (r.isPlayer) this.emit('Blei-Anhänger: niemand hinter dir (bis ' + BLEI.range + ' m)', 'info', r); return false; }
-    if (u.kind === 'blei' && (r.isPlayer || me)) this.emit(r.isPlayer ? 'Blei-Anhänger an ' + u.q.name + ' (' + BLEI.secs + ' s)' : r.name + ' hängt dir einen Blei-Anhänger an!', r.isPlayer ? 'reward' : 'fail', u.q);
-    if (u.kind === 'blei-shield' && (r.isPlayer || me)) this.emit(u.q.name + ' wehrt den Blei-Anhänger mit Schild ab', 'info', u.q);
+    const u = useItem(this.pucks, r, this.R, want || null); if (!u) return false;
+    if (u.kind === 'none') { if (r.isPlayer) this.emit('Kein Mitfahrer in Reichweite (' + PUCK.range + ' m)', 'info', r); return false; }
+    const me = u.q.isPlayer;
+    if (u.kind === 'puck' && r.isPlayer) this.emit('Puck fliegt auf ' + u.q.name, 'info', r);
+    if (u.kind === 'blei') { if (r.isPlayer || me) this.emit(r.isPlayer ? 'Blei-Anhänger an ' + u.q.name + ' (' + BLEI.secs + ' s)' : r.name + ' hängt dir einen Blei-Anhänger an!', r.isPlayer ? 'reward' : 'fail', u.q); if (this.onHit) this.onHit({ item: 'blei', by: r, q: u.q }); }
+    if (u.kind === 'blei-shield') { if (r.isPlayer || me) this.emit(u.q.name + ' wehrt den Blei-Anhänger mit Schild ab', 'info', u.q); if (this.onHit) this.onHit({ item: 'blei', by: r, q: u.q, shield: true }); }
     return true;
   }
   // Blick auf jede Spur für Fahrer r: freie Meter bis zum nächsten Hindernis (Fahrer oder Schleicher), dessen Tempo, Platz daneben

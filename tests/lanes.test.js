@@ -80,14 +80,21 @@ describe('Schleicher', () => {
 
 describe('Puck und Blei-Anhänger', () => {
   it('je 10 Münzen ein Teil, höchstens 3', () => { const r = {}; grantPucks(r, 45); expect(r.items).toHaveLength(PUCK.max); });
-  it('Puck trifft den ersten auf der Spur davor', () => {
-    const me = { s: 100, v: 15, lat: 0, items: ['puck'] }, a = { s: 140, v: 15, lat: 0, fx: {} }, b = { s: 160, v: 15, lat: 0, fx: {} }, list = [];
-    useItem(list, me, 0, [me, a, b]);
-    for (let i = 0; i < 60; i++) stepPucks(list, 0.05, [me, a, b], [], 3150);
-    expect(a.spinT).toBeGreaterThan(0); expect(b.spinT).toBeUndefined();
+  it('Puck trifft das gewählte Ziel, auch auf anderer Spur', () => {
+    const me = { s: 100, v: 15, lat: 0, items: ['puck'] }, a = { s: 140, v: 15, lat: 0, fx: {} }, b = { s: 160, v: 15, lat: 4, fx: {} }, list = [];
+    expect(useItem(list, me, [me, a, b], b).q).toBe(b);
+    for (let i = 0; i < 100; i++) { a.s += 0.75; b.s += 0.75; stepPucks(list, 0.05, [me, a, b], [], 3150); }
+    expect(b.spinT).toBeGreaterThan(0); expect(a.spinT).toBeUndefined(); expect(list).toHaveLength(0);
   });
-  it('Blei-Anhänger trifft den nächsten dahinter', () => {
-    const me = { s: 100, items: ['blei'] }, a = { s: 80, fx: {} }, b = { s: 95, fx: {} };
-    expect(useItem([], me, 0, [me, a, b]).q).toBe(b); expect(b.blei).toBe(BLEI.secs);
+  it('ohne Wahl: der nächste vorn, sonst der nächste hinten; Blei blockiert die Teile nicht mehr', () => {
+    const me = { s: 100, v: 15, lat: 0, items: ['blei', 'puck'] }, a = { s: 80, v: 15, lat: 0, fx: {} }, b = { s: 95, v: 15, lat: 0, fx: {} }, list = [];
+    expect(useItem(list, me, [me, a, b], null).q).toBe(b); expect(b.blei).toBe(BLEI.secs);
+    expect(useItem(list, me, [me, a, b], null).kind).toBe('puck'); // als Letzter: Puck fliegt nach hinten
+    for (let i = 0; i < 60; i++) stepPucks(list, 0.05, [me, a, b], [], 3150);
+    expect(b.spinT).toBeGreaterThan(0);
+  });
+  it('niemand in Reichweite: Teil bleibt', () => {
+    const me = { s: 100, v: 15, lat: 0, items: ['puck'] }, far = { s: 900, fx: {} };
+    expect(useItem([], me, [me, far], null).kind).toBe('none'); expect(me.items).toHaveLength(1);
   });
 });

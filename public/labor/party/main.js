@@ -7,7 +7,7 @@ import { Rig } from './rig.js';
 import { VEH, modelsReady } from './vehicles.js';
 import { TRACKS, buildTrack } from './tracks.js';
 import { Race, Racer, STEP } from './race.js';
-import { RIDERS, loadSettings, LAPS } from './config.js';
+import { RIDERS, loadSettings, LAPS, GOALS } from './config.js';
 import { Hud } from './ui.js';
 import { Menu } from './menu.js';
 import { Trainer } from './trainer.js';
@@ -162,17 +162,53 @@ function laneCmd(d) {
   shiftLane(player.laneSt, d, race.t, race.track.lanes, player.lat);
   laneShow();
 }
-function fireCmd() { if (race && player && race.puckOn && !race.fire(player) && race.t > 0) toast(player.items && player.items.length ? 'Noch kein Ziel' : 'Nichts zum Abfeuern: je 10 Münzen gibt es Puck oder Blei-Anhänger'); laneShow(); }
+// Feuer: want = Fahrer oder null (dann der nächste vor dir, sonst der nächste hinter dir)
+function fireCmd(want) {
+  if (!race || !player || !race.puckOn || race.t <= 0) return;
+  if (!(player.items && player.items.length)) toast('Nichts zum Abfeuern: je 10 Münzen gibt es Puck oder Blei-Anhänger'); else race.fire(player, want || null);
+  laneShow();
+}
+// Trainer-Widerstand in 5 Stufen (Handy oder Tasten 6 bis 0 … hier: Bild↑/Bild↓): verschiebt die Steigung am Trainer. Zahlen sind Vorschläge.
+const RES_GRADE = [-2, -1, 0, 1.5, 3], RES_NAME = ['sehr leicht', 'leicht', 'normal', 'schwer', 'sehr schwer'];
+let resLevel = 3;
+function setRes(n) {
+  resLevel = clamp(Math.round(n), 1, 5); gwFx.resOffset = RES_GRADE[resLevel - 1];
+  toast('Trainer-Widerstand: Stufe ' + resLevel + ' (' + RES_NAME[resLevel - 1] + ', ' + (RES_GRADE[resLevel - 1] >= 0 ? '+' : '') + String(RES_GRADE[resLevel - 1]).replace('.', ',') + ' % Steigung)' + (trainer.connected && trainer.cp ? '' : ' · wirkt nur, wenn der Trainer mit Steuerung gekoppelt ist'));
+  laneShow();
+}
+// Befehl vom Handy (Protokoll in fern.js)
+function fernCmd(c) {
+  if (!race || !player) return; const k = c[0], a = c.slice(1);
+  if (k === 'L') laneCmd(-1); else if (k === 'R') laneCmd(1);
+  else if (k === 'F') fireCmd(a === '-' || a === '' ? null : race.R[+a]);
+  else if (k === 'A') { const kind = Object.keys(GOALS)[parseInt(a, 36)]; if (kind) race.accept(player, kind); }
+  else if (k === 'W') setRes(+a);
+}
+// Kurzes Fenster in der Bildmitte: Treffer (Kevin, 12.12.2026)
+const hitPop = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:32%;transform:translate(-50%,-50%) scale(.8);z-index:60;padding:16px 30px;border-radius:18px;font:800 calc(30px*var(--u,1)) system-ui,sans-serif;color:#fff;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5);border:3px solid rgba(255,255,255,.85);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none'; document.body.appendChild(d); let t = null;
+  return (title, sub, bad) => { d.innerHTML = title + (sub ? '<div style="font:600 calc(16px*var(--u,1)) system-ui;margin-top:4px">' + sub + '</div>' : ''); d.style.background = bad ? 'linear-gradient(160deg,#e0403a,#a81f2a)' : 'linear-gradient(160deg,#ff9a1f,#e2560f)'; d.style.opacity = 1; d.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(t); t = setTimeout(() => { d.style.opacity = 0; d.style.transform = 'translate(-50%,-50%) scale(.8)'; }, 2300); }; })();
+function onHit(h) {
+  if (!race || !player) return; const mine = h.by === player, me = h.q === player; if (!mine && !me) return;
+  const i = race.R.indexOf(mine ? h.q : h.by);
+  if (mine && h.shield) { hitPop('🛡️ Abgewehrt', h.q.name + ' hatte ein Schild', true); if (fern) fern.event('h' + i); }
+  else if (mine) { hitPop(h.item === 'blei' ? '⚓ Blei-Anhänger sitzt!' : '🎯 Treffer!', h.item === 'blei' ? h.q.name + ' zieht 8 s Blei hinter sich her' : 'Du hast ' + h.q.name + ' getroffen'); if (fern) fern.event((h.item === 'blei' ? 'K' : 'H') + i); }
+  else if (h.shield) hitPop('🛡️ Schild hält', 'Angriff von ' + h.by.name + ' abgewehrt');
+  else { hitPop(h.item === 'blei' ? '⚓ Blei-Anhänger an dir!' : '💥 Getroffen!', 'von ' + h.by.name, true); if (fern) fern.event((h.item === 'blei' ? 'k' : 'G') + i); }
+}
 function laneShow() {
   if (!player || !player.laneSt || !race.track.lanes) return;
-  const own = !player.laneSt.auto, i = player.laneSt.lane != null ? player.laneSt.lane : nearestLane(race.track.lanes, player.lat);
+  const i = player.laneSt.lane != null ? player.laneSt.lane : nearestLane(race.track.lanes, player.lat);
   if (laneUi) laneUi.lane(i);
-  if (fern) fern.state(i, own ? 'Spur ' + ['links', 'Mitte', 'rechts'][i] : 'Automatisch – tippe, um selbst zu wählen', false, player.pucks || 0);
+  if (!fern) return;
+  const it = (player.items || []).map(k => (k === 'blei' ? 'b' : 'p')).join('').padEnd(3, '-').slice(0, 3);
+  fern.page('S' + i + it + resLevel + (player.laneSt.auto ? 'a' : 's'));
+  fern.page('O' + race.R.map((r, k) => ({ r, k })).sort((a, b) => b.r.s - a.r.s).map(o => (o.r === player ? 'M' : String(o.k))).join('').slice(0, 8));
+  const keys = Object.keys(GOALS); fern.page('A' + (player.offer && !player.goal ? player.offer.kinds.map(k => keys.indexOf(k).toString(36)).join('') : ''));
 }
 function laneFrame(dt) {
   if (!player || !player.laneSt || race.t < 0) return;
   laneTick += dt; if (laneTick > 0.25) { laneTick = 0; laneShow(); }
-  if (player.blocked && !player.laneSt.auto && race.t - laneHint > 12) { laneHint = race.t; toast('Vor dir fährt jemand: Spur wechseln (◀ ▶), um zu überholen'); if (fern) fern.state(player.laneSt.lane, 'Blockiert – Spur wechseln!', true, player.pucks || 0); }
+  if (player.blocked && !player.laneSt.auto && race.t - laneHint > 12) { laneHint = race.t; toast('Vor dir fährt jemand: Spur wechseln (◀ ▶), um zu überholen'); if (fern) fern.event('B'); }
 }
 function laneStop() { if (fern) fern.close(); if (laneUi && laneUi !== (fern && fern.panel)) laneUi.close(); fern = null; laneUi = null; }
 let startHold = false; // Trainer-Modus: Countdown startet erst, wenn auf dem Trainer getreten wird (über START_W) oder eine andere Steuerung gewählt wird
@@ -234,7 +270,7 @@ function startRace(lobby, ti) {
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
   race.grid(); if (race.gwOn) { const back = race.R.reduce((a, b) => (b.s < a.s ? b : a)); if (back !== player) { [back.s, player.s] = [player.s, back.s]; [back.lat, player.lat] = [player.lat, back.lat]; back.latT = back.lat; player.latT = player.lat; } }
   netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
-  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; startFern(laneCmd, fireCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); laneShow(); }); }
+  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onHit = onHit; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
   ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
   startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
@@ -268,14 +304,15 @@ function buildCtl() {
   document.getElementById('kMus').onclick = () => { music.toggle(); mus(); };
   document.getElementById('kFull').onclick = toggleFull;
   document.getElementById('kEnd').onclick = () => { stopRace(); menu.go('start'); };
-  document.getElementById('help').textContent = (race && race.gwOn ? 'G Gegenwind-Challenge · S Test-Sturm · ' : '') + (race && race.track.lanes ? '←/→ Spur · ' + (race.puckOn ? 'Enter Puck · ' : '') : '') + '↑/↓ ±5 % · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
+  document.getElementById('help').textContent = (race && race.gwOn ? 'G Gegenwind-Challenge · S Test-Sturm · ' : '') + (race && race.track.lanes ? '←/→ Spur · ' + (race.puckOn ? 'Enter Feuer · Bild↑/↓ Widerstand · ' : '') : '') + '↑/↓ ±5 % · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
 }
 // Zahlentaste 1 bis 4 (auch Ziffernblock): wählt die Aufgabe mit dieser Nummer in der Anzeige (vorher fest 1 Sprint, 2 Intervall, 3 Kadenz)
 const pickNo = e => { const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || ''); return m ? +m[1] : '1234'.includes(e.key) && e.key.length === 1 ? +e.key : 0; };
 addEventListener('keydown', e => {
   if (!race || !player) return; const k = e.key;
   // ↑/↓: Leistung in 5-%-Schritten der FTP, Halten wiederholt; nie, solange der Trainer gewählt und verbunden ist
-  if (k === 'Enter' && race.puckOn) { e.preventDefault(); fireCmd(); return; }
+  if (k === 'Enter' && race.puckOn) { e.preventDefault(); fireCmd(null); return; }
+  if ((k === 'PageUp' || k === 'PageDown') && player.laneSt) { e.preventDefault(); setRes(resLevel + (k === 'PageUp' ? 1 : -1)); return; }
   if (k === 'ArrowLeft' || k === 'ArrowRight') { if (player.laneSt) { e.preventDefault(); laneCmd(k === 'ArrowLeft' ? -1 : 1); } return; }
   if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); if (ctl.mode === 'trainer' && trainer.connected) return; if (ctl.mode !== 'keys') setMode('keys'); const d = k === 'ArrowUp' ? 0.05 : -0.05; ctl.r = clamp(Math.round((ctl.r + d) * 20) / 20, 0.3, 2); return; }
   if (race.track.key && race.track.key(k)) return; // Raumstrecken: U (UFO-Jagd) und B (Blitzer) zum Ausprobieren
@@ -377,7 +414,7 @@ window.__party = {
   get env() { return env; },
   S, menu, api, hud, trainer, renderer, scene, camera, tel,
   get race() { return race; }, get player() { return player; }, get rigs() { return rigs; }, ctl,
-  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx, laneCmd, get fern() { return fern; },
+  step(n) { for (let i = 0; i < n && race; i++) { applyInput(); race.step(STEP); if (race.track.step) race.track.step(STEP); } }, setMode, gwFx, laneCmd, fernCmd, get fern() { return fern; },
   gwForce(kind) { if (race && player && player.gw && player.gw.phase === 'idle') { forceOffer(player.gw, GW, kind || null); race.emit('Gegenwind-Challenge: ' + player.gw.type.name, 'gw-offer', player, { type: player.gw.type }); } },
   quick(ti, bots) { menu.newLobby(); menu.fillBots(bots != null ? bots : 5); menu.lobby.members.forEach(m => m.ready = true); menu.trackIdx = ti || 0; menu.hide(); startRace(menu.lobby, ti || 0); }
 };

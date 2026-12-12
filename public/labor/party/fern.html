@@ -8,91 +8,143 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #140c3c; color: #fff; font: 600 16px system-ui, sans-serif; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  body { display: flex; flex-direction: column; }
-  header { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  body { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; }
   #st { font-size: 14px; opacity: .85; }
   #st.ok { color: #7dffb0; opacity: 1; }
   #st.bad { color: #ffb0b0; }
   .lanes { display: flex; gap: 6px; }
-  .lanes i { width: 26px; height: 34px; border-radius: 6px; background: rgba(255,255,255,.14); display: block; }
+  .lanes i { width: 26px; height: 30px; border-radius: 6px; background: rgba(255,255,255,.14); display: block; }
   .lanes i.on { background: #2fd5ff; box-shadow: 0 0 12px #2fd5ff; }
-  main { flex: 1; display: flex; gap: 10px; padding: 0 10px 10px; }
-  button { flex: 1; border: 0; border-radius: 22px; font: 800 64px system-ui; color: #fff; background: linear-gradient(160deg, #3a2a8a, #24186a); box-shadow: inset 0 0 0 3px rgba(255,255,255,.15); touch-action: none; }
-  button.hit { background: linear-gradient(160deg, #ff2e9a, #c0157a); transform: scale(.98); }
-  button small { display: block; font: 700 18px system-ui; opacity: .8; margin-top: 6px; }
-  #F { flex: 0 0 22%; margin: 0 10px 10px; border-radius: 22px; font: 800 40px system-ui; background: linear-gradient(160deg, #ff8a1e, #d04a10); }
-  #F[disabled] { opacity: .35; }
-  #F small { display: inline; margin-left: 10px; font-size: 20px; }
-  #hint { position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; opacity: .7; pointer-events: none; }
+  .lbl { font-size: 12px; opacity: .7; margin-bottom: 4px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { border: 0; color: #fff; font: 700 15px system-ui; border-radius: 14px; background: linear-gradient(160deg, #3a2a8a, #24186a); box-shadow: inset 0 0 0 2px rgba(255,255,255,.15); touch-action: none; }
+  button.hit { background: linear-gradient(160deg, #ff2e9a, #c0157a); }
+  button.sel { background: linear-gradient(160deg, #ff8a1e, #d04a10); box-shadow: inset 0 0 0 2px #ffe27a; }
+  button[disabled] { opacity: .35; }
+  #riders button { padding: 9px 10px; min-width: 56px; }
+  #riders .me { padding: 9px 10px; border-radius: 14px; background: rgba(47,213,255,.2); color: #9fe9ff; font-size: 14px; }
+  #riders .sep { align-self: center; font-size: 11px; opacity: .6; }
+  main { flex: 1; display: flex; gap: 10px; min-height: 110px; }
+  main button { flex: 1; border-radius: 22px; font: 800 60px system-ui; }
+  main button small { display: block; font: 700 17px system-ui; opacity: .8; margin-top: 4px; }
+  #F { height: 76px; border-radius: 22px; font: 800 30px system-ui; background: linear-gradient(160deg, #ff8a1e, #d04a10); }
+  #F small { font-size: 22px; margin-left: 10px; }
+  #tasks button { flex: 1; padding: 13px 8px; background: linear-gradient(160deg, #1f9d6b, #14704c); }
+  #res button { flex: 1; padding: 11px 0; font-size: 17px; }
+  #pop { position: fixed; left: 8%; right: 8%; top: 30%; padding: 22px 16px; border-radius: 20px; text-align: center; font: 800 26px system-ui; background: rgba(255,138,30,.96); box-shadow: 0 10px 40px rgba(0,0,0,.5); opacity: 0; transform: scale(.8); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 9; }
+  #pop.on { opacity: 1; transform: scale(1); }
+  #pop.bad { background: rgba(214,49,43,.96); }
+  #pop small { display: block; font: 600 15px system-ui; margin-top: 6px; }
 </style>
 </head>
 <body>
 <header><span id="st">Verbinde …</span><span class="lanes"><i></i><i></i><i></i></span></header>
+<div><div class="lbl">Ziel für Feuer (von vorn nach hinten)</div><div class="row" id="riders"></div></div>
 <main>
   <button id="L">◀<small>Spur links</small></button>
   <button id="R">▶<small>Spur rechts</small></button>
 </main>
-<button id="F" disabled>🎯 Feuer <small id="pk">0 / 3</small></button>
-<div id="hint">Bildschirm bleibt an. Falls nicht: Display-Abschaltung am Handy verlängern.</div>
+<button id="F" disabled>🔥 Feuer <small id="pk">–</small></button>
+<div id="taskBox" style="display:none"><div class="lbl">Aufgabe frei – antippen</div><div class="row" id="tasks"></div></div>
+<div><div class="lbl">Trainer-Widerstand <span id="resTxt"></span></div><div class="row" id="res"></div></div>
+<div id="pop"></div>
 <script type="module">
-// Handy als Lenker: zwei große Tasten schicken "Spur links/rechts" über den lokalen Handy-Server ans Spiel.
+// Handy als Lenker und Fernbedienung. Protokoll: siehe fern.js. Befehle: L, R, F<i>|F-, A<Code>, W<1..5>.
 const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-const st = document.getElementById('st'), lanes = [...document.querySelectorAll('.lanes i')];
+const $ = id => document.getElementById(id);
+const st = $('st'), lanesEl = [...document.querySelectorAll('.lanes i')], fireBtn = $('F'), pop = $('pop');
 const status = (t, cls) => { st.textContent = t; st.className = cls || ''; };
 if (code.length !== 4) status('Kein Code – bitte den QR-Code im Spiel scannen', 'bad');
-const LANE_TXT = ['Spur links', 'Mitte', 'Spur rechts'];
-const fireBtn = document.getElementById('F'), pk = document.getElementById('pk');
-const showState = (lane, text, buzz, pucks) => { status(text || 'Verbunden ✓', 'ok'); lanes.forEach((el, i) => el.classList.toggle('on', i === lane)); if (buzz && navigator.vibrate) navigator.vibrate([60, 40, 60]); if (pucks != null) { pk.textContent = pucks + ' / 3'; fireBtn.disabled = !pucks; } };
-let seq = 0, send = () => {};
-function press(d, el) {
-  send(d, ++seq);
-  if (navigator.vibrate) navigator.vibrate(25);
-  el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140);
+const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
+const RES = ['sehr leicht', 'leicht', 'normal', 'schwer', 'sehr schwer'];
+let GOALS = {}, GKEYS = []; import('./config.js').then(m => { GOALS = m.GOALS; GKEYS = Object.keys(GOALS); render(); }).catch(() => {});
+const S = { names: {}, order: '', lane: 1, items: '---', level: 3, auto: true, offers: '', target: null };
+let send = () => {}, popT = null;
+const cmd = (c, el) => { send(c); buzz(25); if (el) { el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140); } };
+const showPop = (title, sub, bad) => { pop.innerHTML = title + (sub ? '<small>' + sub + '</small>' : ''); pop.className = 'on' + (bad ? ' bad' : ''); clearTimeout(popT); popT = setTimeout(() => { pop.className = bad ? 'bad' : ''; }, 2200); };
+const nameOf = i => S.names[i] || 'Fahrer ' + (+i + 1);
+
+let lastKey = '';
+function render() {
+  lanesEl.forEach((el, i) => el.classList.toggle('on', i === S.lane));
+  const items = S.items.replace(/-/g, ''); fireBtn.disabled = !items.length;
+  $('pk').textContent = items.length ? [...items].map(c => (c === 'b' ? '⚓' : '🎯')).join(' ') : '–';
+  $('resTxt').textContent = '· ' + RES[S.level - 1];
+  const key = [S.order, Object.keys(S.names).length, S.target, S.offers, S.level, GKEYS.length].join('|'); if (key === lastKey) return; lastKey = key;
+  // Mitfahrer von vorn nach hinten, "Du" dazwischen
+  const box = $('riders'); box.innerHTML = '';
+  const add = (txt, i) => { const b = document.createElement('button'); b.textContent = txt; if (S.target === i) b.className = 'sel'; b.addEventListener('pointerdown', e => { e.preventDefault(); S.target = i; buzz(15); lastKey = ''; render(); }); box.appendChild(b); };
+  add('Nächster', null);
+  for (const c of S.order) { if (c === 'M') { const d = document.createElement('span'); d.className = 'me'; d.textContent = '● Du'; box.appendChild(d); } else add(nameOf(c), c); }
+  if (S.target != null && !S.order.includes(S.target)) S.target = null;
+  // Aufgaben
+  const tb = $('tasks'); tb.innerHTML = ''; $('taskBox').style.display = S.offers ? 'block' : 'none';
+  for (const c of S.offers) { const k = GKEYS[parseInt(c, 36)], g = GOALS[k]; const b = document.createElement('button'); b.textContent = g ? (g.ico || '') + ' ' + g.name : 'Aufgabe ' + c; b.addEventListener('pointerdown', e => { e.preventDefault(); cmd('A' + c, b); }); tb.appendChild(b); }
+  // Widerstand
+  const rb = $('res'); rb.innerHTML = '';
+  for (let n = 1; n <= 5; n++) { const b = document.createElement('button'); b.textContent = n; if (n === S.level) b.className = 'sel'; b.addEventListener('pointerdown', e => { e.preventDefault(); cmd('W' + n, b); }); rb.appendChild(b); }
 }
-for (const [id, d] of [['L', -1], ['R', 1]]) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.preventDefault(); press(d, el); }); }
-fireBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (fireBtn.disabled) return; press(0, fireBtn); });
-addEventListener('keydown', e => { if (e.key === 'ArrowLeft') press(-1, document.getElementById('L')); if (e.key === 'ArrowRight') press(1, document.getElementById('R')); });
+// Seite vom Spiel verarbeiten
+function page(s) {
+  const k = s[0], a = s.slice(1);
+  if (k === 'N') S.names[a[0]] = a.slice(1);
+  else if (k === 'O') S.order = a;
+  else if (k === 'S' && a.length >= 6) { S.lane = +a[0]; S.items = a.slice(1, 4); S.level = +a[4] || 3; S.auto = a[5] === 'a'; status(S.auto ? 'Automatik – tippe ◀ ▶ zum Selbstlenken' : 'Spur ' + ['links', 'Mitte', 'rechts'][S.lane], 'ok'); }
+  else if (k === 'A') { if (a && a !== S.offers) buzz([40, 30, 40]); S.offers = a; }
+  else if (k === 'B') { status('Blockiert – Spur wechseln!', 'bad'); buzz([60, 40, 60]); }
+  else if (k === 'H') { showPop('🎯 Treffer!', nameOf(a[0]) + ' trudelt'); buzz([80, 40, 80]); }
+  else if (k === 'h') showPop('🛡️ Abgewehrt', nameOf(a[0]) + ' hatte ein Schild', true);
+  else if (k === 'K') { showPop('⚓ Blei-Anhänger sitzt!', nameOf(a[0]) + ' zieht 8 s Blei'); buzz([80, 40, 80]); }
+  else if (k === 'G') { showPop('💥 Getroffen!', 'von ' + nameOf(a[0]), true); buzz(300); }
+  else if (k === 'k') { showPop('⚓ Blei-Anhänger an dir', 'von ' + nameOf(a[0]) + ' · 8 s', true); buzz(300); }
+  render();
+}
+$('L').addEventListener('pointerdown', e => { e.preventDefault(); cmd('L', $('L')); });
+$('R').addEventListener('pointerdown', e => { e.preventDefault(); cmd('R', $('R')); });
+fireBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (!fireBtn.disabled) cmd('F' + (S.target == null ? '-' : S.target), fireBtn); });
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') cmd('L', $('L')); if (e.key === 'ArrowRight') cmd('R', $('R')); if (e.key === 'Enter') cmd('F' + (S.target == null ? '-' : S.target), fireBtn); });
+render();
+
 if (code.length === 4 && new URLSearchParams(location.search).get('m') === 'r') {
-  // Stage: über den Raum-Server (siehe fern.js). Befehl steckt im Feld "color": L<Zähler><L|R>
+  // Stage: über den Raum-Server. Befehl steckt im Feld "color": <Zähler><Befehl>
   const { NetClient, serverUrl } = await import('./net/client.js');
-  let net = null, lastGame = '', retry = null, lastMsg = Date.now();
-  const onState = st => {
-    const g = (st.members || []).find(m => m.id !== net.you && /^[SB]\d/.test(m.color || ''));
+  let net = null, lastGame = null, retry = null, lastMsg = Date.now(), seq = 0, me = 'Handy' + Math.floor(Math.random() * 900 + 100);
+  const onState = (stt, c) => {
+    const g = (stt.members || []).find(m => m.id !== c.you && m.name.startsWith('Spiel'));
     if (!g) { status('Verbunden, warte auf das Spiel …'); return; }
-    if (g.color === lastGame) return; lastGame = g.color;
-    const lane = +g.color[1], pucks = /^[SB]\d(\d)x/.test(g.color) ? +g.color[2] : null; showState(lane, LANE_TXT[lane] || 'Verbunden ✓', g.color[0] === 'B', pucks);
+    if (g.color === lastGame) return; lastGame = g.color; if (g.color && g.color !== 'S') page(g.color);
   };
-  // Verbindung halten: reißt sie ab (z. B. Bildschirm kurz aus), verbindet die Seite sich von selbst neu (Kevin, 12.12.2026: „ab achterbahn ging es nicht mehr“)
+  // Verbindung halten: reißt sie ab (z. B. Bildschirm kurz aus), verbindet die Seite sich von selbst neu
   const join = () => {
     clearTimeout(retry); retry = null; if (net) { net.off('closed'); net.close(); }
-    net = new NetClient(); lastGame = ''; lastMsg = Date.now(); net.on('state', onState); net.on('*', () => { lastMsg = Date.now(); });
-    net.on('closed', () => { status('Verbindung weg – verbinde neu …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 800); });
-    net.connect(serverUrl(), code, { name: 'Handy', color: 'L0R', veh: 0 }).then(() => status('Verbunden, warte auf das Spiel …'))
+    const c = net = new NetClient(); lastGame = null; lastMsg = Date.now(); c.on('state', s => onState(s, c)); c.on('*', () => { lastMsg = Date.now(); });
+    c.on('closed', () => { status('Verbindung weg – verbinde neu …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 800); });
+    c.connect(serverUrl(), code, { name: me, color: '0-', veh: 0 }).then(() => status('Verbunden, warte auf das Spiel …'))
       .catch(e => { status('Keine Verbindung (' + (e.message || 'Fehler') + '), versuche erneut …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 1500); });
   };
   join();
   const stale = () => !net || !net.open || Date.now() - lastMsg > 25000;
-  send = (d, n) => { if (stale()) { join(); return; } net.send({ t: 'set', color: 'L' + (n % 1000) + (d === 0 ? 'F' : d < 0 ? 'L' : 'R') }); };
+  send = c => { if (stale()) { join(); return; } seq = seq % 999 + 1; net.send({ t: 'set', color: seq + c }); };
   setInterval(() => { if (net && net.open) net.send({ t: 'ping' }); if (stale() && !retry) join(); }, 5000); // Wächter: ohne Antwort vom Server neu verbinden
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stale()) join(); });
 } else if (code.length === 4) {
   // lokal: über den Handy-Server im Heimnetz
   const post = (o) => fetch('/fern/' + code + '/send?to=game', { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'application/json' } })
     .then(r => r.json()).then(j => { if (!j.n) status('Spiel nicht erreichbar – läuft das Rennen?', 'bad'); }).catch(() => status('Keine Verbindung zum PC', 'bad'));
-  send = (d, n) => post(d === 0 ? { t: 'fire', n } : { t: 'lane', d, n });
+  send = c => post({ t: 'c', s: c });
   const es = new EventSource('/fern/' + code + '/events?role=phone');
   es.onopen = () => { status('Verbunden mit dem PC, warte auf das Spiel …'); post({ t: 'hi' }); };
   es.onerror = () => status('Verbindung unterbrochen, versuche erneut …', 'bad');
   es.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.t === 'peer' && m.role === 'game') post({ t: 'hi' });
-    if (m.t === 'state') showState(m.lane, m.text, m.buzz, m.pucks);
+    if (m.t === 'p' && typeof m.s === 'string') page(m.s);
   };
 }
-// Bildschirm anlassen (Wake Lock), nach dem Zurückkehren neu anfordern
+// Bildschirm anlassen (Wake Lock), nach dem Zurückkehren neu anfordern; manche Handys erlauben es erst nach einer Berührung
 let lock = null; const wake = async () => { try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch (e) { /* nicht erlaubt, z. B. ohne HTTPS */ } };
 wake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
-// Manche Handys erlauben die Bildschirmsperre erst nach einer Berührung
 document.addEventListener('pointerdown', () => { if (!lock || lock.released) wake(); }, true);
 </script>
 </body>

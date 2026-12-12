@@ -151,7 +151,7 @@ export class GwRace {
     if (k > 0) { Sfx.windStart(); Sfx.setWind(k); } else if (Sfx.windNode) Sfx.windStop();
     // Trainer: Grundlast plus Sturm, alle 0,5 s nachführen (auch wenn erst im Rennen mit Steuerung gekoppelt wird)
     const tr = this.trainer;
-    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = Math.round((GW.baseGrade + (R.inStorm(P) ? stormGrade(stT, GW, P.stormLen) : 0)) * 10) / 10; if (this.simT <= 0 && g !== this.simLast) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
+    if (tr && tr.connected && tr.cp) { this.simT -= dt; const g = Math.round((GW.baseGrade + (this.resOffset || 0) + (R.inStorm(P) ? stormGrade(stT, GW, P.stormLen) : 0)) * 10) / 10; if (this.simT <= 0 && g !== this.simLast) { this.simT = 0.5; tr.setSim(g, 0).then(ok => { if (ok) this.simLast = g; }); } }
     this.hud(k, stT, show);
   }
   hud(k, stT, show) {
