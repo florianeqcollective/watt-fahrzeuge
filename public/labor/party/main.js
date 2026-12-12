@@ -165,7 +165,7 @@ function laneCmd(d) {
 // Feuer: want = Fahrer oder null (dann der nächste vor dir, sonst der nächste hinter dir)
 function fireCmd(want) {
   if (!race || !player || !race.puckOn || race.t <= 0) return;
-  if (!(player.items && player.items.length)) toast('Nichts zum Abfeuern: je 10 Münzen gibt es Puck oder Blei-Anhänger'); else race.fire(player, want || null);
+  if (!(player.items && player.items.length)) toast('Nichts zum Abfeuern: je 20 Münzen gibt es Puck oder Blei-Anhänger'); else { const n0 = race.pucks.length; race.fire(player, want || null); if (race.pucks.length > n0) pipShow(race.pucks[race.pucks.length - 1].target, 9, '🎯 Puck fliegt auf ' + race.pucks[race.pucks.length - 1].target.name, ''); }
   laneShow();
 }
 // Trainer-Widerstand in 5 Stufen (Handy oder Tasten 6 bis 0 … hier: Bild↑/Bild↓): verschiebt die Steigung am Trainer. Zahlen sind Vorschläge.
@@ -187,11 +187,35 @@ function fernCmd(c) {
 // Kurzes Fenster in der Bildmitte: Treffer (Kevin, 12.12.2026)
 const hitPop = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:32%;transform:translate(-50%,-50%) scale(.8);z-index:60;padding:16px 30px;border-radius:18px;font:800 calc(30px*var(--u,1)) system-ui,sans-serif;color:#fff;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5);border:3px solid rgba(255,255,255,.85);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none'; document.body.appendChild(d); let t = null;
   return (title, sub, bad) => { d.innerHTML = title + (sub ? '<div style="font:600 calc(16px*var(--u,1)) system-ui;margin-top:4px">' + sub + '</div>' : ''); d.style.background = bad ? 'linear-gradient(160deg,#e0403a,#a81f2a)' : 'linear-gradient(160deg,#ff9a1f,#e2560f)'; d.style.opacity = 1; d.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(t); t = setTimeout(() => { d.style.opacity = 0; d.style.transform = 'translate(-50%,-50%) scale(.8)'; }, 2300); }; })();
+// Treffer-Kamera: kleines Fenster oben in der Mitte zeigt live den Mitfahrer, auf den du geschossen hast (Kevin, 12.12.2026).
+// Zweite Kamera, die denselben 3D-Raum in einen Ausschnitt der Zeichenfläche zeichnet; Rahmen und Text liegen als HTML darüber.
+const pip = { q: null, t: 0, cam: new T.PerspectiveCamera(50, 16 / 9, 0.3, 900), pos: new T.Vector3(), look: new T.Vector3(), el: null, cap: null, w: 0, h: 0, x: 0, y: 0 };
+function pipShow(q, secs, title, sub, bad) {
+  if (!pip.el) { pip.el = document.createElement('div'); pip.el.style.cssText = 'position:fixed;z-index:58;pointer-events:none;border:3px solid #fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.55);display:none;overflow:hidden';
+    pip.cap = document.createElement('div'); pip.cap.style.cssText = 'position:absolute;left:0;right:0;bottom:0;padding:6px 10px;font:800 calc(17px*var(--u,1)) system-ui,sans-serif;color:#fff;text-align:center'; pip.el.appendChild(pip.cap); document.body.appendChild(pip.el); }
+  const first = pip.q !== q || pip.t <= 0; pip.q = q; pip.t = secs; pip.first = first;
+  pip.cap.innerHTML = title + (sub ? ' <span style="font-weight:600;opacity:.9">· ' + sub + '</span>' : ''); pip.cap.style.background = bad ? 'rgba(200,40,45,.9)' : 'rgba(226,86,15,.9)'; pip.el.style.borderColor = bad ? '#ff8a8a' : '#ffe27a';
+}
+function pipRender(dt) {
+  if (!pip.q || pip.t <= 0 || !race) { if (pip.el && pip.el.style.display !== 'none') pip.el.style.display = 'none'; return; }
+  pip.t -= dt; const rg = rigs[pip.q.id]; if (!rg) { pip.t = 0; return; }
+  const W = innerWidth, H = innerHeight, w = Math.round(clamp(W * 0.3, 240, 460)), h = Math.round(w * 9 / 16), x = Math.round((W - w) / 2), y = Math.round(H * 0.2);
+  if (pip.w !== w || pip.x !== x || pip.y !== y || pip.el.style.display === 'none') { pip.w = w; pip.x = x; pip.y = y; pip.el.style.cssText += ';display:block;left:' + (x - 3) + 'px;top:' + (y - 3) + 'px;width:' + w + 'px;height:' + h + 'px'; pip.cam.aspect = w / h; pip.cam.updateProjectionMatrix(); }
+  // Kamera schräg vor dem Ziel, blickt zurück: man sieht den Puck kommen und das Trudeln
+  const a = race.track.at(pip.q.s, tmpA), p = rg.root.position, side = pip.q.lat > 0 ? -1 : 1;
+  pip.look.set(p.x, p.y + 1.1, p.z); const tx = p.x + a.tx * 9 + a.lx * 3.5 * side, tz = p.z + a.tz * 9 + a.lz * 3.5 * side, ty = p.y + 3.2;
+  if (pip.first) { pip.pos.set(tx, ty, tz); pip.first = false; } else pip.pos.lerp(_pv.set(tx, ty, tz), 1 - Math.exp(-dt * 5));
+  pip.cam.position.copy(pip.pos); pip.cam.lookAt(pip.look);
+  renderer.setScissorTest(true); renderer.setViewport(x, H - y - h, w, h); renderer.setScissor(x, H - y - h, w, h); renderer.render(scene, pip.cam);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+}
+const _pv = new T.Vector3();
 function onHit(h) {
   if (!race || !player) return; const mine = h.by === player, me = h.q === player; if (!mine && !me) return;
   const i = race.R.indexOf(mine ? h.q : h.by);
-  if (mine && h.shield) { hitPop('🛡️ Abgewehrt', h.q.name + ' hatte ein Schild', true); if (fern) fern.event('h' + i); }
-  else if (mine) { hitPop(h.item === 'blei' ? '⚓ Blei-Anhänger sitzt!' : '🎯 Treffer!', h.item === 'blei' ? h.q.name + ' zieht 8 s Blei hinter sich her' : 'Du hast ' + h.q.name + ' getroffen'); if (fern) fern.event((h.item === 'blei' ? 'K' : 'H') + i); }
+  if (mine && h.lost) { if (h.q) pipShow(h.q, 1.6, '✖ ' + h.lost, '', true); return; }
+  if (mine && h.shield) { pipShow(h.q, 2, '🛡️ Abgewehrt', h.q.name + ' hatte ein Schild', true); if (fern) fern.event('h' + i); }
+  else if (mine) { pipShow(h.q, h.item === 'blei' ? 3.2 : 2.6, h.item === 'blei' ? '⚓ Blei-Anhänger sitzt!' : '🎯 Treffer!', h.item === 'blei' ? h.q.name + ' zieht 8 s Blei hinter sich her' : 'Du hast ' + h.q.name + ' getroffen'); if (fern) fern.event((h.item === 'blei' ? 'K' : 'H') + i); }
   else if (h.shield) hitPop('🛡️ Schild hält', 'Angriff von ' + h.by.name + ' abgewehrt');
   else { hitPop(h.item === 'blei' ? '⚓ Blei-Anhänger an dir!' : '💥 Getroffen!', 'von ' + h.by.name, true); if (fern) fern.event((h.item === 'blei' ? 'k' : 'G') + i); }
 }
@@ -400,6 +424,7 @@ function frame(ts) {
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);
   if (bloom && S.quality !== 'low') bloom.render(scene, camera); else renderer.render(scene, camera);
+  pipRender(dt);
   hud.swing(dt, player, hacc);
   hud.update(race, player, cam, r => {
     const rg = rigs[r.id]; if (!rg || !rg.root.visible) return null; const v = rg.root.position.clone(); v.y += 2.7; const d = camera.position.distanceTo(v); if (d > 150 || d < 9) return null; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1.1) return null;

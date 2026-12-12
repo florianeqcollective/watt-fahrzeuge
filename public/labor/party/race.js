@@ -87,6 +87,7 @@ export class Race {
       if (this.t > 0 && !r.finished) r.stats.kj = (r.stats.kj || 0) + o.watts * dt / 1000;   // getretene Arbeit, für die Bilanz am Ende (kcal)
       if (r.cz && this.t > 0) this.calmStep(r, dt, czIn, o);
       let rr = o.r;
+      if (!r.isPlayer && !r.remote && tr.def && tr.def.botPower) rr *= tr.def.botPower; // Gegner schwächer (Yas Marina: 35 % weniger Leistung, Kevin 12.12.2026)
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
       let draft = 0, lead = null;
       for (const q of this.R) { if (q === r || q.finished) continue; const ds = q.s - r.s; if (ds > 1.5 && ds < 15 && Math.abs(q.lat - r.lat) < 2.3) { const d = (1 - ds / 15) * (1 - Math.abs(q.lat - r.lat) / 2.6); if (d > draft) { draft = d; lead = q; } } }
@@ -134,7 +135,8 @@ export class Race {
         const me = e.q && e.q.isPlayer, mine = e.p.owner.isPlayer;
         if (e.kind === 'hit') { if (me || mine) this.emit(me ? 'Getroffen von ' + e.p.owner.name + '!' : 'Treffer: ' + e.q.name + ' trudelt', me ? 'fail' : 'reward', e.q, { puck: true }); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.q }); }
         else if (e.kind === 'shield') { if (me || mine) this.emit(me ? 'Schild hat den Puck abgewehrt' : e.q.name + ' wehrt mit Schild ab', 'info', e.q); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.q, shield: true }); }
-        else if (e.kind === 'blocked' && mine) this.emit('Puck am Lastwagen zerschellt', 'info', e.p.owner);
+        else if (e.kind === 'blocked' && mine) { this.emit('Puck am Lastwagen zerschellt', 'fail', e.p.owner); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.p.target, lost: 'Am Lastwagen zerschellt' }); }
+        else if (e.kind === 'fizzle' && mine) { this.emit('Puck verglüht, Ziel nicht erreicht', 'fail', e.p.owner); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.p.target, lost: 'Puck verglüht' }); }
       }
     }
     if (this.traffic.length) stepTraffic(this.traffic, dt, this.R, tr.LEN, tr.lanes, Math.random);
@@ -318,7 +320,7 @@ export class Race {
   fire(r, want) {
     if (!this.puckOn || this.t <= 0) return false;
     const u = useItem(this.pucks, r, this.R, want || null); if (!u) return false;
-    if (u.kind === 'none') { if (r.isPlayer) this.emit('Kein Mitfahrer in Reichweite (' + PUCK.range + ' m)', 'info', r); return false; }
+    if (u.kind === 'none') { if (r.isPlayer) this.emit('Kein Mitfahrer mehr im Rennen', 'info', r); return false; }
     const me = u.q.isPlayer;
     if (u.kind === 'puck' && r.isPlayer) this.emit('Puck fliegt auf ' + u.q.name, 'info', r);
     if (u.kind === 'blei') { if (r.isPlayer || me) this.emit(r.isPlayer ? 'Blei-Anhänger an ' + u.q.name + ' (' + BLEI.secs + ' s)' : r.name + ' hängt dir einen Blei-Anhänger an!', r.isPlayer ? 'reward' : 'fail', u.q); if (this.onHit) this.onHit({ item: 'blei', by: r, q: u.q }); }

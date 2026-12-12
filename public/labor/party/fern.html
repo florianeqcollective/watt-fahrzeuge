@@ -32,6 +32,24 @@
   #F small { font-size: 22px; margin-left: 10px; }
   #tasks button { flex: 1; padding: 13px 8px; background: linear-gradient(160deg, #1f9d6b, #14704c); }
   #res button { flex: 1; padding: 11px 0; font-size: 17px; }
+  /* Hochformat: alles untereinander. #mid ist nur eine Klammer für das Querformat. */
+  #mid { display: contents; }
+  header { order: 0; } #ridersBox { order: 1; } main { order: 2; } #F { order: 3; } #taskBox { order: 4; } #resBox { order: 5; }
+  /* Querformat (Handy gedreht): Spurtasten groß links und rechts außen, alles andere in der Mitte */
+  @media (orientation: landscape) {
+    body { display: grid; grid-template-columns: 24% 1fr 24%; grid-template-rows: auto 1fr; gap: 8px; }
+    header { grid-column: 1 / 4; min-height: 26px; }
+    #mid { display: flex; flex-direction: column; gap: 6px; grid-column: 2; grid-row: 2; min-height: 0; overflow: hidden; justify-content: space-between; }
+    main { display: contents; }
+    #L { grid-column: 1; grid-row: 2; } #R { grid-column: 3; grid-row: 2; }
+    #L, #R { border-radius: 22px; font: 800 54px system-ui; }
+    #L small, #R small { display: block; font: 700 15px system-ui; opacity: .8; }
+    #F { height: 58px; font-size: 24px; flex: 0 0 auto; }
+    .lbl { font-size: 11px; margin-bottom: 2px; }
+    #riders button, #riders .me { padding: 7px 9px; font-size: 14px; }
+    #tasks button { padding: 9px 6px; } #res button { padding: 8px 0; }
+    #pop { top: 22%; left: 28%; right: 28%; }
+  }
   #pop { position: fixed; left: 8%; right: 8%; top: 30%; padding: 22px 16px; border-radius: 20px; text-align: center; font: 800 26px system-ui; background: rgba(255,138,30,.96); box-shadow: 0 10px 40px rgba(0,0,0,.5); opacity: 0; transform: scale(.8); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 9; }
   #pop.on { opacity: 1; transform: scale(1); }
   #pop.bad { background: rgba(214,49,43,.96); }
@@ -40,14 +58,16 @@
 </head>
 <body>
 <header><span id="st">Verbinde …</span><span class="lanes"><i></i><i></i><i></i></span></header>
-<div><div class="lbl">Ziel für Feuer (von vorn nach hinten)</div><div class="row" id="riders"></div></div>
+<div id="mid">
+<div id="ridersBox"><div class="lbl">Ziel für Feuer (von vorn nach hinten)</div><div class="row" id="riders"></div></div>
+<button id="F" disabled>🔥 Feuer <small id="pk">–</small></button>
+<div id="taskBox" style="display:none"><div class="lbl">Aufgabe frei – antippen</div><div class="row" id="tasks"></div></div>
+<div id="resBox"><div class="lbl">Trainer-Widerstand <span id="resTxt"></span></div><div class="row" id="res"></div></div>
+</div>
 <main>
   <button id="L">◀<small>Spur links</small></button>
   <button id="R">▶<small>Spur rechts</small></button>
 </main>
-<button id="F" disabled>🔥 Feuer <small id="pk">–</small></button>
-<div id="taskBox" style="display:none"><div class="lbl">Aufgabe frei – antippen</div><div class="row" id="tasks"></div></div>
-<div><div class="lbl">Trainer-Widerstand <span id="resTxt"></span></div><div class="row" id="res"></div></div>
 <div id="pop"></div>
 <script type="module">
 // Handy als Lenker und Fernbedienung. Protokoll: siehe fern.js. Befehle: L, R, F<i>|F-, A<Code>, W<1..5>.
@@ -109,16 +129,18 @@ render();
 if (code.length === 4 && new URLSearchParams(location.search).get('m') === 'r') {
   // Stage: über den Raum-Server. Befehl steckt im Feld "color": <Zähler><Befehl>
   const { NetClient, serverUrl } = await import('./net/client.js');
-  let net = null, lastGame = null, retry = null, lastMsg = Date.now(), seq = 0, me = 'Handy' + Math.floor(Math.random() * 900 + 100);
+  let net = null, lastGame = {}, retry = null, lastMsg = Date.now(), seq = 0, me = 'Handy' + Math.floor(Math.random() * 900 + 100);
   const onState = (stt, c) => {
-    const g = (stt.members || []).find(m => m.id !== c.you && m.name.startsWith('Spiel'));
-    if (!g) { status('Verbunden, warte auf das Spiel …'); return; }
-    if (g.color === lastGame) return; lastGame = g.color; if (g.color && g.color !== 'S') page(g.color);
+    // Alle Einträge des Spiels ansehen: Nach einem Neuverbinden kann kurz ein veralteter Eintrag im Raum stehen;
+    // früher schaute das Handy dann auf den alten und bekam nichts Neues mehr (Feuer-Taste blieb grau).
+    const gs = (stt.members || []).filter(m => m.id !== c.you && m.name.startsWith('Spiel'));
+    if (!gs.length) { status('Verbunden, warte auf das Spiel …'); return; }
+    for (const g of gs) { if (g.color === lastGame[g.id]) continue; lastGame[g.id] = g.color; if (g.color && g.color !== 'S') page(g.color); }
   };
   // Verbindung halten: reißt sie ab (z. B. Bildschirm kurz aus), verbindet die Seite sich von selbst neu
   const join = () => {
     clearTimeout(retry); retry = null; if (net) { net.off('closed'); net.close(); }
-    const c = net = new NetClient(); lastGame = null; lastMsg = Date.now(); c.on('state', s => onState(s, c)); c.on('*', () => { lastMsg = Date.now(); });
+    const c = net = new NetClient(); lastGame = {}; lastMsg = Date.now(); c.on('state', s => onState(s, c)); c.on('*', () => { lastMsg = Date.now(); });
     c.on('closed', () => { status('Verbindung weg – verbinde neu …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 800); });
     c.connect(serverUrl(), code, { name: me, color: '0-', veh: 0 }).then(() => status('Verbunden, warte auf das Spiel …'))
       .catch(e => { status('Keine Verbindung (' + (e.message || 'Fehler') + '), versuche erneut …', 'bad'); retry = setTimeout(() => { retry = null; join(); }, 1500); });

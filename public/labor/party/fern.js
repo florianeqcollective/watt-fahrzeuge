@@ -89,7 +89,9 @@ export async function startFern(onCmd) {
   if (f.connected) panel.connected();
   qr.title = f.url;
   f.panel = panel; f.box = box;
-  f.close = () => { f.closed = true; link.close(); box.remove(); };
+  // Selbstheilung: Stand alle 4 s erneut senden, falls eine Seite unterwegs verloren ging
+  const again = setInterval(() => { if (f.connected) for (const k of ['S', 'O', 'A']) if (pages[k]) link.send(pages[k]); }, 4000);
+  f.close = () => { f.closed = true; clearInterval(again); link.close(); box.remove(); };
   return f;
 }
 

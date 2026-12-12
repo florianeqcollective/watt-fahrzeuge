@@ -93,8 +93,17 @@ describe('Puck und Blei-Anhänger', () => {
     for (let i = 0; i < 60; i++) stepPucks(list, 0.05, [me, a, b], [], 3150);
     expect(b.spinT).toBeGreaterThan(0);
   });
-  it('niemand in Reichweite: Teil bleibt', () => {
-    const me = { s: 100, v: 15, lat: 0, items: ['puck'] }, far = { s: 900, fx: {} };
+  it('kein Mitfahrer mehr im Rennen: Teil bleibt', () => {
+    const me = { s: 100, v: 15, lat: 0, items: ['puck'] }, far = { s: 900, finished: true, fx: {} };
     expect(useItem([], me, [me, far], null).kind).toBe('none'); expect(me.items).toHaveLength(1);
+  });
+});
+
+describe('Puck erreicht auch weit entfernte und schnelle Ziele', () => {
+  it('600 m voraus, Ziel mit 25 m/s', () => {
+    const me = { s: 0, v: 12, lat: 0, items: ['puck'] }, q = { s: 600, v: 25, lat: 3, fx: {} }, list = [];
+    expect(useItem(list, me, [me, q], q).kind).toBe('puck');
+    let hit = false; for (let i = 0; i < 280 && !hit; i++) { q.s += 25 * 0.05; hit = stepPucks(list, 0.05, [me, q], [], 3150).some(e => e.kind === 'hit'); }
+    expect(hit).toBe(true);
   });
 });
