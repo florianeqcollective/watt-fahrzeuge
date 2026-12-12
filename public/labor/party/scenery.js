@@ -140,7 +140,18 @@ export function yasScenery(env) {
   const MAR = { x0: HP.x + 62, x1: HP.x + 230, z0: bz0 - 140, z1: HP.z + 70, r: 28 };
   function sdBox(x, z, b) { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hx = (b.x1 - b.x0) / 2 - b.r, hz = (b.z1 - b.z0) / 2 - b.r; const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - b.r; }
   const waterDepth = (x, z) => Math.max(shoreZ(x) - z, -sdBox(x, z, MAR));
-  const groundMod = (x, z, h) => { const wd = waterDepth(x, z) * sstep(RUN + 10, RUN + 26, dist2Track(x, z)); return wd > 0 ? Math.min(h, -0.3 + (SEABED + 0.3) * sstep(0, 14, wd)) : h; };
+  // Dünenlandschaft (Kevin, 12.12.2026: „er soll eigentlich eine dünenlandschaft sein“): Das Gelände selbst wellt sich zu Dünenkämmen,
+  // bis 11 m hoch. Flach bleibt es an der Strecke (bis 24 m neben der Auslaufzone, dann sanft ansteigend), im Freizeitpark
+  // und unter der Achterbahn, am Hotel und am Wasser.
+  const ridge = u => Math.pow(1 - Math.abs(Math.sin(u)), 1.7);
+  const duneRaw = (x, z) => 7.5 * ridge(x * 0.017 + 0.9 * Math.sin(z * 0.011)) + 4.5 * ridge(z * 0.014 + 0.8 * Math.sin(x * 0.009) + 2) + 1.2 * Math.sin(x * 0.05 + z * 0.04);
+  const dz0 = (() => { const a = PTS[ci(C.back0)], b = PTS[ci(C.back1)], d = b.clone().sub(a).normalize(), n = V(d.z, 0, -d.x); if (n.x * (CX - a.x) + n.z * (CZ - a.z) > 0) n.multiplyScalar(-1); return { a, d, n, L: a.distanceTo(b) }; })();
+  const duneAt = (x, z) => { const dt = dist2Track(x, z); let f = sstep(RUN + 20, RUN + 75, dt); if (f <= 0) return 0;
+    const qx = x - dz0.a.x, qz = z - dz0.a.z, u = qx * dz0.d.x + qz * dz0.d.z, w = qx * dz0.n.x + qz * dz0.n.z;                       // Park und Achterbahn: Band neben der langen Geraden
+    f *= 1 - sstep(-260, -160, u) * (1 - sstep(dz0.L * 1.25, dz0.L * 1.25 + 100, u)) * sstep(-40, 0, w) * (1 - sstep(300, 380, w));
+    f *= sstep(60, 150, Math.hypot(x - HP.x, z - HP.z)); f *= sstep(-70, -20, waterDepth(x, z));                                   // Hotel, Ufer
+    return f > 0 ? Math.max(0, duneRaw(x, z)) * f : 0; };
+  const groundMod = (x, z, h0) => { const h = h0 + duneAt(x, z), wd = waterDepth(x, z) * sstep(RUN + 10, RUN + 26, dist2Track(x, z)); return wd > 0 ? Math.min(h, -0.3 + (SEABED + 0.3) * sstep(0, 14, wd)) : h; };
   const placed = [];
   const free = (x, z, r) => { if (waterDepth(x, z) > -r) return false; if (dist2Track(x, z) < RUN + 6 + r) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 3) return false; return true; };
   let sky, sunG, water, gridMat, coaster, yachtsMoving = [], trainLead = null, plusData = null;
@@ -291,7 +302,7 @@ export function yasScenery(env) {
       for (let k = 0; k < 30; k++) { const x = bx0 + rnd() * (bx1 - bx0), z = bz1 + 230 + rnd() * 280, w = 30 + rnd() * 50, d = 25 + rnd() * 40; if (!free(x, z, Math.max(w, d) / 1.4)) continue; placed.push([x, z, Math.max(w, d) / 1.4]); facBox(w, 10 + rnd() * 35, d, pick(['resid', 'hotel', 'office']), x, groundH(x, z) - 0.5, z, rnd() * 0.5); } }
   }
   // Bodenfarbe: dunkler, warmer Sand mit leichten Flecken (vorher die helle Standardfläche)
-  const groundColor = (x, z, y, c) => { const n = Math.sin(x * 0.021) * Math.sin(z * 0.017) + 0.5 * Math.sin(x * 0.07 + z * 0.05); c.setHSL(0.115 + 0.006 * n, 0.3, 0.37 + 0.04 * n); };
+  const groundColor = (x, z, y, c) => { const n = Math.sin(x * 0.021) * Math.sin(z * 0.017) + 0.5 * Math.sin(x * 0.07 + z * 0.05); c.setHSL(0.118 + 0.006 * n, 0.2, 0.5 + 0.04 * n + Math.min(0.06, y * 0.006)); }; // etwas heller (Kevin, 12.12.2026), Kämme leicht aufgehellt
   return {
     groundMod, groundColor, build, far: 3200, plus: () => plusData, trainPos: () => trainLead && trainLead(),
     theme(n, ctx) {

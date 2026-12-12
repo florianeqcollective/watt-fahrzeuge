@@ -16,6 +16,13 @@ export const Sfx = {
   bump(k = 0.6) { if (!this.ok()) return; const c = this.ctx, t = c.currentTime, g = 0.25 + 0.5 * k;
     const o = c.createOscillator(), a = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.2); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.26); o.connect(a).connect(this.master); o.start(t); o.stop(t + 0.3);
     const n = c.createBufferSource(), f = c.createBiquadFilter(), b = c.createGain(); n.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 900 + 900 * k; f.Q.value = 0.8; b.gain.setValueAtTime(g * 0.7, t); b.gain.exponentialRampToValueAtTime(0.001, t + 0.16); n.connect(f).connect(b).connect(this.master); n.start(t, Math.random()); n.stop(t + 0.2); },
+  // F1-Wagen schießt vorbei: Motor heult an, kippt im Vorbeifahren in der Tonhöhe ab (Doppler), verklingt
+  f1pass() { if (!this.ok()) return; const c = this.ctx, t = c.currentTime;
+    for (const [mul, g] of [[1, 0.16], [2.01, 0.07]]) { const o = c.createOscillator(), a = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 2400;
+      o.frequency.setValueAtTime(190 * mul, t); o.frequency.exponentialRampToValueAtTime(430 * mul, t + 0.55); o.frequency.exponentialRampToValueAtTime(150 * mul, t + 1.5);
+      a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.5); a.gain.exponentialRampToValueAtTime(0.0001, t + 1.7); o.connect(f).connect(a).connect(this.master); o.start(t); o.stop(t + 1.8); } },
+  // Warnton: F1 von hinten in deiner Spur
+  f1warn() { if (!this.ok()) return; const t = this.ctx.currentTime; [0, 0.16, 0.32].forEach(d => this.tone(880, t + d, 0.1, 'square', 0.09)); },
   jingle() { if (!this.ok()) return; const t = this.ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.08, 0.18)); },
   success() { if (!this.ok()) return; const t = this.ctx.currentTime; [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, t + i * 0.06, 0.25, 'sawtooth', 0.08)); },
   fail() { if (!this.ok()) return; const t = this.ctx.currentTime; [330, 262, 196].forEach((f, i) => this.tone(f, t + i * 0.16, 0.3, 'triangle', 0.15)); },

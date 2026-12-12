@@ -16,7 +16,7 @@ function wagon(col, glow) { const g = new T.Group(); const body = new T.Mesh(new
   const s = new T.Sprite(new T.SpriteMaterial({ map: softDot, color: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); s.scale.set(4.5, 1.4, 1); s.position.y = -0.1; g.add(s); g.userData.hoverSprite = s; g.userData.riders = rs; return g; }
 
 // Formel-1-Frontwagen, Varianten über o
-function f1Car(o) {
+export function f1Car(o) {
   const g = new T.Group(), col = o.col ?? RED, body = o.mat || toon(col, o.emis ? { emissive: o.emis } : undefined), dark = toon(o.dark ?? 0x16141c), acc = toon(o.acc ?? 0xffffff), k = 0.04;
   // Monocoque, Seitenkästen, Motorabdeckung
   add(g, new T.BoxGeometry(3.0, 0.55, 1.0), body, 0, 0.5, 0, k);

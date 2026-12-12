@@ -83,7 +83,7 @@ const S = { names: {}, order: '', lane: 1, items: '---', level: 3, auto: true, o
 let send = () => {}, popT = null;
 const cmd = (c, el) => { send(c); buzz(25); if (el) { el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140); } };
 const showPop = (title, sub, bad) => { pop.innerHTML = title + (sub ? '<small>' + sub + '</small>' : ''); pop.className = 'on' + (bad ? ' bad' : ''); clearTimeout(popT); popT = setTimeout(() => { pop.className = bad ? 'bad' : ''; }, 2200); };
-const nameOf = i => S.names[i] || 'Fahrer ' + (+i + 1);
+const nameOf = i => (i === '9' ? 'einem F1-Wagen' : S.names[i] || 'Fahrer ' + (+i + 1));
 
 let lastKey = '';
 function render() {
@@ -112,6 +112,7 @@ function page(s) {
   else if (k === 'O') S.order = a;
   else if (k === 'S' && a.length >= 6) { S.lane = +a[0]; S.items = a.slice(1, 4); S.level = +a[4] || 3; S.auto = a[5] === 'a'; status(S.auto ? 'Automatik – tippe ◀ ▶ zum Selbstlenken' : 'Spur ' + ['links', 'Mitte', 'rechts'][S.lane], 'ok'); }
   else if (k === 'A') { if (a && a !== S.offers) buzz([40, 30, 40]); S.offers = a; }
+  else if (k === 'V') { status('🏎️ F1 von hinten in deiner Spur – wechseln!', 'bad'); showPop('🏎️ F1 von hinten!', 'Spur wechseln', true); buzz([120, 60, 120, 60, 120]); }
   else if (k === 'B') { status('Blockiert – Spur wechseln!', 'bad'); buzz([60, 40, 60]); }
   else if (k === 'H') { showPop('🎯 Treffer!', nameOf(a[0]) + ' trudelt'); buzz([80, 40, 80]); }
   else if (k === 'h') showPop('🛡️ Abgewehrt', nameOf(a[0]) + ' hatte ein Schild', true);

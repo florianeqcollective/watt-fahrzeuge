@@ -230,6 +230,18 @@ function bumpFrame(dt) {
   for (let i = 0; i < f.N * 3; i += 3) { f.vel[i + 1] -= 16 * dt; f.pos[i] += f.vel[i] * dt; f.pos[i + 1] += f.vel[i + 1] * dt; f.pos[i + 2] += f.vel[i + 2] * dt; }
   f.pts.geometry.attributes.position.needsUpdate = true; f.pts.material.opacity = Math.max(0, f.life); if (f.life <= 0) f.pts.visible = false;
 }
+// F1-Überholer (f1.js): Warnton und Handy-Warnung, wenn er in deiner Spur kommt; Motorgeräusch beim Vorbeifahren; Rempler-Effekt beim Rammen
+let f1Warned = null;
+function onF1(e) {
+  if (!race || !player) return;
+  if (e.kind === 'pass') Sfx.f1pass();
+  else if (e.kind === 'ram' && e.r === player) { Sfx.bump(1); bumpFx.shake = 0.9; hitPop('🏎️ Weggerammt!', e.shield ? 'Das Schild fängt den Stoß ab' : 'Ein F1-Wagen schiebt dich auf die Nachbarspur', true); if (fern) fern.event('G' + 9); }
+}
+function f1Frame() {
+  if (!race || !player || !race.f1 || !race.f1.length || !race.track.lanes) { f1Warned = null; return; }
+  const f = race.f1.find(q => q.s < player.s && Math.abs(race.track.lanes[q.lane] - player.lat) < 2.3 && player.s - q.s < 150);
+  if (f && f1Warned !== f) { f1Warned = f; Sfx.f1warn(); if (fern) fern.event('V'); } else if (!f) f1Warned = null;
+}
 function onHit(h) {
   if (!race || !player) return; const mine = h.by === player, me = h.q === player; if (!mine && !me) return;
   const i = race.R.indexOf(mine ? h.q : h.by);
@@ -314,7 +326,7 @@ function startRace(lobby, ti) {
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
   race.grid(); if (race.gwOn) { const back = race.R.reduce((a, b) => (b.s < a.s ? b : a)); if (back !== player) { [back.s, player.s] = [player.s, back.s]; [back.lat, player.lat] = [player.lat, back.lat]; back.latT = back.lat; player.latT = player.lat; } }
   netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
-  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onHit = onHit; race.onCoin = n => Sfx.coin(n); race.onBump = onBump; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
+  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onF1 = onF1; race.onHit = onHit; race.onCoin = n => Sfx.coin(n); race.onBump = onBump; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
   ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
   startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
@@ -446,7 +458,7 @@ function frame(ts) {
   const fovT = 62 + clamp(player.v - 10, 0, 22) * 0.55 + (player.fx.boost > 0 ? 8 : 0) + (player.drafting > 0.4 ? 3 : 0); cam.fov += (fovT - cam.fov) * Math.min(1, dt * 3); camera.fov = cam.fov; camera.updateProjectionMatrix();
   track.update(rp.position.x, rp.position.z, performance.now() / 1000, dt, rp.position.y, race.duel, player);
   gwFx.frame(dt, renderer);
-  bumpFrame(dt);
+  bumpFrame(dt); f1Frame();
   if (bloom && S.quality !== 'low') bloom.render(scene, camera); else renderer.render(scene, camera);
   pipRender(dt);
   hud.swing(dt, player, hacc);

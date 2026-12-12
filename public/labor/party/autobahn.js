@@ -7,6 +7,8 @@ import { W, SECTION, SHARED, buildTrackMesh, buildSection, logoTex } from './spa
 import { Ship } from './space-ships.js';
 import { INK } from './vehicles.js';
 import { addYasPlus } from './yas-plus.js';
+import { f1Car } from './coaster-f1.js';
+import { f1Behind } from './f1.js';
 const T = THREE;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -91,7 +93,7 @@ export function addAutobahn(track) {
   let X = null, bar = null, flash = null;
   const dom = () => {
     if (bar) return;
-    bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;top:calc(118px*var(--u,1));transform:translateX(-50%);z-index:30;display:none;padding:8px 16px;border-radius:14px;background:rgba(12,16,40,.86);color:#eaf4ff;font:600 15px system-ui,sans-serif;text-align:center;min-width:260px;border:2px solid #3aa0ff';
+    bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;top:calc(262px*var(--u,1));transform:translateX(-50%);z-index:30;display:none;padding:8px 16px;border-radius:14px;background:rgba(12,16,40,.86);color:#eaf4ff;font:600 15px system-ui,sans-serif;text-align:center;min-width:260px;border:2px solid #3aa0ff';
     flash = document.createElement('div'); flash.style.cssText = 'position:fixed;inset:0;z-index:29;background:#fff;opacity:0;pointer-events:none';
     document.body.append(bar, flash);
   };
@@ -101,8 +103,10 @@ export function addAutobahn(track) {
   // ---------- Section-Control (wie im Raumcup): Schnitt höchstens 70 km/h, sonst Polizei, Parkbucht, 1 s je km/h zu viel ----------
   const BAY = -(W / 2 + 0.7 + SECTION.bayW * 0.5);
   // Platz k: Halt des Geblitzten (innen) und Parkplatz des Polizeiautos 9 m davor (außen), hintereinander in der Bucht
-  const BAY_IN = BAY + 1.45, BAY_OUT = BAY - 1.6, bayMid = (scProps.b0 + scProps.b1) / 2;
-  const SLOTS = [bayMid + 10, bayMid - 12].map(stop => ({ stop, park: point(stop + 9, BAY_OUT, 0.02, new T.Vector3()), parkS: stop + 9, r: null }));
+  // Alle Wege sind an die Bucht gebunden (Kevin, 12.12.2026: „die polizeifahrzeuge dürfen nicht im zaun fahren“): seitlich hinein erst
+  // hinter dem Anfang der Bucht (b0 + 4 bis b0 + 24 m), vorher bleiben Polizei und Geblitzter auf der Fahrbahn; hinaus vor ihrem Ende.
+  const BAY_IN = BAY + 1.45, BAY_OUT = BAY - 1.6, B0 = scProps.b0, inK = s => sst(B0 + 4, B0 + 24, wrap(s));
+  const SLOTS = [B0 + 48, B0 + 30].map(stop => ({ stop, park: point(stop + 9, BAY_OUT, 0.02, new T.Vector3()), parkS: stop + 9, r: null }));
   function caught(r, c, txt, over) {
     const me = X.me, k = SLOTS.findIndex(sl => !sl.r);
     if (k < 0) { if (r === me) { big('GLÜCK GEHABT'); say('Zu schnell (' + txt + '), aber die Parkbucht ist voll: keine Strafe', 'reward'); } return; }
@@ -118,13 +122,13 @@ export function addAutobahn(track) {
       if (r.remote) continue;
       const c = r.sc || (r.sc = { in: false, t0: 0, s0: 0, hold: 0, hs: 0, avg: 0, risk: false, warned: -1, phase: null });
       if (c.phase === 'lead') {
-        r.xoff = (BAY_IN - r.lat) * sst(0.15, 0.9, (r.s - c.sC) / (c.sStop - c.sC));
+        r.xoff = (BAY_IN - r.lat) * inK(r.s);
         r.v = Math.min(r.v, Math.max(3, 1.5 + 0.45 * (c.sStop - r.s)), 11);
         if (r.s >= c.sStop - 0.4) { c.phase = 'wait'; c.hs = r.s; r.v = 0; }
         continue;
       }
       if (c.phase === 'wait') { c.hold -= dt; r.v = 0; r.s = c.hs; r.xoff = BAY_IN - r.lat; if (c.hold <= 0) { c.phase = 'out'; c.t = 0; if (r === me) say('Weiterfahrt frei', 'reward'); } continue; }
-      if (c.phase === 'out') { c.t += dt; r.xoff = (BAY_IN - r.lat) * (1 - sst(0, 2.2, c.t)); r.v = Math.min(r.v, 6 + c.t * 7); if (c.t > 2.2) { c.phase = null; r.xoff = 0; freeSlot(r, c); } continue; }
+      if (c.phase === 'out') { c.t += dt; r.xoff = (BAY_IN - r.lat) * (1 - sst(0, 1.5, c.t)); r.v = Math.min(r.v, 6 + c.t * 7); if (c.t > 1.5) { c.phase = null; r.xoff = 0; freeSlot(r, c); } continue; }
       if (r.finished) continue;
       const w = wrap(r.s), inside = w >= SC.s0 && w < SC.s1 + SC.after, measuring = w < SC.s1;
       if (r === me && !inside && c.warned !== r.lap) { const d = SC.s0 - w; if (d > 0 && d < 170) { c.warned = r.lap; say('Section-Control in 150 m: Limit ' + SC.kmh + ' km/h'); } }
@@ -145,7 +149,7 @@ export function addAutobahn(track) {
     SLOTS.forEach((sl, k) => {
       const pol = X.pol[k], r = sl.r, c = r && r.sc, busy = c && c.phase === 'lead';
       // Beim Hinführen fährt das Polizeiauto außen vor dem Geblitzten her, sonst steht es auf seinem Platz
-      if (busy) point(Math.min(r.s + 9, r.s - wrap(r.s) + sl.parkS), Math.max(BAY_OUT, r.lat + (r.xoff || 0) - 3), 0.02, polT); else { polT.copy(sl.park); tr.frame(sl.parkS, F2); }
+      if (busy) { const ps = Math.min(r.s + 9, r.s - wrap(r.s) + sl.parkS); point(ps, r.lat + (BAY_OUT - r.lat) * inK(ps), 0.02, polT); } else { polT.copy(sl.park); tr.frame(sl.parkS, F2); }
       pol.pos.lerp(polT, damp(busy ? 4 : 2, dt));
       back.copy(F2.t).negate(); basis.makeBasis(F2.r, F2.up, back);
       polices[k].root.position.copy(pol.pos); polices[k].root.quaternion.setFromRotationMatrix(basis);
@@ -155,6 +159,10 @@ export function addAutobahn(track) {
   }
   function panel() {
     const me = X.me, c = me.sc; let h = '';
+    // F1 von hinten: Abstand und ob er in deiner Spur kommt
+    const fb = X.race.f1 && X.race.f1.length ? f1Behind(X.race.f1, me, track.lanes) : null;
+    if (fb && !(c && c.phase)) h = fb.same ? `🏎️ <b style="color:#ff7a8a">F1 von hinten in DEINER Spur!</b><br><span style="font-weight:400">noch ${Math.round(fb.gap)} m · Spur wechseln, sonst rammt er dich weg</span>` : `🏎️ F1 von hinten · noch ${Math.round(fb.gap)} m<br><span style="font-weight:400">Spur ${['links', 'Mitte', 'rechts'][fb.f.lane]} · bleib, wo du bist</span>`;
+    else
     if (c && c.phase === 'wait') h = `🚓 Strafzeit · noch ${Math.max(0, Math.ceil(c.hold))} s<br><span style="font-weight:400">${c.pen} km/h zu schnell</span>`;
     else if (c && c.phase === 'lead') h = '🚓 Der Polizei in die Parkbucht folgen';
     else if (c && c.in && wrap(me.s) < SC.s1) { const bad = c.avg > SC.limit + SC.tol; h = `Section-Control · Limit ${SC.kmh} km/h<br>Schnitt <b style="font-size:22px;color:${bad ? '#ff7a8a' : '#7affc8'}">${Math.round(c.avg * 3.6)}</b> km/h · noch ${Math.max(0, Math.round(SC.s1 - wrap(me.s)))} m<br><span style="font-weight:400">${bad ? 'Zu schnell: Tempo rausnehmen!' : 'Schnitt passt'}</span>`; }
@@ -274,6 +282,23 @@ export function addAutobahn(track) {
     g.userData.blink = bl;
     return g;
   }
+  // F1-Überholer: Formel-Wagen in fünf Lackierungen (Bauteile aus coaster-f1.js, dort Fahrtrichtung +x), Glanzlack, Scheinwerfer, rotes Regenlicht
+  const F1_LOOK = [{ col: 0xd8121f, acc: 0xffffff }, { col: 0xc8ccd4, acc: 0x12c9b5 }, { col: 0xff7a1a, acc: 0x1b1f2a }, { col: 0x1b4fd0, acc: 0xffe14a }, { col: 0x0f6a4a, acc: 0xffffff }];
+  const f1Meshes = new Map();
+  function f1Mesh(f) {
+    const g = new T.Group(), k = F1_LOOK[f.col % F1_LOOK.length], inner = f1Car({ col: k.col, acc: k.acc, stripe: true, num: String(f.num), wideWing: true, helm: k.acc, rimGlow: false }); inner.rotation.y = Math.PI / 2; inner.scale.setScalar(1.12); g.add(inner);
+    realLook(g); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    for (const sx of [-0.55, 0.55]) { const hl = new T.Sprite(new T.SpriteMaterial({ map: glowTexC, color: 0xfff6e0, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); hl.scale.set(1.6, 1.6, 1); hl.position.set(sx, 0.55, -3.6); g.add(hl); }
+    const rl = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.08), new T.MeshBasicMaterial({ color: 0xff2020, toneMapped: false })); rl.position.set(0, 0.75, 2.6); g.add(rl);
+    const beam = new T.Mesh(new T.CylinderGeometry(0.3, 3.2, 22, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, -11), addM({ color: 0xfff2d0, opacity: 0.1 })); beam.position.set(0, 0.6, -3.6); g.add(beam);
+    g.userData.wheels = inner.userData.wheels || []; return g;
+  }
+  function f1Visual(dt) {
+    const list = X.race.f1 || [];
+    for (const [f, m] of f1Meshes) if (!list.includes(f)) { group.remove(m); f1Meshes.delete(f); }
+    for (const f of list) { let m = f1Meshes.get(f); if (!m) { m = f1Mesh(f); f1Meshes.set(f, m); group.add(m); }
+      track.at(f.s, tmpA); m.position.set(tmpA.x + tmpA.lx * f.lat, (tmpA.y || 0) + 0.05, tmpA.z + tmpA.lz * f.lat); m.rotation.y = Math.atan2(-tmpA.tx, -tmpA.tz); m.userData.wheels.forEach(w => { w.rotation.z -= f.v * dt / 0.43; }); }
+  }
   const meshes = new Map(), tmpA = {};
   function trafficVisual(t) {
     for (const q of X.race.traffic) {
@@ -377,14 +402,23 @@ export function addAutobahn(track) {
   }
 
   // ---------- Anschluss ans Spiel (wie bei den Raumstrecken: attach, step, input, key, update) ----------
-  const update0 = track.update, drawMini0 = track.drawMini; let envRT = null;
+  const update0 = track.update, drawMini0 = track.drawMini; let envRT = null, shadowSave = null;
   realLook(group); // Welt: Glanzmaterialien statt Comic-Schattierung, keine Konturen
   let plus = { update() {} }; try { plus = addYasPlus(track); } catch (e) { console.warn('yas-plus', e); } // Ausschmückung: fällt sie aus, fährt die Strecke trotzdem
   // Kamera-Look: kühle Schatten, warmes Licht, leichte Vignette, wenig Korn, kräftiges Glühen nur bei hellen Lichtern
-  track.look = Object.assign({}, track.look || {}, { grade: { shade: [0.9, 0.96, 1.05], light: [1.06, 1.0, 0.93], vig: 0.26, grain: 0.018, sat: 1.04, glow: 0.45, thr: 0.8, blur: 0 } });
+  // Mehr Plastik (Kevin, 12.12.2026: „alles soll mehr nach richtiger 3d animation aussehen“): Die ganze Umgebung wirft Schatten
+  // (Palmen, Masten, Gebäude, Schleicher, Kamele), nicht nur die Fahrzeuge; tief stehende Abendsonne für lange Schatten; kräftigeres Hauptlicht.
+  const _bs = new T.Vector3();
+  const markCast = root => root.traverse(o => { if (!(o.isMesh || o.isInstancedMesh) || !o.material || Array.isArray(o.material) || !o.material.isMeshStandardMaterial || o.material.transparent || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); o.geometry.boundingBox.getSize(_bs).multiply(o.scale); if (Math.max(_bs.x, _bs.z) < 260) { o.castShadow = true; o.receiveShadow = true; } });
+  track.look = Object.assign({}, track.look || {}, { sun: [-125, 62, 40], grade: { shade: [0.9, 0.96, 1.05], light: [1.06, 1.0, 0.93], vig: 0.26, grain: 0.018, sat: 1.04, glow: 0.45, thr: 0.8, blur: 0 } });
+  markCast(group);
   track.attach = ctx => {
     dom();
     // Spiegelung und Fahrzeuge ohne Comic-Look (die Fahrzeuge werden je Rennen neu gebaut, darum hier)
+    // Schattenfenster von 16 auf 60 m Halbbreite, feinere Schattenkarte; wird beim Verlassen zurückgestellt
+    { const sh = ctx.sun.shadow, c = sh.camera; shadowSave = { l: c.left, r: c.right, t: c.top, b: c.bottom, far: c.far, w: sh.mapSize.x, h: sh.mapSize.y, nb: sh.normalBias };
+      c.left = c.bottom = -60; c.right = c.top = 60; c.far = 520; c.updateProjectionMatrix(); sh.mapSize.set(2048, 2048); sh.normalBias = 0.12; if (sh.map) { sh.map.dispose(); sh.map = null; } }
     // Himmelsspiegelung für alle Glanzmaterialien, Fahrzeuge ohne Comic-Look (werden je Rennen neu gebaut, darum hier)
     try { envRT = skyEnv(ctx.renderer, false); ctx.scene.environment = envRT.texture; } catch (e) { envRT = null; }
     const rc = new Map(); ctx.scene.children.forEach(o => { if (o !== group && o.type === 'Group' && !o.isLight) realLook(o, rc); });
@@ -393,7 +427,8 @@ export function addAutobahn(track) {
   track.detach = () => {
     if (!X) return;
     if (envRT) { if (X.scene.environment === envRT.texture) X.scene.environment = null; envRT.dispose(); envRT = null; }
-    for (const m of meshes.values()) group.remove(m); meshes.clear();
+    if (shadowSave) { const sh = X.sun.shadow, c = sh.camera, v = shadowSave; c.left = v.l; c.right = v.r; c.top = v.t; c.bottom = v.b; c.far = v.far; c.updateProjectionMatrix(); sh.mapSize.set(v.w, v.h); sh.normalBias = v.nb; if (sh.map) { sh.map.dispose(); sh.map = null; } shadowSave = null; }
+    for (const m of meshes.values()) group.remove(m); meshes.clear(); for (const m of f1Meshes.values()) group.remove(m); f1Meshes.clear();
     for (const m of coinMeshes) { group.remove(m); group.remove(m.userData.pop); } coinMeshes.length = 0; coinsBuilt = null; puckPool.forEach(m => { m.visible = false; }); for (const g of leads.values()) group.remove(g); leads.clear(); if (hudEl) hudEl.style.display = 'none';
     bar.style.display = 'none'; flash.style.opacity = 0; X = null;
   };
@@ -408,7 +443,8 @@ export function addAutobahn(track) {
     update0.call(this, px, pz, t, dt, ...rest);
     plus.update(t, dt);
     if (!X) return;
-    light(dt); policeVisual(dt); panel(); trafficVisual(t); itemsVisual(t);
+    light(dt); policeVisual(dt); panel(); trafficVisual(t); itemsVisual(t); f1Visual(dt);
+    X.sun.intensity = Math.max(X.sun.intensity, 1.55); X.sun.color.setHex(0xffcf9a); // warmes, kräftiges Hauptlicht: Formen und Schatten treten hervor
   };
   // Karte: Section-Control blau
   track.drawMini = (c, w, h, pad, col) => {

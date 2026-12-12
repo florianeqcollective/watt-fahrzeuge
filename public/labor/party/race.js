@@ -9,6 +9,8 @@ import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
 import { CALM, createCalm, stepCalm, inCalmZone, calmProgress, zoneOfKind, zoneTask } from './calm.js';
 import { realSpeed } from './bilanz.js';
+import { F1, nextF1In, spawnF1, stepF1 } from './f1.js';
+import { shiftLane } from './lanes.js';
 import { createTraffic, stepTraffic, wrapRel } from './traffic.js';
 import { PUCK, BLEI, grantPucks, useItem, stepPucks, stepSpin, botWantsFire } from './pucks.js';
 import { laneAI, nearestLane, makeCoins, createCoinState, stepCoins, COINS } from './lanes.js';
@@ -43,6 +45,7 @@ export class Race {
     // Feste Spuren für alle (Bots wechseln nach kurzer Reaktionszeit, man kann sich blocken) und Münzen, nur offline
     this.laneMode = !opts.online && !!track.lanes;
     this.coins = this.laneMode && track.def && track.def.coins ? makeCoins(track.LEN, track.lanes.length, Math.random) : null;
+    this.f1 = []; this.f1On = this.laneMode && !!(track.def && track.def.f1); this.f1In = nextF1In(Math.random, true); this.f1N = 0; // F1-Überholer (f1.js)
     this.pucks = []; this.puckOn = !!this.coins; // Plasma-Pucks: je 10 Münzen einer
     this.gwOn = !!opts.gegenwind; this.gwShots = []; // Gegenwind (Idee I-08): nur, wenn die Strecke es vorsieht und nicht online
   }
@@ -141,6 +144,19 @@ export class Race {
         else if (e.kind === 'shield') { if (me || mine) this.emit(me ? 'Schild hat den Puck abgewehrt' : e.q.name + ' wehrt mit Schild ab', 'info', e.q); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.q, shield: true }); }
         else if (e.kind === 'blocked' && mine) { this.emit('Puck am Lastwagen zerschellt', 'fail', e.p.owner); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.p.target, lost: 'Am Lastwagen zerschellt' }); }
         else if (e.kind === 'fizzle' && mine) { this.emit('Puck verglüht, Ziel nicht erreicht', 'fail', e.p.owner); if (this.onHit) this.onHit({ item: 'puck', by: e.p.owner, q: e.p.target, lost: 'Puck verglüht' }); }
+      }
+    }
+    if (this.f1On) {
+      const me = this.R.find(r => r.isPlayer && !r.finished);
+      if (me) {
+        if ((this.f1In -= dt) <= 0 && this.t > 0) { this.f1In = nextF1In(Math.random, false); const f = spawnF1(me, tr.lanes, Math.random, ++this.f1N); this.f1.push(f); if (this.onF1) this.onF1({ kind: 'spawn', f }); }
+        // Bots und der Spieler im Automatik-Modus weichen meist rechtzeitig aus (nicht immer)
+        for (const f of this.f1) for (const r of this.R) { if (!r.laneSt || !r.laneSt.auto || r.finished || r.ghost || f.hit.has(r)) continue; const gap = r.s - f.s;
+          if (gap > 12 && gap < 75 && r.laneSt.lane === f.lane && Math.random() < dt * 0.9) shiftLane(r.laneSt, r.laneSt.lane === 0 ? 1 : r.laneSt.lane === tr.lanes.length - 1 ? -1 : (Math.random() < 0.5 ? 1 : -1), this.t, tr.lanes, r.lat); }
+        for (const e of stepF1(this.f1, dt, this.R, this.traffic, tr.LEN, tr.lanes, me)) {
+          if (e.kind === 'ram') { if (e.r.isPlayer) this.emit(e.shield ? 'F1-Wagen rammt dich zur Seite, das Schild fängt den Stoß ab' : 'Von einem F1-Wagen weggerammt: minus ' + Math.round((1 - F1.slow) * 100) + ' % Tempo', 'fail', e.r); else if (Math.abs(e.r.s - me.s) < 120) this.emit(e.r.name + ' wird von einem F1-Wagen weggerammt', 'info', e.r); }
+          if (this.onF1) this.onF1(e);
+        }
       }
     }
     if (this.traffic.length) stepTraffic(this.traffic, dt, this.R, tr.LEN, tr.lanes, Math.random);
