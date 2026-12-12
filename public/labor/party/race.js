@@ -8,6 +8,9 @@ import { zoneOf, GOALS, strength, OFFER_EVERY, FIRST_OFFER, FAIL_COOLDOWN, REWAR
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
 import { CALM, createCalm, stepCalm, inCalmZone, calmProgress, zoneOfKind, zoneTask } from './calm.js';
+import { createTraffic, stepTraffic, wrapRel } from './traffic.js';
+import { PUCK, BLEI, grantPucks, useItem, stepPucks, stepSpin, botWantsFire } from './pucks.js';
+import { laneAI, nearestLane, makeCoins, createCoinState, stepCoins, COINS } from './lanes.js';
 import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -34,9 +37,15 @@ export class Race {
     this.go = false; this.after = 0; this.afterMax = opts.afterMax || 6; this.listeners = [];
     this.calm = opts.online ? null : track.calm || null; // Ruhezone (Sonntagsfahrt): gleichmäßig fahren gibt Rückenwind
     this.quiet = !!(track.def && track.def.quiet); // ruhige Serie: nur Kadenz-Aufgaben, keine Sprints
+    // Autobahn-Verkehr (Schleicher) auf Strecken mit def.traffic und festen Spuren, nicht online
+    this.traffic = !opts.online && track.def && track.def.traffic && track.lanes ? createTraffic(track.def.traffic, track.LEN, track.lanes, Math.random) : [];
+    // Feste Spuren für alle (Bots wechseln nach kurzer Reaktionszeit, man kann sich blocken) und Münzen, nur offline
+    this.laneMode = !opts.online && !!track.lanes;
+    this.coins = this.laneMode && track.def && track.def.coins ? makeCoins(track.LEN, track.lanes.length, Math.random) : null;
+    this.pucks = []; this.puckOn = !!this.coins; // Plasma-Pucks: je 10 Münzen einer
     this.gwOn = !!opts.gegenwind; this.gwShots = []; // Gegenwind (Idee I-08): nur, wenn die Strecke es vorsieht und nicht online
   }
-  add(r) { this.R.push(r); if (this.calm) r.cz = createCalm(); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
+  add(r) { this.R.push(r); if (this.laneMode) r.laneSt = { lane: null, auto: true }; if (this.coins) r.coin = createCoinState(); if (this.calm) r.cz = createCalm(); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
   inStorm(r) { return this.t >= r.stormStart && this.t < r.stormEnd; }
   grid() {
     // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
@@ -81,6 +90,8 @@ export class Race {
       // Windschatten: direkt hinter einem Vordermann auf ähnlicher Spur
       let draft = 0, lead = null;
       for (const q of this.R) { if (q === r || q.finished) continue; const ds = q.s - r.s; if (ds > 1.5 && ds < 15 && Math.abs(q.lat - r.lat) < 2.3) { const d = (1 - ds / 15) * (1 - Math.abs(q.lat - r.lat) / 2.6); if (d > draft) { draft = d; lead = q; } } }
+      // Windschatten hinter Schleichern (Lastwagen geben mehr)
+      for (const q of this.traffic) { const ds = wrapRel(q.s - r.s, tr.LEN) - q.len / 2; if (ds > 1 && ds < 18 && Math.abs(q.lat - r.lat) < 2.3) { const d = (1 - ds / 18) * (1 - Math.abs(q.lat - r.lat) / 2.6) * (q.kind === 'lkw' ? 1.1 : 0.8); if (d > draft) { draft = Math.min(1, d); lead = q; } } }
       if (r.fx.sog > 0) draft = Math.max(draft, 0.9 * veh.sogMul);
       r.drafting += (draft - r.drafting) * Math.min(1, dt * 4);
       const cv = curveAt(eng, o.cad, r.grade || 0, r.fx, this.easy); r.eta = cv.eta; r.engPeak = cv.peak;   // wie viel der Leistung als Tempo ankommt, je nach Drehzahl
@@ -89,6 +100,7 @@ export class Race {
       // Zielgeschwindigkeit
       let vt = speedAt(effR, topE) * (o.watts < 5 ? 0.0 : 1);
       if (r.fx.boost > 0) vt *= 1 + 0.35 * r.fx.boostK;
+      if (r.blei > 0) { vt *= 1 - BLEI.slow; r.blei = Math.max(0, r.blei - dt); } // Blei-Anhänger
       if (r.fx.shield > 0) vt *= 1 + 0.05 * r.fx.shieldK;
       if (r.fx.calm > 0) vt *= 1 + CALM_GAIN * r.fx.calmK;   // Gelassenheit: Belohnung der ruhigen Aufgaben (Vorschlag von Claude), seit 0.18.0 deutlicher
       if (r.fx.tail > 0) vt *= 1 + CALM.tailK; // Rückenwind nach ruhig gefahrener Ruhezone
@@ -102,10 +114,11 @@ export class Race {
       let toJump = 0; if (J && !r.air) { toJump = (J.s0 - lapPos(r.s) + tr.LEN) % tr.LEN; if (toJump > 0 && toJump < APPROACH) { r.jr += o.r * dt; r.jt += dt; vt = takeoffSpeed(J.vNeed, r.jr / Math.max(0.1, r.jt)); } else if (r.jt) { r.jr = 0; r.jt = 0; } }
       if (this.t < 0.4) vt = 0;
       const a = clamp((vt - r.v) * (toJump > 0 && toJump < APPROACH ? 1.8 : 1.25) * accE, -9, (toJump > 0 && toJump < APPROACH ? 8 : 4.8) * accE);
-      const lp0 = lapPos(r.s);
+      const lp0 = lapPos(r.s), sOld = r.s;
       if (r.air) r.ax = 0; else { r.ax = a; r.v = Math.max(0, r.v + a * dt); } // in der Luft bleibt das Tempo
       r.s += r.v * dt;
       if (J) this.flight(r, dt, lp0, lapPos(r.s));
+      if (this.coins && r.coin && !r.air && !(r.sc && r.sc.phase)) { const c = stepCoins(r.coin, sOld, r.s, r.lat, this.coins, tr.LEN, tr.lanes); if (grantPucks(r, c.picked) && r.isPlayer) this.emit('Plasma-Puck bekommen (' + r.pucks + '/' + PUCK.max + '): Feuer am Handy oder Enter', 'reward', r); if (c.boost) { r.fx.boostK = r.fx.boost > 0 ? Math.max(r.fx.boostK || 0, COINS.boostK) : COINS.boostK; r.fx.boost = Math.max(r.fx.boost, COINS.boostSecs); this.emit(r.isPlayer ? 'MÜNZ-BOOST! ' + COINS.goal + ' Münzen: ' + COINS.boostSecs + ' s Boost' : r.name + ' hat ' + COINS.goal + ' Münzen: Boost', 'reward', r); } }
       if (tr.sprint && r.isPlayer) this.duelStep(r, dt, lp0, lapPos(r.s), topE);
       if (r.gw) this.gegenwind(r, dt, o, rk);
       // Spur-Zeit alle 10 m
@@ -115,6 +128,16 @@ export class Race {
       this.progress(r);
     }
     if (this.gwOn) this.gwFly(dt);
+    if (this.puckOn) {
+      for (const r of this.R) { stepSpin(r, dt); if (botWantsFire(r, this.R, dt, Math.random)) this.fire(r); }
+      for (const e of stepPucks(this.pucks, dt, this.R, this.traffic, tr.LEN)) {
+        const me = e.q && e.q.isPlayer, mine = e.p.owner.isPlayer;
+        if (e.kind === 'hit' && (me || mine)) this.emit(me ? 'Getroffen von ' + e.p.owner.name + '!' : 'Treffer: ' + e.q.name + ' trudelt', me ? 'fail' : 'reward', e.q, { puck: true });
+        else if (e.kind === 'shield' && (me || mine)) this.emit(me ? 'Schild hat den Puck abgewehrt' : e.q.name + ' wehrt mit Schild ab', 'info', e.q);
+        else if (e.kind === 'blocked' && mine) this.emit('Puck am Lastwagen zerschellt', 'info', e.p.owner);
+      }
+    }
+    if (this.traffic.length) stepTraffic(this.traffic, dt, this.R, tr.LEN, tr.lanes, Math.random);
     this.lanes(dt, rk);
     // Rangwechsel melden (Überholen)
     const rk2 = this.ranking(); rk2.forEach((r, i) => { const nr = i + 1; if (r.rank !== nr && !r.finished) { if (nr < r.lastRank && this.t - (r.gT || -9) > 2) { r.stats.overtakes++; r.gT = this.t; if (r.isPlayer) this.emit('Überholt! Platz ' + nr, 'pass', r); } } r.lastRank = nr; r.rank = nr; });
@@ -289,23 +312,54 @@ export class Race {
     r.goal = null; r.cool = REWARD_COOLDOWN;
   }
 
+  // Plasma-Puck abfeuern (Spieler per Handy oder Enter, Bots selbst)
+  fire(r) {
+    if (!this.puckOn || this.t <= 0) return false;
+    const u = useItem(this.pucks, r, r.laneSt && this.track.lanes ? this.track.lanes[r.laneSt.lane] : r.lat, this.R); if (!u) return false;
+    const me = u.q && u.q.isPlayer;
+    if (u.kind === 'blei-none') { if (r.isPlayer) this.emit('Blei-Anhänger: niemand hinter dir (bis ' + BLEI.range + ' m)', 'info', r); return false; }
+    if (u.kind === 'blei' && (r.isPlayer || me)) this.emit(r.isPlayer ? 'Blei-Anhänger an ' + u.q.name + ' (' + BLEI.secs + ' s)' : r.name + ' hängt dir einen Blei-Anhänger an!', r.isPlayer ? 'reward' : 'fail', u.q);
+    if (u.kind === 'blei-shield' && (r.isPlayer || me)) this.emit(u.q.name + ' wehrt den Blei-Anhänger mit Schild ab', 'info', u.q);
+    return true;
+  }
+  // Blick auf jede Spur für Fahrer r: freie Meter bis zum nächsten Hindernis (Fahrer oder Schleicher), dessen Tempo, Platz daneben
+  laneLook(r) {
+    const tr = this.track, L = tr.lanes, out = L.map(() => ({ gap: 999, v: 99, side: true }));
+    const see = (ds, len, lat, v) => { for (let k = 0; k < L.length; k++) { if (Math.abs(lat - L[k]) > 2.3) continue; const o = out[k], half = len / 2;
+      if (ds - half > 0.5 && ds - half < o.gap) { o.gap = ds - half; o.v = v; } if (ds + half > -7 && ds - half < 5) o.side = false; } };
+    for (const q of this.R) if (q !== r && !q.finished && !q.remote) see(q.s - r.s, 2, q.lat, q.v);
+    for (const q of this.traffic) see(wrapRel(q.s - r.s, tr.LEN), q.len, q.lat, q.v);
+    return out;
+  }
+  // Spur der nächsten noch nicht geholten Münzreihe in 30 bis 90 m (für die Bots), sonst -1
+  coinLane(r) {
+    if (!this.coins || !r.coin) return -1; const LEN = this.track.LEN, lap = Math.floor(r.s / LEN), w = r.s - lap * LEN;
+    for (const c of this.coins) { const d = ((c.s - w) % LEN + LEN) % LEN; if (d > 30 && d < 90 && !(r.coin.lap === lap && r.coin.got.has(c.i))) return c.lane; }
+    return -1;
+  }
   // Spurwechsel, Überholen, weiche Trennung
   lanes(dt, rk) {
     const tr = this.track, maxL = tr.ROAD - 1.7;
     for (const r of this.R) {
       if (r.remote) continue;
       let want = r.pref != null ? r.pref : 0, block = null;
-      // Selbst gewählte Spur (Handy oder Pfeiltasten): kein automatisches Ausweichen, wer blockiert ist, bleibt dahinter (Windschatten) oder wechselt
-      const own = r.laneSt && r.laneSt.lane != null && tr.lanes;
+      // Feste Spuren (laneMode): kein freies Ausweichen. Bots und der Spieler im Automatik-Modus wechseln per laneAI nach kurzer
+      // Reaktionszeit, wer selbst wählt (Handy, Pfeiltasten), wechselt nur auf Befehl. Wer blockiert ist, bleibt dahinter (Windschatten).
+      const own = r.laneSt && tr.lanes;
       if (own) {
+        if (r.laneSt.lane == null) r.laneSt.lane = nearestLane(tr.lanes, r.lat);
+        const look = this.laneLook(r);
+        r.blocked = look[r.laneSt.lane].gap < 10;
+        if (r.laneSt.auto && this.t > 0 && !(r.sc && r.sc.phase)) laneAI(r.laneSt, look, r.v, dt, this.t, tr.lanes, r.lat, Math.random, this.coinLane(r));
         want = tr.lanes[r.laneSt.lane];
-        r.blocked = this.R.some(q => q !== r && !q.finished && q.s - r.s > 0.5 && q.s - r.s < 9 && Math.abs(q.lat - r.lat) < 2.2);
       }
       if (!own) for (const q of this.R) {
         if (q === r || q.finished) continue;
         const ds = q.s - r.s;
         if (ds > 0.5 && ds < 22 && Math.abs(q.lat - r.lat) < 2.6 && (q.v < r.v + 1.5 || ds < 8)) { block = q; break; }
       }
+      // Schleicher früh umfahren (Bots und Spieler, solange er die Spur nicht selbst wählt)
+      if (!own && !block) for (const q of this.traffic) { const ds = wrapRel(q.s - r.s, tr.LEN) - q.len / 2; if (ds > 0 && ds < 30 && Math.abs(q.lat - r.lat) < 2.8 && q.v < r.v + 1) { block = q; break; } }
       // Ausweichen mit Gedächtnis: Die gewählte Seite bleibt, solange derselbe Vordermann im Weg ist, und noch 0,8 s danach (kein Hin und Her)
       if (block) {
         if (r.passQ !== block || r.passSide == null) { const left = block.lat + 2.9, right = block.lat - 2.9; r.passSide = (Math.abs(left) <= maxL && (Math.abs(right) > maxL || Math.abs(left - r.lat) <= Math.abs(right - r.lat))) ? 1 : -1; r.passQ = block; }
@@ -318,6 +372,15 @@ export class Race {
       const d = r.latV * dt; r.lat = clamp(r.lat + d, -maxL, maxL);
       r.steer = clamp(d / dt / 3, -1, 1) * 0.5 + clamp(tr.at(r.s).ks * r.v * 1.4, -1, 1) * 0.7;
       r.alat = tr.at(r.s).ks * r.v * r.v * -0.5;
+    }
+    // Schleicher: wer auffährt, bleibt dahinter (kein Durchfahren); seitlich wird er sanft weggeschoben
+    for (const q of this.traffic) for (const r of this.R) {
+      if (r.finished || r.remote || r.air || r.splash > 0) continue;
+      const ds = wrapRel(q.s - r.s, tr.LEN), dl = r.lat - q.lat, reach = q.len / 2 + 2.1;
+      if (Math.abs(ds) < reach && Math.abs(dl) < 2.4) {
+        if (ds > 0 && Math.abs(dl) < 1.6) { r.v = Math.min(r.v, q.v * 0.995); r.s -= reach - ds - 0.02; }
+        else r.lat += Math.sign(dl || 1) * Math.min(2.4 - Math.abs(dl), 3 * dt);
+      }
     }
     // Weiche Kollision: überlappende Fahrer werden getrennt, der hintere nimmt Tempo raus
     for (let i = 0; i < this.R.length; i++) for (let j = i + 1; j < this.R.length; j++) {

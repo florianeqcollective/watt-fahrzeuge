@@ -35,3 +35,59 @@ describe('QR-Code für den Handy-Link', () => {
   });
   it('zu lange Texte werden abgelehnt', () => { expect(() => qrMatrix('x'.repeat(200))).toThrow(); });
 });
+
+import { makeCoins, createCoinState, stepCoins, COINS, laneAI } from '../public/labor/party/lanes.js';
+import { createTraffic, stepTraffic, wrapRel } from '../public/labor/party/traffic.js';
+import { grantPucks, useItem, stepPucks, PUCK, BLEI } from '../public/labor/party/pucks.js';
+
+const rng = (seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; })(7);
+const LANES = laneLats(7);
+
+describe('Münzen', () => {
+  it('50 pro Runde, Nachbarreihen auf verschiedenen Spuren', () => {
+    const c = makeCoins(3150, 3, rng); expect(c).toHaveLength(COINS.groups * COINS.perGroup);
+    for (let g = 1; g < COINS.groups; g++) expect(c[g * COINS.perGroup].lane).not.toBe(c[(g - 1) * COINS.perGroup].lane);
+  });
+  it('nur auf der richtigen Spur, je Runde einmal, bei 50 Boost', () => {
+    const coins = makeCoins(3150, 3, rng), st = createCoinState();
+    expect(stepCoins(st, 0, 3150, 20, coins, 3150, LANES).picked).toBe(0); // neben der Fahrbahn
+    let total = 0, boost = false;
+    for (let lap = 0; lap < 2; lap++) for (const c of coins) { const r = stepCoins(st, lap * 3150 + c.s - 1, lap * 3150 + c.s + 1, LANES[c.lane], coins, 3150, LANES); total += r.picked; boost = boost || r.boost; }
+    expect(total).toBe(100); expect(boost).toBe(true); expect(st.boosts).toBe(2);
+  });
+});
+
+describe('Spurwahl der Bots', () => {
+  it('wechselt nach der Reaktionszeit, aber nicht in eine belegte Spur', () => {
+    const free = [{ gap: 999, v: 99, side: true }, { gap: 8, v: 5, side: true }, { gap: 999, v: 99, side: false }];
+    const st = { lane: 1 }; let changed = false;
+    for (let t = 0; t < 3 && !changed; t += 0.1) changed = laneAI(st, free, 15, 0.1, t, LANES, 0, () => 0.5, -1);
+    expect(changed).toBe(true); expect(st.lane).toBe(0);
+    const stuck = [{ gap: 999, v: 99, side: false }, { gap: 8, v: 5, side: true }, { gap: 999, v: 99, side: false }], s2 = { lane: 1 };
+    for (let t = 0; t < 3; t += 0.1) laneAI(s2, stuck, 15, 0.1, t, LANES, 0, () => 0.5, -1);
+    expect(s2.lane).toBe(1); // eingeklemmt: geblockt
+  });
+});
+
+describe('Schleicher', () => {
+  it('fahren langsam auf Spuren und bleiben auf der Runde', () => {
+    const t = createTraffic(8, 3150, LANES, rng);
+    for (let i = 0; i < 600; i++) stepTraffic(t, 0.1, [], 3150, LANES, rng);
+    for (const q of t) { expect(q.s).toBeGreaterThanOrEqual(0); expect(q.s).toBeLessThan(3150); expect(q.v).toBeLessThan(14); }
+    expect(wrapRel(3100, 3150)).toBe(-50);
+  });
+});
+
+describe('Puck und Blei-Anhänger', () => {
+  it('je 10 Münzen ein Teil, höchstens 3', () => { const r = {}; grantPucks(r, 45); expect(r.items).toHaveLength(PUCK.max); });
+  it('Puck trifft den ersten auf der Spur davor', () => {
+    const me = { s: 100, v: 15, lat: 0, items: ['puck'] }, a = { s: 140, v: 15, lat: 0, fx: {} }, b = { s: 160, v: 15, lat: 0, fx: {} }, list = [];
+    useItem(list, me, 0, [me, a, b]);
+    for (let i = 0; i < 60; i++) stepPucks(list, 0.05, [me, a, b], [], 3150);
+    expect(a.spinT).toBeGreaterThan(0); expect(b.spinT).toBeUndefined();
+  });
+  it('Blei-Anhänger trifft den nächsten dahinter', () => {
+    const me = { s: 100, items: ['blei'] }, a = { s: 80, fx: {} }, b = { s: 95, fx: {} };
+    expect(useItem([], me, 0, [me, a, b]).q).toBe(b); expect(b.blei).toBe(BLEI.secs);
+  });
+});

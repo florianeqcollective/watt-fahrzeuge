@@ -30,18 +30,18 @@ async function roomLink(code, onMsg) {
     const others = (st.members || []).filter(m => m.id !== net.you);
     if (others.length) onMsg({ t: 'hi' });
     for (const m of others) {
-      const x = /^L(\d+)([LR])$/.exec(m.color || ''); if (!x || seen[m.id] === x[1]) continue;
+      const x = /^L(\d+)([LRF])$/.exec(m.color || ''); if (!x || seen[m.id] === x[1]) continue;
       const first = seen[m.id] == null; seen[m.id] = x[1];
-      if (!first || x[1] !== '0') onMsg({ t: 'lane', d: x[2] === 'L' ? -1 : 1 }); // "L0R" ist der Startwert des Handys, kein Druck
+      if (!first || x[1] !== '0') onMsg(x[2] === 'F' ? { t: 'fire' } : { t: 'lane', d: x[2] === 'L' ? -1 : 1 }); // "L0R" ist der Startwert des Handys, kein Druck
     }
   });
   try { await net.connect(serverUrl(), code, { name: 'Spiel', color: 'S1', veh: 0 }); } catch (e) { return null; }
   const ping = setInterval(() => net.send({ t: 'ping' }), 20000);
   const url = location.origin + FERN_PATH + '?c=' + code + '&m=r';
-  return { local: false, url, send: o => { if (o.t === 'state') net.send({ t: 'set', color: (o.buzz ? 'B' : 'S') + o.lane + (++n % 1000) }); }, close: () => { clearInterval(ping); net.close(); } };
+  return { local: false, url, send: o => { if (o.t === 'state') net.send({ t: 'set', color: (o.buzz ? 'B' : 'S') + o.lane + Math.min(9, o.pucks || 0) + 'x' + (++n % 1000) }); }, close: () => { clearInterval(ping); net.close(); } };
 }
 
-export async function startFern(onLane) {
+export async function startFern(onLane, onFire) {
   const code = makeCode();
   const f = { code, connected: false, last: null, closed: false };
   let link = null, panel = null;
@@ -49,19 +49,20 @@ export async function startFern(onLane) {
   const onMsg = (m) => {
     if (m.t === 'hi' || (m.t === 'peer' && m.role === 'phone')) { if ((connect() || link.local) && f.last) link.send(f.last); }
     if (m.t === 'lane' && (m.d === -1 || m.d === 1)) { connect(); onLane(m.d); }
+    if (m.t === 'fire') { connect(); if (onFire) onFire(); }
   };
   link = await localLink(code, onMsg) || await roomLink(code, onMsg);
   if (!link) return null;
   f.url = link.url; f.local = link.local; f.send = o => { if (!f.closed) link.send(o); };
   // Zustand ans Handy (Spuranzeige, kurzer Text, Vibration bei "blockiert")
-  f.state = (lane, text, buzz) => { const o = { t: 'state', lane, text, buzz: !!buzz }; const same = f.last && f.last.lane === lane && f.last.text === text && !buzz; f.last = o; if (f.connected && !same) f.send(o); };
+  f.state = (lane, text, buzz, pucks) => { const o = { t: 'state', lane, text, buzz: !!buzz, pucks: pucks || 0 }; const same = f.last && f.last.lane === lane && f.last.text === text && f.last.pucks === o.pucks && !buzz; f.last = o; if (f.connected && !same) f.send(o); };
 
   // Anzeige: QR-Code links, nach dem Verbinden nur ein kleines Schild mit der Spur
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:14px;top:calc(200px*var(--u,1));z-index:40;padding:10px;border-radius:14px;background:rgba(20,12,60,.88);color:#fff;font:600 13px system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35);max-width:200px';
-  const qr = qrCanvas(f.url, 170); qr.style.cssText = 'display:block;width:170px;height:170px;border-radius:8px;margin:6px auto';
+  box.style.cssText = 'position:fixed;left:14px;top:calc(268px*var(--u,1));z-index:40;padding:10px;border-radius:14px;background:rgba(20,12,60,.88);color:#fff;font:600 13px system-ui,sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35);max-width:200px';
+  const qr = qrCanvas(f.url, 150); qr.style.cssText = 'display:block;width:140px;height:140px;border-radius:8px;margin:6px auto';
   const head = document.createElement('div'); head.textContent = '📱 Handy als Lenker';
-  const sub = document.createElement('div'); sub.style.cssText = 'font-weight:400;font-size:11px;opacity:.8'; sub.textContent = (link.local ? 'QR-Code scannen (gleiches WLAN).' : 'QR-Code mit dem Handy scannen.') + ' Ohne Handy: ← / →';
+  const sub = document.createElement('div'); sub.style.cssText = 'font-weight:400;font-size:11px;opacity:.8'; sub.textContent = (link.local ? 'QR-Code scannen (gleiches WLAN).' : 'QR-Code mit dem Handy scannen.') + ' Ohne Handy: ← / → und Enter (Puck)';
   const lanesEl = document.createElement('div'); lanesEl.style.cssText = 'display:none;gap:4px;justify-content:center;margin-top:6px';
   for (let i = 0; i < 3; i++) { const s = document.createElement('i'); s.style.cssText = 'display:block;width:16px;height:22px;border-radius:4px;background:rgba(255,255,255,.18)'; lanesEl.appendChild(s); }
   box.append(head, qr, sub, lanesEl); document.body.appendChild(box);
@@ -78,7 +79,7 @@ export async function startFern(onLane) {
 // Nur die Spuranzeige ohne Handy (Pfeiltasten)
 export function laneBadge() {
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:14px;top:calc(200px*var(--u,1));z-index:40;padding:8px 10px;border-radius:12px;background:rgba(20,12,60,.8);color:#fff;font:600 12px system-ui,sans-serif;text-align:center';
+  box.style.cssText = 'position:fixed;left:14px;top:calc(268px*var(--u,1));z-index:40;padding:8px 10px;border-radius:12px;background:rgba(20,12,60,.8);color:#fff;font:600 12px system-ui,sans-serif;text-align:center';
   box.innerHTML = 'Spur ← / →<div style="display:flex;gap:4px;justify-content:center;margin-top:5px"><i></i><i></i><i></i></div>';
   const cells = [...box.querySelectorAll('i')]; cells.forEach(el => { el.style.cssText = 'display:block;width:14px;height:20px;border-radius:4px;background:rgba(255,255,255,.18)'; });
   document.body.appendChild(box);
