@@ -9,12 +9,14 @@ import { qrCanvas } from './qr.js';
 import { makeCode, NetClient, serverUrl } from './net/client.js';
 import { SERVER_URL } from './net/protocol.js';
 
+// Pfad der Handy-Seite neben dieser Datei (die Stage lädt das Spiel von der Hauptseite, nicht aus labor/party/)
+const FERN_PATH = new URL('./fern.html', import.meta.url).pathname;
 const isLocalHost = () => /^(localhost|127\.|\[::1\])/.test(location.hostname);
 
 async function localLink(code, onMsg) {
   let info; try { const r = await fetch('/fern/info', { cache: 'no-store' }); if (!r.ok) return null; info = await r.json(); } catch (e) { return null; }
   if (!info || !info.ips || !info.ips.length) return null;
-  const url = 'http://' + info.ips[0] + ':' + info.port + location.pathname.replace(/[^/]*$/, '') + 'fern.html?c=' + code;
+  const url = 'http://' + info.ips[0] + ':' + info.port + FERN_PATH + '?c=' + code;
   const es = new EventSource('/fern/' + code + '/events?role=game');
   es.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
   return { local: true, url, send: o => fetch('/fern/' + code + '/send?to=phone', { method: 'POST', body: JSON.stringify(o), headers: { 'content-type': 'application/json' } }).catch(() => {}), close: () => es.close() };
@@ -35,7 +37,7 @@ async function roomLink(code, onMsg) {
   });
   try { await net.connect(serverUrl(), code, { name: 'Spiel', color: 'S1', veh: 0 }); } catch (e) { return null; }
   const ping = setInterval(() => net.send({ t: 'ping' }), 20000);
-  const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'fern.html?c=' + code + '&m=r';
+  const url = location.origin + FERN_PATH + '?c=' + code + '&m=r';
   return { local: false, url, send: o => { if (o.t === 'state') net.send({ t: 'set', color: (o.buzz ? 'B' : 'S') + o.lane + (++n % 1000) }); }, close: () => { clearInterval(ping); net.close(); } };
 }
 
