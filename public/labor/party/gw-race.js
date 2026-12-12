@@ -124,7 +124,7 @@ export class GwRace {
       // nach dem Grinsen im Wechsel Luft holen (Backen quellen auf) und pusten (Backen fallen zusammen, Mund rund), alle 2,3 s
       let cheek = 1, blow = 0, open = 0; if (since > 1.4) { const p = ((since - 1.4) % 2.3) / 2.3, e = x => x * x * (3 - 2 * x);
         if (p < 0.6) cheek = 1 + 0.8 * e(p / 0.6); else if (p < 0.78) { const q = (p - 0.6) / 0.18; cheek = 1.8 - 1.1 * e(Math.min(1, q * 1.5)); blow = 1; open = 1; } else { const q = (p - 0.78) / 0.22; cheek = 0.7 + 0.3 * e(q); blow = 1 - e(q); open = 1 - q; } }
-      this.evil.g.position.set(rp.position.x + fx * 30, rp.position.y + 9.5 + Math.sin(t * 1.3) * 0.4 + (1 - kk) * 10, rp.position.z + fz * 30); this.evil.g.lookAt(cam.position.x, rp.position.y + 7, cam.position.z);
+      this.evil.g.position.set(rp.position.x + fx * 30, rp.position.y + 11.5 + Math.sin(t * 1.3) * 0.4 + (1 - kk) * 10, rp.position.z + fz * 30); this.evil.g.lookAt(cam.position.x, rp.position.y + 7, cam.position.z);
       this.evil.set(cheek, open, grinK, t); this.evil.g.scale.multiplyScalar(0.55 + 0.45 * kk);
       gk = kk * blow;
       // Regen (nur angedeutet) um die Kamera

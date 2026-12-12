@@ -24,18 +24,19 @@ export function stormCell() {
   const g = new T.Group(), body = new T.Group(); g.add(body);
   const dark = [0x566078, 0x6a7590, 0x8490ac, 0x9aa6c0], puffs = [];
   // Amboss: breite Krone oben, darunter der dunkle, ausgefranste Bauch
-  for (let i = 0; i < 80; i++) { const top = i < 30, a = rnd(i) * TAU, r = (top ? 6 + rnd(i, 2) * 13 : rnd(i, 2) * 10), y = top ? 5 + rnd(i, 3) * 6 : -4 + rnd(i, 3) * 8, s = (top ? 9 : 10) + rnd(i, 4) * 8;
+  // Bauch und Regenfahnen enden deutlich über der Straße (Kevin, 12.12.2026: „soll nicht ganz bis zur straße runter reichen“)
+  for (let i = 0; i < 80; i++) { const top = i < 30, a = rnd(i) * TAU, r = (top ? 6 + rnd(i, 2) * 13 : rnd(i, 2) * 10), y = top ? 5 + rnd(i, 3) * 6 : -1 + rnd(i, 3) * 6.5, s = (top ? 9 : 9) + rnd(i, 4) * (top ? 8 : 6);
     const p = puff(dark[top ? 2 + (i % 2) : i % 3], s, 0.9); p.position.set(Math.cos(a) * r * 1.5, y, Math.sin(a) * r * 0.45 - 3); p.material.rotation = rnd(i, 5) * TAU; p.renderOrder = 2; body.add(p); puffs.push({ p, ph: rnd(i, 6) * 6, x: p.position.x, y: p.position.y }); }
   // Abendlicht an den Rändern oben, kaltes Dunkel unten
   for (let i = 0; i < 16; i++) { const p = puff(i % 2 ? 0xffb07a : 0xff8a9a, 6 + rnd(i, 11) * 5, 0.38); p.position.set((rnd(i, 12) - 0.5) * 44, 9 + rnd(i, 13) * 4, -4); p.renderOrder = 3; body.add(p); }
-  for (let i = 0; i < 10; i++) { const p = puff(0x2a3040, 12 + rnd(i, 21) * 7, 0.85); p.position.set((rnd(i, 22) - 0.5) * 26, -5 - rnd(i, 23) * 2.5, -1); p.renderOrder = 3; body.add(p); }
+  for (let i = 0; i < 10; i++) { const p = puff(0x2a3040, 8 + rnd(i, 21) * 4, 0.85); p.position.set((rnd(i, 22) - 0.5) * 26, -1.5 - rnd(i, 23) * 2, -1); p.renderOrder = 3; body.add(p); }
   // Wetterleuchten im Inneren
   const inner = [[-9, 3], [4, 6], [11, 1]].map(([x, y]) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xc8b8ff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false })); s.scale.set(26, 18, 1); s.position.set(x, y, -1); s.renderOrder = 4; body.add(s); return s; });
   // Regenschleier unter der Wolke
   const veils = []; for (let i = 0; i < 5; i++) { const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { map: { value: veilTex }, off: { value: new T.Vector2() }, col: { value: new T.Color(0xa9b6d6) }, op: { value: 0.55 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform sampler2D map; uniform vec2 off; uniform vec3 col; uniform float op; varying vec2 vUv; void main(){ float a = texture2D(map, vUv + off).a; float e = smoothstep(0.0, 0.3, vUv.x) * smoothstep(1.0, 0.7, vUv.x) * smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.75, vUv.y); gl_FragColor = vec4(col, a * e * op); }' });
-    const m = new T.Mesh(new T.PlaneGeometry(15, 17), mt); m.position.set(-15 + i * 7.5, -13, -2 - (i % 2) * 2); m.rotation.z = 0.12; m.renderOrder = 1; g.add(m); veils.push(m); }
+    const m = new T.Mesh(new T.PlaneGeometry(15, 6.5), mt); m.position.set(-15 + i * 7.5, -6.2, -2 - (i % 2) * 2); m.rotation.z = 0.12; m.renderOrder = 1; g.add(m); veils.push(m); }
   // Windwirbel: drei Spiralscheiben hintereinander, drehen gegenläufig; aus der Mitte bläst es (dort sitzt „face“ für gw-race.js)
   const face = new T.Group(); face.position.set(0, 0.4, 4.4); g.add(face);
   const swirls = [0, 1, 2].map(i => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: swirlTex, color: [0xdfe8ff, 0xb8c8ff, 0xffffff][i], transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide })); m.position.set(0, -1.1, 0.7 - i * 0.9); m.renderOrder = 5; face.add(m); return m; });
@@ -50,7 +51,7 @@ export function stormCell() {
   const eyes = [-1, 1].map(sx => { const halo = sp(glowTex, 0x9a6aff, true, 0.5); halo.scale.set(7, 4.4, 1); halo.position.set(sx * 3.4, 2.5, 0.2); halo.renderOrder = 8; face.add(halo);
     const e = sp(eyeTex, 0xffffff, false, 1); e.scale.set(-sx * 4.6, 2.3, 1); e.position.set(sx * 3.4, 2.5, 0.4); e.renderOrder = 9; face.add(e);
     const brow = puff(0x1c2030, 6.5, 0.95); brow.scale.set(7, 2.6, 1); brow.position.set(sx * 3.3, 4.15, 0.6); brow.material.rotation = -sx * 0.38; brow.renderOrder = 10; face.add(brow); return { e, halo, brow, sx }; });
-  const cheeks = [-1, 1].map(sx => { const c = puff(0x8e9ab6, 4.2, 0.9); c.position.set(sx * 4.3, -1.3, 0.3); c.renderOrder = 4; face.add(c); return c; });
+  const cheeks = [-1, 1].map(sx => { const c = puff(0xa6b2cc, 4.8, 0.95); c.position.set(sx * 4.3, -1.3, 0.3); c.renderOrder = 4; face.add(c); return c; });
   const maw = sp(glowTex, 0x05060c, false, 0.95); maw.position.set(0, -1.1, 0.5); maw.renderOrder = 4; face.add(maw);
   const grinS = sp(grinTex, 0xffffff, false, 0); grinS.scale.set(7.5, 2.8, 1); grinS.position.set(0, -1.5, 0.8); grinS.renderOrder = 9; face.add(grinS);
   // Verästelte Blitze: drei Bahnen aus kurzen Leuchtstäben
@@ -75,7 +76,7 @@ export function stormCell() {
       inner.forEach((s, i) => { s.material.opacity = Math.max(s.material.opacity * 0.9, 0.05 + 0.06 * Math.sin(t * 2.3 + i * 2)); });
       // Gesicht: Augen verengen sich beim Pusten und glühen beim Lachen, Backen quellen beim Luftholen, Schlund öffnet sich
       eyes.forEach(q => { q.e.scale.set(-q.sx * 4.6, 2.3 * (1 - 0.35 * blowS + 0.15 * grin), 1); q.halo.material.opacity = 0.4 + 0.25 * Math.sin(t * 3) + 0.35 * grin; q.brow.position.y = 4.15 - 0.35 * blowS - 0.2 * grin; });
-      cheeks.forEach((c, i) => { const k = 4.2 * (1 + pull * 0.85 - blowS * 0.25); c.scale.set(k, k * 0.8, 1); c.position.x = (i ? 1 : -1) * (4.3 + pull * 0.9); });
+      cheeks.forEach((c, i) => { const k = 4.8 * (1 + pull * 0.95 - blowS * 0.3); c.scale.set(k, k * 0.8, 1); c.position.x = (i ? 1 : -1) * (4.3 + pull * 0.9); });
       const mw = 3.2 + 4.2 * blowS + 1.6 * pull; maw.scale.set(mw, mw, 1); maw.material.opacity = 0.55 + 0.4 * blowS;
       grinS.material.opacity = blowS > 0.2 ? 0 : Math.min(1, 0.35 + grin) * (1 - pull * 0.8); grinS.scale.set(7.5 + grin * 1.2, 2.8 + grin * 0.6 + Math.sin(t * 22) * 0.12 * grin, 1);
     },
