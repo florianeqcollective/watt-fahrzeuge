@@ -44,8 +44,20 @@ function pad(B, x, y, z, r, c) {
   const cone = new T.Mesh(new T.ConeGeometry(r * 1.4, h, 20, 1, true), basic(c, { transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide })); cone.position.set(x, y - r * 0.5 - h / 2, z); g.add(cone);
   const s = put(g, sprite(c, r * 6, 0.5), x, y - r * 0.6, z); B.pads.push({ cone, s });
 }
+// Abgasstrahl ohne Comic-Look (für B.real): heißer blauweißer Kern, weicher orangefarbener Mantel, Machscheiben, Glühen an der Düse.
+// Länge und Helligkeit folgen dem Schub (siehe anim in customBody).
+const jetTex = canvasTex(16, 128, (x, w, h) => { const g = x.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+function jetFlame(B, x, y, z, r) {
+  const g = new T.Group(), L = r * 9, am = (c, op) => basic(c, { map: jetTex, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false });
+  const cone = (r0, len, m) => { const q = new T.Mesh(new T.CylinderGeometry(0.015, r0, len, 18, 1, true).rotateX(Math.PI / 2).translate(0, 0, len / 2), m); g.add(q); return q; };
+  const core = cone(r * 0.5, L * 0.7, am(0xbfe6ff, 0.95)), mantle = cone(r * 0.82, L, am(0xff8a3a, 0.4)), halo = cone(r * 1.15, L * 1.25, am(0x7a5cff, 0.14));
+  const disks = [0.16, 0.34, 0.52].map(u => { const d = sprite(0xdff2ff, r * 1.7 * (1 - u * 0.6), 0.75); d.position.z = L * u * 0.7; g.add(d); return d; });
+  const hot = sprite(0xfff0d8, r * 4.5, 0.6); hot.position.z = r * 0.3; g.add(hot);
+  g.userData.jet = { core, mantle, halo, disks, hot }; put(B.g, g, x, y, z); B.fl.push(g);
+}
 // Düse mit Dauerflamme nach hinten (+z)
 function nozzle(B, x, y, z, r, len, c) {
+  if (B.real) { const g = B.g; put(g, lathe([[-len, r * 1.05], [-len * 0.2, r], [0, r * 0.85]], toon(0x3a3e48)), x, y, z); put(g, new T.Mesh(new T.CircleGeometry(r * 0.78, 18), neon(0xffe2b0)), x, y, z - 0.02); jetFlame(B, x, y, z, r); return; }
   const g = B.g; put(g, lathe([[-len, r * 1.05], [-len * 0.2, r], [0, r * 0.85]], toon(0x5a5e6a)), x, y, z);
   put(g, new T.Mesh(new T.CircleGeometry(r * 0.78, 18), neon(0xffd27a)), x, y, z - 0.02);
   const f = new T.Mesh(new T.ConeGeometry(r * 0.75, r * 5, 14, 1, true).rotateX(-Math.PI / 2), basic(c, { transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending })); f.geometry.translate(0, 0, r * 2.5); put(g, f, x, y, z); B.fl.push(f);
@@ -71,6 +83,7 @@ const BUILD = {
   // Blechstößen und Nieten auf den Flügeln, Triebwerksgondeln mit Leuchtringen, Winglets mit Positionslichtern, Lufteinlässen,
   // Rückenfinne, größerer Kanzel mit Rahmen und orangefarbener Schnabelspitze.
   ente(B, col) {
+    B.real = true; // ohne Comic-Look: Glanzlack statt Stufen-Schattierung, keine Konturen, Abgasstrahl statt Zeichentrick-Flamme
     const g = B.g, base = col ?? 0x12c9b5, tq = toon(base), hex = '#' + new T.Color(base).getHexString(), dark = toon(0x23263a), steel = toon(0x9aa3b8), orange = toon(0xff9a1f);
     // Rumpf: Lackierung mit Farbkeil an der Nase, Längsstreifen, Blechstößen und Wartungsklappen
     const f = fuselage([[-1.62, 0.0], [-1.5, 0.05], [-1.2, 0.16], [-0.6, 0.29], [0.1, 0.33], [0.7, 0.3], [1.15, 0.22], [1.25, 0.16]], 0xf3f0ff, (x, w, h) => {
@@ -118,18 +131,28 @@ const BUILD = {
     put(g, new T.Mesh(new T.BoxGeometry(0.06, 0.02, 1.5), neon(0x48e8ff)), 0, -0.275, 0.1);
     pad(B, 0, -0.3, -0.95, 0.14, 0x48e8ff); pad(B, -0.8, -0.13, 0.62, 0.17, 0x48e8ff); pad(B, 0.8, -0.13, 0.62, 0.17, 0x48e8ff);
     canopy(g, 0.15, -0.56, 0.62, 0.27, 0.46, dark);
-    return { seat: [0, -0.22, -0.38], sc: 0.55, pose: 'sitz', hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)] };
+    return { real: true, seat: [0, -0.22, -0.38], sc: 0.55, pose: 'sitz', hands: () => [V(-0.12, 0.3, -0.62), V(0.12, 0.3, -0.62)] };
   }
 };
 
 // Für rig.js: Karosserie (Ursprung = Fahrwerksmitte, die auf v.rest schwebt) samt Fahrer-Angaben
 export function customBody(v, colA) {
   const k = v.k || 1, body = new T.Group(), B = { g: new T.Group(), hover: v.rest / k, pads: [], fl: [] }; body.add(B.g); B.g.scale.setScalar(k);
-  const r = BUILD[v.custom](B, colA); ink(B.g);
-  const flames = v.flames.map(a => { const f = new T.Mesh(new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false })); f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; body.add(f); return f; });
+  const r = BUILD[v.custom](B, colA);
+  // Ohne Comic-Look (r.real): Stufen-Schattierung wird zu Glanzlack mit Licht und Spiegelung, keine Konturen
+  if (r.real) { const seen = new Map(); B.g.traverse(o => { if (!o.isMesh || !o.material || o.material.type !== 'MeshToonMaterial') return; const m = o.material; if (!seen.has(m)) { const hsl = {}; m.color.getHSL(hsl); const glass = m.transparent, dark = hsl.l < 0.2, grey = hsl.s < 0.12;
+      seen.set(m, new T.MeshStandardMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || new T.Color(0), transparent: m.transparent, opacity: glass ? 0.5 : m.opacity, depthWrite: m.depthWrite, side: m.side,
+        roughness: glass ? 0.05 : dark ? 0.45 : 0.24, metalness: glass ? 0.9 : grey ? 0.75 : 0.35, envMapIntensity: 1.6 })); } o.material = seen.get(m); o.castShadow = !m.transparent; }); }
+  else ink(B.g);
+  // real: der Abgasstrahl an den Düsen übernimmt auch den Boost, darum keine zusätzlichen Flammenkegel
+  const flames = (r.real ? [] : v.flames).map(a => { const f = new T.Mesh(new T.ConeGeometry(0.15, 1, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false })); f.position.set(a[0], a[1], a[2]); f.visible = false; f.userData.z0 = a[2]; body.add(f); return f; });
   const seat = r.seat.map(x => x * k);
   return { body, flames, seat, sc: r.sc * k, pose: r.pose, rotY: r.rotY || 0, yaw: r.yaw || 0, lean: r.lean || 0, sway: !!r.sway, hands: r.hands,
-    anim(t) { B.fl.forEach(f => f.scale.set(1, 1, 0.8 + Math.random() * 0.45)); B.pads.forEach((p, i) => { const q = 0.8 + 0.2 * Math.sin(t * 9 + i * 1.7); p.s.material.opacity = 0.45 * q; p.cone.material.opacity = 0.12 + 0.06 * q; }); } };
+    // lvl: Schub 0 bis gut 1 (aus der Leistung, siehe rig.js)
+    anim(t, lvl = 0.5) { B.fl.forEach((f, i) => { const j = f.userData.jet; if (!j) { f.scale.set(1, 1, 0.8 + Math.random() * 0.45); return; }
+        const k = Math.max(0, lvl), fl = 1 + 0.05 * Math.sin(t * 47 + i * 2) + 0.03 * Math.sin(t * 113 + i); f.scale.set(0.75 + 0.3 * k, 0.75 + 0.3 * k, (0.12 + 1.25 * k) * fl);
+        j.core.material.opacity = 0.35 + 0.6 * Math.min(1, k); j.mantle.material.opacity = 0.12 + 0.34 * Math.min(1, k); j.halo.material.opacity = 0.04 + 0.14 * Math.min(1, k);
+        j.disks.forEach((d, n) => { d.material.opacity = Math.max(0, k - 0.35) * (0.95 - n * 0.2); }); j.hot.material.opacity = 0.25 + 0.5 * Math.min(1, k); }); B.pads.forEach((p, i) => { const q = 0.8 + 0.2 * Math.sin(t * 9 + i * 1.7); p.s.material.opacity = 0.45 * q; p.cone.material.opacity = 0.12 + 0.06 * q; }); } };
 }
 
 // Beine des Spielfahrers in anderer Haltung (Kästen zwischen Hüfte, Knie, Fuß), für Motorrad und Brett

@@ -417,7 +417,7 @@ function frame(ts) {
     const rig = rigs[r.id]; pose(r, rig, dt, r.v);
     const dx = rig.root.position.x - camera.position.x, dz = rig.root.position.z - camera.position.z; const near = r.isPlayer || dx * dx + dz * dz < 70 * 70;
     rig.root.visible = dx * dx + dz * dz < 260 * 260 && !(r.splash > 0);
-    if (rig.root.visible) rig.update({ v: r.v, ax: r.ax, alat: r.alat, steer: r.steer, boost: r.fx.boost > 0, shield: r.fx.shield > 0, shieldT: r.fx.shield, sog: r.drafting > 0.35 }, dt, near);
+    if (rig.root.visible) rig.update({ v: r.v, ax: r.ax, alat: r.alat, steer: r.steer, boost: r.fx.boost > 0, shield: r.fx.shield > 0, shieldT: r.fx.shield, sog: r.drafting > 0.35, pw: r.last ? r.last.r : 0 }, dt, near); // pw: Leistung als Anteil der FTP, treibt den Schub sichtbar an
     if (r.isPlayer) hacc = rig.hacc;
   }
   // Kamera hinter dem Spieler
