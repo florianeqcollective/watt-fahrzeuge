@@ -332,7 +332,7 @@ export class Race {
     const tr = this.track, L = tr.lanes, out = L.map(() => ({ gap: 999, v: 99, side: true }));
     const see = (ds, len, lat, v) => { for (let k = 0; k < L.length; k++) { if (Math.abs(lat - L[k]) > 2.3) continue; const o = out[k], half = len / 2;
       if (ds - half > 0.5 && ds - half < o.gap) { o.gap = ds - half; o.v = v; } if (ds + half > -7 && ds - half < 5) o.side = false; } };
-    for (const q of this.R) if (q !== r && !q.finished && !q.remote) see(q.s - r.s, 2, q.lat, q.v);
+    for (const q of this.R) if (q !== r && !q.finished && !q.remote && !q.ghost) see(q.s - r.s, 2, q.lat, q.v);
     for (const q of this.traffic) see(wrapRel(q.s - r.s, tr.LEN), q.len, q.lat, q.v);
     return out;
   }
@@ -380,7 +380,7 @@ export class Race {
     }
     // Schleicher: wer auffährt, bleibt dahinter (kein Durchfahren); seitlich wird er sanft weggeschoben
     for (const q of this.traffic) for (const r of this.R) {
-      if (r.finished || r.remote || r.air || r.splash > 0) continue;
+      if (r.finished || r.remote || r.air || r.splash > 0 || r.ghost) continue;
       const ds = wrapRel(q.s - r.s, tr.LEN), dl = r.lat - q.lat, reach = q.len / 2 + 2.1;
       if (Math.abs(ds) < reach && Math.abs(dl) < 2.4) {
         if (ds > 0 && Math.abs(dl) < 1.6) { const dv = r.v - q.v; if (dv > 0.6 && this.t - (r.bumpAt || -9) > 0.8) { r.bumpAt = this.t; if (this.onBump) this.onBump({ back: r, front: q, dv }); } r.v = Math.min(r.v, q.v * 0.995); r.s -= reach - ds - 0.02; }
@@ -389,7 +389,7 @@ export class Race {
     }
     // Weiche Kollision: überlappende Fahrer werden getrennt, der hintere nimmt Tempo raus
     for (let i = 0; i < this.R.length; i++) for (let j = i + 1; j < this.R.length; j++) {
-      const a = this.R[i], b = this.R[j]; if (a.finished || b.finished || a.remote || b.remote || a.air || b.air || a.splash > 0 || b.splash > 0) continue;
+      const a = this.R[i], b = this.R[j]; if (a.ghost || b.ghost) continue; /* in der Parkbucht: zählt nicht als Hindernis */ if (a.finished || b.finished || a.remote || b.remote || a.air || b.air || a.splash > 0 || b.splash > 0) continue;
       const ds = a.s - b.s, dl = a.lat - b.lat;
       if (Math.abs(ds) < 4.2 && Math.abs(dl) < 2.0) {
         const back = ds < 0 ? a : b, front = ds < 0 ? b : a;

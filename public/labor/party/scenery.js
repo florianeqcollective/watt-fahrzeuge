@@ -151,9 +151,9 @@ export function yasScenery(env) {
     sunG = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff9a4a, fog: false, depthWrite: false, blending: T.AdditiveBlending })); sunG.scale.set(700, 700, 1); sunG.position.set(CX - 2400, 60, CZ + 400); group.add(sunG);
     water = waterPlane(group, CX, CZ, WATER, 9000, 9000);
     // Wüste außerhalb des Geländes (nicht im Norden, dort ist Meer)
-    const farM = new T.MeshLambertMaterial({ color: 0xb08a5a }), E = 5000, g0 = env.ground;
+    const farM = new T.MeshLambertMaterial({ color: 0x6f5638 }), E = 5000, g0 = env.ground;
     [[g0.x0 - E, g0.z1, g0.x1 + E, g0.z1 + E], [g0.x0 - E, shoreZ(g0.x0) + 30, g0.x0, g0.z1], [g0.x1, shoreZ(g0.x1) + 30, g0.x1 + E, g0.z1]].forEach(([a, b, c, d]) => { const f = new T.Mesh(new T.PlaneGeometry(c - a, d - b).rotateX(-Math.PI / 2), farM); f.position.set((a + c) / 2, -0.25, (b + d) / 2); group.add(f); });
-    const duneM = lam(0xa07a4e); for (let k = 0; k < 18; k++) { const a = 0.2 + (k / 18) * (Math.PI - 0.4), d = 1500 + rnd() * 700, r = 160 + rnd() * 240; const m = new T.Mesh(new T.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), duneM); m.scale.set(r, 25 + rnd() * 45, r * 0.6); m.position.set(CX + Math.cos(a) * d * 1.3, 0, CZ + Math.sin(a) * d); group.add(m); }
+    const duneM = lam(0x6a5134); farM.userData.matte = true; duneM.userData.matte = true; // Sand dunkler (Kevin, 12.12.2026: „den sand nicht so hell“) for (let k = 0; k < 18; k++) { const a = 0.2 + (k / 18) * (Math.PI - 0.4), d = 1500 + rnd() * 700, r = 160 + rnd() * 240; const m = new T.Mesh(new T.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), duneM); m.scale.set(r, 25 + rnd() * 45, r * 0.6); m.position.set(CX + Math.cos(a) * d * 1.3, 0, CZ + Math.sin(a) * d); group.add(m); }
 
     // Auslaufzone, Leitplanke mit Werbebanden, Fangzaun
     // Auslaufzone wie am echten Kurs: dunkler Asphalt mit schrägen blauen und weißen Lackstreifen, Körnung, weiße Randlinie (matt, wird beleuchtet)
@@ -290,8 +290,10 @@ export function yasScenery(env) {
       palms(group, spots, groundH, rnd);
       for (let k = 0; k < 30; k++) { const x = bx0 + rnd() * (bx1 - bx0), z = bz1 + 230 + rnd() * 280, w = 30 + rnd() * 50, d = 25 + rnd() * 40; if (!free(x, z, Math.max(w, d) / 1.4)) continue; placed.push([x, z, Math.max(w, d) / 1.4]); facBox(w, 10 + rnd() * 35, d, pick(['resid', 'hotel', 'office']), x, groundH(x, z) - 0.5, z, rnd() * 0.5); } }
   }
+  // Bodenfarbe: dunkler, warmer Sand mit leichten Flecken (vorher die helle Standardfläche)
+  const groundColor = (x, z, y, c) => { const n = Math.sin(x * 0.021) * Math.sin(z * 0.017) + 0.5 * Math.sin(x * 0.07 + z * 0.05); c.setHSL(0.115 + 0.006 * n, 0.3, 0.37 + 0.04 * n); };
   return {
-    groundMod, build, far: 3200, plus: () => plusData, trainPos: () => trainLead && trainLead(),
+    groundMod, groundColor, build, far: 3200, plus: () => plusData, trainPos: () => trainLead && trainLead(),
     theme(n, ctx) {
       sky.set(n); sunG.visible = n; K.glows.forEach(g => { g.visible = n; });
       ctx.scene.background = new T.Color(n ? 0x2a1a40 : 0x8ec4f0); ctx.scene.fog = new T.Fog(n ? 0x5a3a5e : 0xe8dcc0, n ? 160 : 220, n ? 1500 : 1900);

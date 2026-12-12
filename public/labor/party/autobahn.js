@@ -38,7 +38,9 @@ const isGlow = m => m.toneMapped === false || m.blending === T.AdditiveBlending;
 function pbrOf(m, cache) {
   if (cache.has(m)) return cache.get(m);
   let n = null;
-  if (m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) {
+  if ((m.userData && m.userData.matte) || (m.isMeshLambertMaterial && m.vertexColors && m.map)) { // Sand und Boden: matt, wenig Himmelslicht
+    n = new T.MeshStandardMaterial({ color: m.color, map: m.map || null, vertexColors: m.vertexColors, roughness: 1, metalness: 0, side: m.side, envMapIntensity: 0.75 });
+  } else if (m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) {
     const hsl = {}; m.color.getHSL(hsl);
     n = new T.MeshStandardMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || new T.Color(0), emissiveMap: m.emissiveMap || null, transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, alphaTest: m.alphaTest,
       roughness: m.metalness != null && m.metalness > 0.5 ? 0.3 : 0.5 + 0.25 * (1 - hsl.s), metalness: m.metalness != null ? m.metalness : (hsl.s < 0.15 && hsl.l > 0.45 ? 0.55 : 0.08), envMapIntensity: ENV_K });
@@ -82,7 +84,8 @@ export function addAutobahn(track) {
   { const road = group.children[group.children.length - 1].children[0]; const sc = new T.Mesh(road.geometry, new T.ShadowMaterial({ opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: T.DoubleSide })); sc.receiveShadow = true; sc.frustumCulled = false; group.add(sc); }
   const SC = { s0: tr.sOfIndex(SECTION.from), s1: tr.sOfIndex(SECTION.to), kmh: 70, limit: 70 / 3.6, tol: 3 / 3.6, maxPen: 30, after: 55 };
   const scProps = buildSection(tr, group, SC.s0, SC.s1, SC.kmh);
-  const police = new Ship(15, 0x2a6cff, { police: true, avatar: 2 }); group.add(police.root);
+  // Parkbucht mit zwei Plätzen (Kevin, 12.12.2026): je Platz ein Polizeiauto und ein Geblitzter. Ist die Bucht voll, hat der Nächste Glück.
+  const polices = [0, 1].map(k => { const p = new Ship(15, 0x2a6cff, { police: true, avatar: 2 + k }); group.add(p.root); return p; });
   const F2 = { p: new T.Vector3(), t: new T.Vector3(), up: new T.Vector3(), r: new T.Vector3(), zone: 0 };
   const point = (s, lat, h, out) => { tr.frame(s, F2); return out.copy(F2.p).addScaledVector(F2.r, -lat).addScaledVector(F2.up, h || 0); };
   let X = null, bar = null, flash = null;
@@ -97,25 +100,31 @@ export function addAutobahn(track) {
 
   // ---------- Section-Control (wie im Raumcup): Schnitt höchstens 70 km/h, sonst Polizei, Parkbucht, 1 s je km/h zu viel ----------
   const BAY = -(W / 2 + 0.7 + SECTION.bayW * 0.5);
+  // Platz k: Halt des Geblitzten (innen) und Parkplatz des Polizeiautos 9 m davor (außen), hintereinander in der Bucht
+  const BAY_IN = BAY + 1.45, BAY_OUT = BAY - 1.6, bayMid = (scProps.b0 + scProps.b1) / 2;
+  const SLOTS = [bayMid + 10, bayMid - 12].map(stop => ({ stop, park: point(stop + 9, BAY_OUT, 0.02, new T.Vector3()), parkS: stop + 9, r: null }));
   function caught(r, c, txt, over) {
-    const stop = r.s - wrap(r.s) + (scProps.b0 + scProps.b1) / 2 - 6, me = X.me;
-    c.phase = 'lead'; c.sC = r.s; c.sStop = stop > r.s + 8 ? stop : r.s + 30; c.hold = c.pen = clamp(Math.round(over), 1, SC.maxPen); c.t = 0; X.pol.target = r;
+    const me = X.me, k = SLOTS.findIndex(sl => !sl.r);
+    if (k < 0) { if (r === me) { big('GLÜCK GEHABT'); say('Zu schnell (' + txt + '), aber die Parkbucht ist voll: keine Strafe', 'reward'); } return; }
+    const sl = SLOTS[k], stop = r.s - wrap(r.s) + sl.stop; sl.r = r; c.slot = k; r.ghost = true;
+    c.phase = 'lead'; c.sC = r.s; c.sStop = stop > r.s + 8 ? stop : r.s + 30; c.hold = c.pen = clamp(Math.round(over), 1, SC.maxPen); c.t = 0;
     if (r === me) { X.flashT = 0.5; big('GEBLITZT'); say('Polizei: ' + txt + ' · ' + c.pen + ' s Strafzeit · bitte in die Parkbucht folgen', 'fail'); }
     else if (Math.abs(r.s - me.s) < 140) { X.flashT = 0.25; say(r.name + ' wurde geblitzt (' + txt + ')'); }
   }
+  const freeSlot = (r, c) => { if (c.slot != null && SLOTS[c.slot].r === r) SLOTS[c.slot].r = null; c.slot = null; r.ghost = false; };
   function sectionStep(dt) {
     const race = X.race, me = X.me; if (race.t < 0) return;
     for (const r of race.R) {
       if (r.remote) continue;
       const c = r.sc || (r.sc = { in: false, t0: 0, s0: 0, hold: 0, hs: 0, avg: 0, risk: false, warned: -1, phase: null });
       if (c.phase === 'lead') {
-        r.xoff = (BAY - r.lat) * sst(0.15, 0.9, (r.s - c.sC) / (c.sStop - c.sC));
+        r.xoff = (BAY_IN - r.lat) * sst(0.15, 0.9, (r.s - c.sC) / (c.sStop - c.sC));
         r.v = Math.min(r.v, Math.max(3, 1.5 + 0.45 * (c.sStop - r.s)), 11);
         if (r.s >= c.sStop - 0.4) { c.phase = 'wait'; c.hs = r.s; r.v = 0; }
         continue;
       }
-      if (c.phase === 'wait') { c.hold -= dt; r.v = 0; r.s = c.hs; r.xoff = BAY - r.lat; if (c.hold <= 0) { c.phase = 'out'; c.t = 0; if (r === me) say('Weiterfahrt frei', 'reward'); } continue; }
-      if (c.phase === 'out') { c.t += dt; r.xoff = (BAY - r.lat) * (1 - sst(0, 2.2, c.t)); r.v = Math.min(r.v, 6 + c.t * 7); if (c.t > 2.2) { c.phase = null; r.xoff = 0; } continue; }
+      if (c.phase === 'wait') { c.hold -= dt; r.v = 0; r.s = c.hs; r.xoff = BAY_IN - r.lat; if (c.hold <= 0) { c.phase = 'out'; c.t = 0; if (r === me) say('Weiterfahrt frei', 'reward'); } continue; }
+      if (c.phase === 'out') { c.t += dt; r.xoff = (BAY_IN - r.lat) * (1 - sst(0, 2.2, c.t)); r.v = Math.min(r.v, 6 + c.t * 7); if (c.t > 2.2) { c.phase = null; r.xoff = 0; freeSlot(r, c); } continue; }
       if (r.finished) continue;
       const w = wrap(r.s), inside = w >= SC.s0 && w < SC.s1 + SC.after, measuring = w < SC.s1;
       if (r === me && !inside && c.warned !== r.lap) { const d = SC.s0 - w; if (d > 0 && d < 170) { c.warned = r.lap; say('Section-Control in 150 m: Limit ' + SC.kmh + ' km/h'); } }
@@ -133,13 +142,15 @@ export function addAutobahn(track) {
   }
   const polT = new T.Vector3(), basis = new T.Matrix4(), back = new T.Vector3();
   function policeVisual(dt) {
-    const pol = X.pol, r = pol.target, c = r && r.sc, busy = c && (c.phase === 'lead' || c.phase === 'wait');
-    if (busy) point(r.s + 9, r.lat + (r.xoff || 0), 0.02, polT);
-    else { polT.copy(scProps.park); tr.frame(scProps.ip, F2); if (r && !c.phase) pol.target = null; }
-    pol.pos.lerp(polT, damp(busy ? 4 : 1.2, dt));
-    back.copy(F2.t).negate(); basis.makeBasis(F2.r, F2.up, back);
-    police.root.position.copy(pol.pos); police.root.quaternion.setFromRotationMatrix(basis);
-    police.update({ v: busy ? (r.v || 0) : 0, ax: 0, alat: 0, siren: busy }, dt);
+    SLOTS.forEach((sl, k) => {
+      const pol = X.pol[k], r = sl.r, c = r && r.sc, busy = c && c.phase === 'lead';
+      // Beim Hinführen fährt das Polizeiauto außen vor dem Geblitzten her, sonst steht es auf seinem Platz
+      if (busy) point(Math.min(r.s + 9, r.s - wrap(r.s) + sl.parkS), Math.max(BAY_OUT, r.lat + (r.xoff || 0) - 3), 0.02, polT); else { polT.copy(sl.park); tr.frame(sl.parkS, F2); }
+      pol.pos.lerp(polT, damp(busy ? 4 : 2, dt));
+      back.copy(F2.t).negate(); basis.makeBasis(F2.r, F2.up, back);
+      polices[k].root.position.copy(pol.pos); polices[k].root.quaternion.setFromRotationMatrix(basis);
+      polices[k].update({ v: busy ? (r.v || 0) : 0, ax: 0, alat: 0, siren: !!(c && (c.phase === 'lead' || c.phase === 'wait')) }, dt);
+    });
     if (X.flashT > 0) { X.flashT -= dt; flash.style.opacity = clamp(X.flashT * 3, 0, 0.9); } else flash.style.opacity = 0;
   }
   function panel() {
@@ -377,7 +388,7 @@ export function addAutobahn(track) {
     // Himmelsspiegelung für alle Glanzmaterialien, Fahrzeuge ohne Comic-Look (werden je Rennen neu gebaut, darum hier)
     try { envRT = skyEnv(ctx.renderer, false); ctx.scene.environment = envRT.texture; } catch (e) { envRT = null; }
     const rc = new Map(); ctx.scene.children.forEach(o => { if (o !== group && o.type === 'Group' && !o.isLight) realLook(o, rc); });
-    X = Object.assign({ me: ctx.player, special: !ctx.online, flashT: 0, panelH: null, pol: { target: null, pos: scProps.park.clone() } }, ctx);
+    X = Object.assign({ me: ctx.player, special: !ctx.online, flashT: 0, panelH: null, pol: SLOTS.map(sl => ({ pos: sl.park.clone() })) }, ctx); SLOTS.forEach(sl => { sl.r = null; });
   };
   track.detach = () => {
     if (!X) return;

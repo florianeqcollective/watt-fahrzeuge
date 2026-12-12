@@ -1362,7 +1362,7 @@ export function buildSection(tr, scene, s0, s1, kmh) {
   instanced(g, new T.BoxGeometry(1, 1, 1), dark, bp);
   const pm = Math.floor((b0 + b1) / 2) % tr.L, pt = canvasTex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#1f5fe0'; x.fillRect(28, 28, 200, 200); x.fillStyle = '#fff'; x.font = '700 170px "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P', 128, 138); });
   const pd = new T.Mesh(new T.PlaneGeometry(3, 3), new T.MeshBasicMaterial({ map: pt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); pd.position.copy(tr.P[pm]).addScaledVector(tr.Rt[pm], W / 2 + 0.7 + BW * 0.5).addScaledVector(tr.Up[pm], 0.05); pd.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tr.Rt[pm], tr.T[pm], tr.Up[pm])); g.add(pd);
-  const sg = new T.Group(); sg.position.copy(tr.P[b0 % tr.L]).addScaledVector(tr.Rt[b0 % tr.L], W / 2 + 1.6); sg.quaternion.copy(q(b0 % tr.L)); g.add(sg);
+  const si = (b0 + 16) % tr.L, sg = new T.Group(); sg.position.copy(tr.P[si]).addScaledVector(tr.Rt[si], W / 2 + 0.7 + BW + 0.55); sg.quaternion.copy(q(si)); g.add(sg); // P-Schild am äußeren Rand (stand vorher mitten in der Einfahrt, Kevin 12.12.2026)
   const sp = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 3.4, 10), steel); sp.position.y = 1.7; sg.add(sp); const sb = new T.Mesh(new T.PlaneGeometry(1.5, 1.5), new T.MeshBasicMaterial({ map: pt, transparent: true, side: T.DoubleSide })); sb.position.set(0, 3.6, 0.02); sg.add(sb);
   // Polizei wartet am Ende der Bucht
   const ip = (b1 - 12) % tr.L, park = tr.P[ip].clone().addScaledVector(tr.Rt[ip], W / 2 + 0.7 + BW * 0.5).addScaledVector(tr.Up[ip], 0.02);

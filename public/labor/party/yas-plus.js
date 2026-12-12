@@ -165,6 +165,47 @@ export function addYasPlus(track) {
       const bl = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff2a2a, depthWrite: false, blending: T.AdditiveBlending, fog: false })); bl.scale.set(12, 12, 1); bl.position.y = h / 2 + 29; tw.add(bl); const ph = hash(k * 8.8) * 6;
       ups.push(t => { bl.material.opacity = 0.25 + 0.75 * Math.max(0, Math.sin(t * 2 + ph)); }); } }
 
+  // Dünen in Streckennähe und Kamel-Karawanen (Kevin, 12.12.2026: „bau ein paar dünen und kamele ein in die landschaft“)
+  { const sandM = new T.MeshStandardMaterial({ color: 0x77593a, roughness: 1, metalness: 0, envMapIntensity: 0.7 }), crestM = new T.MeshStandardMaterial({ color: 0x8c6c47, roughness: 1, metalness: 0, envMapIntensity: 0.8 });
+    let made = 0;
+    for (let k = 0; k < 160 && made < 16; k++) { const a = hash(k * 3.9 + 5) * TAU, r = 150 + hash(k * 6.1 + 2) * 520, x = CX + Math.cos(a) * r * 1.3, z = CZ + Math.sin(a) * r, R = 34 + hash(k * 2.3) * 60;
+      if (!Y.free(x, z, R * 0.9)) continue; Y.placed.push([x, z, R * 0.8]); made++;
+      const y0 = Y.groundH(x, z), h = 7 + hash(k * 8.7) * 13, yaw = hash(k * 1.3) * TAU;
+      // Sicheldüne: flache Luvseite, steiler Leehang (Kugelhälfte, einseitig gestaucht), heller Kamm
+      const geo = new T.SphereGeometry(1, 26, 12, 0, TAU, 0, Math.PI / 2), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), lee = px > 0 ? 0.55 : 1.25; p.setXYZ(i, px * lee + 0.12 * Math.sin(pz * 5), py * (1 + 0.12 * Math.sin(pz * 3 + px * 2)), pz * (1 + 0.25 * px * px)); }
+      geo.computeVertexNormals(); const d = new T.Mesh(geo, sandM); d.scale.set(R, h, R * 0.75); d.position.set(x, y0 - 0.4, z); d.rotation.y = yaw; d.receiveShadow = true; group.add(d);
+      const cr = new T.Mesh(new T.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2), crestM); cr.scale.set(R * 0.5, h * 0.55, R * 0.4); cr.position.set(x + Math.cos(yaw) * R * 0.5, y0 - 0.3, z - Math.sin(yaw) * R * 0.5); cr.rotation.y = yaw + 0.5; group.add(cr); }
+    // Kamel aus Grundformen (Blickrichtung +x): Rumpf, Höcker, Hals, Kopf, vier Beine mit Gelenk, Schwanz, bunte Decke
+    const fur = new T.MeshStandardMaterial({ color: 0xa67c4e, roughness: 0.95, metalness: 0, envMapIntensity: 1 }), furD = new T.MeshStandardMaterial({ color: 0x7c5a36, roughness: 0.95, metalness: 0, envMapIntensity: 1 }), eyeM = new T.MeshBasicMaterial({ color: 0x120c08 });
+    const blank = [0xd8233a, 0x1c7fb6, 0xf1a208, 0x12a58c].map(c => new T.MeshStandardMaterial({ color: c, roughness: 0.8, emissive: c, emissiveIntensity: 0.12 }));
+    const ell = (g, m, sx, sy, sz, x, y, z, rz) => { const e = new T.Mesh(new T.SphereGeometry(1, 16, 12), m); e.scale.set(sx, sy, sz); e.position.set(x, y, z); if (rz) e.rotation.z = rz; e.castShadow = true; g.add(e); return e; };
+    function camel(n) {
+      const g = new T.Group(), sc = 0.9 + hash(n * 5.1) * 0.25;
+      ell(g, fur, 1.25, 0.72, 0.56, 0, 1.95, 0); ell(g, fur, 0.55, 0.62, 0.42, -0.1, 2.62, 0); ell(g, furD, 0.5, 0.3, 0.4, -0.1, 3.02, 0);                       // Rumpf, Höcker
+      const neck = new T.Mesh(new T.CylinderGeometry(0.2, 0.3, 1.5, 10), fur); neck.position.set(1.4, 2.6, 0); neck.rotation.z = -0.62; neck.castShadow = true; g.add(neck);
+      const head = new T.Group(); head.position.set(1.82, 3.3, 0); g.add(head);
+      ell(head, fur, 0.44, 0.24, 0.21, 0.22, 0, 0); ell(head, furD, 0.2, 0.15, 0.17, 0.6, -0.06, 0);                                                              // Kopf, Schnauze
+      for (const s of [-1, 1]) { ell(head, furD, 0.07, 0.13, 0.05, -0.08, 0.24, s * 0.14); const ey = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), eyeM); ey.position.set(0.3, 0.07, s * 0.19); head.add(ey); }
+      const b = new T.Mesh(new T.CylinderGeometry(0.6, 0.72, 0.9, 14, 1, true, Math.PI * 0.08, Math.PI * 0.84), blank[n % 4]); b.rotation.x = Math.PI / 2; b.rotation.z = Math.PI / 2; b.position.set(-0.1, 2.25, 0); b.scale.set(1, 1.05, 1.25); g.add(b);   // Decke über dem Rücken
+      const legs = [[0.8, 0.3], [0.8, -0.3], [-0.85, 0.3], [-0.85, -0.3]].map(([x, z], i) => { const hip = new T.Group(); hip.position.set(x, 1.6, z); g.add(hip);
+        const up = new T.Mesh(new T.CylinderGeometry(0.14, 0.1, 0.85, 8), fur); up.position.y = -0.42; up.castShadow = true; hip.add(up); const knee = new T.Group(); knee.position.y = -0.84; hip.add(knee);
+        const lo = new T.Mesh(new T.CylinderGeometry(0.085, 0.07, 0.78, 8), fur); lo.position.y = -0.38; lo.castShadow = true; knee.add(lo); const foot = new T.Mesh(new T.SphereGeometry(0.13, 8, 6), furD); foot.scale.y = 0.5; foot.position.y = -0.76; knee.add(foot); return { hip, knee, ph: (i === 0 || i === 3) ? 0 : Math.PI }; });
+      const tail = new T.Mesh(new T.CylinderGeometry(0.035, 0.02, 0.9, 6), furD); tail.position.set(-1.28, 1.7, 0); tail.rotation.z = -0.25; g.add(tail);
+      g.scale.setScalar(sc); return { g, legs, head, neck, ph: hash(n * 7.7) * 6 };
+    }
+    // Karawanen: drei bis vier Kamele hintereinander, ziehen langsam neben der Strecke hin und her
+    let cn = 0;
+    [0.07, 0.24, 0.43, 0.6, 0.86].forEach((f, ci) => { for (const side of [-1, 1]) { const A = track.at(f * track.LEN, a0), o = side * (RUN + 24 + hash(ci * 4.4) * 16), x = A.x + A.lx * o, z = A.z + A.lz * o; if (!Y.free(x, z, 14)) continue;
+      Y.placed.push([x, z, 16]); const dirX = A.tx, dirZ = A.tz, cams = []; const count = 3 + (ci % 2);
+      for (let k = 0; k < count; k++) { const c = camel(cn++); group.add(c.g); cams.push(c); }
+      const span = 26, base = { x, z };
+      ups.push(t => { const ph = (t * 0.035 + ci * 0.3) % 2, u = ph < 1 ? ph : 2 - ph, fw = ph < 1 ? 1 : -1;                                     // hin und zurück
+        cams.forEach((c, k) => { const d = (u - 0.5) * span - fw * k * 4.2, px = base.x + dirX * d, pz = base.z + dirZ * d; c.g.position.set(px, Y.groundH(px, pz), pz); c.g.rotation.y = Math.atan2(-dirZ * fw, dirX * fw);
+          const w = t * 2.1 + c.ph + k; c.legs.forEach(l => { l.hip.rotation.z = Math.sin(w + l.ph) * 0.32; l.knee.rotation.z = Math.max(0, Math.sin(w + l.ph + 1.2)) * -0.5; });
+          c.head.position.y = 3.3 + Math.sin(w * 2) * 0.05; c.head.rotation.z = Math.sin(w) * 0.06; c.g.position.y += Math.abs(Math.sin(w)) * 0.05; }); });
+      return; } }); }
+
   // Suchscheinwerfer am Hotel
   if (Y.HP) { searchlight(Y.HP.x + 30, 40, Y.HP.z + 20, 0x9fb8ff, 0.5, 0.31, 0.4); searchlight(Y.HP.x - 30, 40, Y.HP.z - 20, 0xff9ad8, 0.6, -0.26, 2.2); }
 
