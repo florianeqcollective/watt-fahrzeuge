@@ -305,7 +305,7 @@ function startRace(lobby, ti) {
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
-    const r = race.add(new Racer({ id: 'r' + i, name: m.name, isPlayer: !!m.you, vi: m.veh, color: m.color, num: i + 1, type, ftp: type.ftp, remote: !!m.remote })); r.netId = m.netId || null;
+    const r = race.add(new Racer({ id: 'r' + i, name: m.name, isPlayer: !!m.you, vi: m.veh, color: m.color, num: i + 1, type, ftp: type.ftp, remote: !!m.remote, kg: m.you ? S.weight : 75 })); r.netId = m.netId || null;
     const rig = new Rig(m.veh, { color: hex(m.color), number: i + 1, soft: S.soft != null ? S.soft : 0.15, lines: !!m.you });
     rig.bumpAt = track.bumpAt; scene.add(rig.root); markCasters(rig.root); rigs[r.id] = rig; r.latPrev = 0;
     if (m.you) player = r;
@@ -326,6 +326,8 @@ function startRace(lobby, ti) {
   noTrainer(); document.getElementById('wfFull').style.display = 'none'; // im Rennen gibt es den Knopf in der Steuerleiste
   requestAnimationFrame(frame);
 }
+// Einblendungen des Rennens wegräumen, bevor die Auswertung erscheint (sonst liegen Münzanzeige, Sprint-Fenster und Gegenwind darüber)
+function clearRaceOverlays() { calmEl.style.display = 'none'; pop.hide(); duelLine.update(null, 0); gwFx.detach(); laneStop(); if (race && race.track.detach) race.track.detach(); if (pip.el) pip.el.style.display = 'none'; pip.t = 0; }
 function stopRace() {
   calmEl.style.display = 'none'; if (bloom) bloom.setLook(null); setSunOffset(null);
   music.stop(); pop.hide(); duelLine.update(null, 0); gwFx.detach(); feelStop(); laneStop();
@@ -347,7 +349,8 @@ function buildCtl() {
   const mus = () => { document.getElementById('kMus').textContent = music.on ? 'Musik: an (M)' : 'Musik: aus (M)'; }; mus(); buildCtl.mus = mus;
   document.getElementById('kMus').onclick = () => { music.toggle(); mus(); };
   document.getElementById('kFull').onclick = toggleFull;
-  document.getElementById('kEnd').onclick = () => { stopRace(); menu.go('start'); };
+  // Beenden: nach mehr als 10 s Fahrt die Auswertung zeigen (Kevin, 12.12.2026), sonst direkt ins Menü
+  document.getElementById('kEnd').onclick = () => { if (race && !race.over && race.t > 10) { race.over = true; race.aborted = true; feelStop(); sendReport('abgebrochen'); clearRaceOverlays(); menu.go('results', race); } else { stopRace(); menu.go('start'); } };
   document.getElementById('help').textContent = (race && race.gwOn ? 'G Gegenwind-Challenge · S Test-Sturm · ' : '') + (race && race.track.lanes ? '←/→ Spur · ' + (race.puckOn ? 'Enter Feuer · Bild↑/↓ Widerstand · ' : '') : '') + '↑/↓ ±5 % · Leertaste Sprint · T Trainer · A Auto · 1/2/3 Aufgabe · M Musik · F Vollbild';
 }
 // Zahlentaste 1 bis 4 (auch Ziffernblock): wählt die Aufgabe mit dieser Nummer in der Anzeige (vorher fest 1 Sprint, 2 Intervall, 3 Kadenz)
@@ -408,7 +411,7 @@ function frame(ts) {
     if (!race.gwOn && !startHold && race.t >= 0 && !race.done && ctl.mode === 'trainer' && trainer.connected && trainer.cp) { const now = performance.now() / 1000, g = feel.next(now, player.grade || 0); if (g != null) trainer.setSim(g, 0).then(ok => { if (ok) feel.sent(now, g); }); }
     // Countdown
     const c = Math.ceil(-race.t); if (race.t < 0 && c <= 3 && c !== cdShown) { cdShown = c; hud.countdown(String(c)); } else if (race.t >= 0 && cdShown !== 0) { cdShown = 0; hud.countdown('LOS!'); }
-    if (race.done && !race.over) { race.over = true; feelStop(); sendReport('beendet'); menu.go('results', race); }
+    if (race.done && !race.over) { race.over = true; feelStop(); sendReport('beendet'); clearRaceOverlays(); menu.go('results', race); }
   }
   calmBar(); laneFrame(dt); tel.tick(dt); music.setSpeed(player.v); pop.duel(race.duel); duelLine.update(race.duel, ts / 1000);
   // Darstellung

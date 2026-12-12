@@ -8,6 +8,7 @@ import { zoneOf, GOALS, strength, OFFER_EVERY, FIRST_OFFER, FAIL_COOLDOWN, REWAR
 import { takeoffSpeed, APPROACH, G } from './jump.js';
 import { speedAt, startDuel, stepDuel, DUEL_LEN, duelBoost } from './duel.js';
 import { CALM, createCalm, stepCalm, inCalmZone, calmProgress, zoneOfKind, zoneTask } from './calm.js';
+import { realSpeed } from './bilanz.js';
 import { createTraffic, stepTraffic, wrapRel } from './traffic.js';
 import { PUCK, BLEI, grantPucks, useItem, stepPucks, stepSpin, botWantsFire } from './pucks.js';
 import { laneAI, nearestLane, makeCoins, createCoinState, stepCoins, COINS } from './lanes.js';
@@ -21,7 +22,7 @@ const PROG = {};
 export class Racer {
   constructor(o) {
     Object.assign(this, { id: o.id, name: o.name, isPlayer: !!o.isPlayer, vi: o.vi, color: o.color, num: o.num, type: o.type });
-    this.veh = VEH[o.vi]; this.brain = new Brain(o.type, { ftp: o.ftp });
+    this.kg = o.kg || 75; this.veh = VEH[o.vi]; this.brain = new Brain(o.type, { ftp: o.ftp });
     this.s = 0; this.lat = 0; this.latT = 0; this.v = 0; this.lap = 1; this.finished = false; this.finishT = 0; this.place = 0; this.points = 0;
     this.ax = 0; this.alat = 0; this.steer = 0; this.rank = 1; this.drafting = 0; this.trace = [];
     this.eta = 1; this.engPeak = 90; this.fx = { boost: 0, shield: 0, sog: 0, calm: 0 }; this.goal = null; this.offer = null; this.offerIn = rnd(FIRST_OFFER[0], FIRST_OFFER[1]); this.cool = 0;
@@ -84,6 +85,7 @@ export class Race {
       const eng = engineFor(veh.id), cadHint = curveAt(eng, 0, r.grade || 0, null, this.easy).peak;   // Motorkennlinie, Stage 0.19.0
       const o = r.brain.update(dt, { v: r.v, kAhead: kA, goal: gwG || czG || r.goal, rank01: r.p01, cadHint, start: startPhase && !r.isPlayer ? true : startPhase && r.manualR == null, manualR: r.manualR, real: r.real });
       r.last = o;
+      if (this.t > 0 && !r.finished) { const st = r.stats; st.secs = (st.secs || 0) + dt; st.realM = (st.realM || 0) + realSpeed(o.watts, r.kg) * dt; (st.zt = st.zt || [0, 0, 0, 0, 0, 0, 0])[zoneOf(o.r) - 1] += dt; } // Bilanz: Zeit, echte Strecke, Zonen
       if (this.t > 0 && !r.finished) r.stats.kj = (r.stats.kj || 0) + o.watts * dt / 1000;   // getretene Arbeit, für die Bilanz am Ende (kcal)
       if (r.cz && this.t > 0) this.calmStep(r, dt, czIn, o);
       let rr = o.r;
