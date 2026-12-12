@@ -26,8 +26,8 @@ async function roomLink(code, onMsg) {
   // vom PC aus erreicht das Handy "localhost" nicht; ?fern=room erzwingt den Weg trotzdem (zum Testen am PC)
   if ((isLocalHost() && !/[?&]fern=room/.test(location.search)) || !SERVER_URL) return null;
   let net = null, n = 0, retry = null, closed = false, lastMsg = Date.now(); const seen = {};
-  const onState = (st) => {
-    const others = (st.members || []).filter(m => m.id !== net.you);
+  const onState = (st, c) => {
+    const others = (st.members || []).filter(m => m.id !== c.you);
     if (others.length) onMsg({ t: 'hi' });
     for (const m of others) {
       const x = /^L(\d+)([LRF])$/.exec(m.color || ''); if (!x || seen[m.id] === x[1]) continue;
@@ -39,7 +39,7 @@ async function roomLink(code, onMsg) {
   const join = async () => {
     if (closed) return false; clearTimeout(retry);
     if (net) { net.off('closed'); net.close(); net = null; }
-    const c = new NetClient(); lastMsg = Date.now(); c.on('state', onState); c.on('*', () => { lastMsg = Date.now(); }); c.on('closed', () => { if (!closed) retry = setTimeout(join, 1000); });
+    const c = new NetClient(); lastMsg = Date.now(); c.on('state', st => onState(st, c)); c.on('*', () => { lastMsg = Date.now(); }); c.on('closed', () => { if (!closed) retry = setTimeout(join, 1000); });
     try { await c.connect(serverUrl(), code, { name: 'Spiel', color: 'S1', veh: 0 }); net = c; return true; } catch (e) { if (net) retry = setTimeout(join, 2000); return false; }
   };
   if (!await join()) return null;

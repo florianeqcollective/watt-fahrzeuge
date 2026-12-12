@@ -60,13 +60,15 @@ export function realLook(root, cache) {
 }
 // Himmel als Spiegelung (Abendlicht am Golf): Verlauf von Tiefblau über Violett zu Orange, helle Sonne
 function skyEnv(renderer, night) {
-  const sc = new T.Scene(), geo = new T.SphereGeometry(40, 32, 16); // innerhalb der Sichtweite der Umgebungskamera (bis 100)
+  const sc = new T.Scene(), geo = new T.SphereGeometry(300, 32, 16);
   const mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { n: { value: night ? 1 : 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform float n; varying vec3 vP; void main(){ float y = vP.y; vec3 top = mix(vec3(0.16,0.22,0.55), vec3(0.03,0.04,0.12), n), mid = mix(vec3(0.85,0.45,0.55), vec3(0.35,0.18,0.42), n), low = mix(vec3(1.0,0.62,0.32), vec3(0.6,0.3,0.25), n), grd = vec3(0.06,0.06,0.08);'
       + ' vec3 c = y > 0.0 ? mix(mid, top, smoothstep(0.0, 0.6, y)) : mix(low, grd, smoothstep(0.0, 0.25, -y)); c = mix(c, low, exp(-abs(y) * 14.0) * 0.8); vec3 sd = normalize(vec3(-0.6, 0.12, -0.75)); c += vec3(1.6,1.0,0.6) * pow(max(dot(vP, sd), 0.0), 220.0) * (1.0 - n * 0.7); gl_FragColor = vec4(c, 1.0); }' });
   sc.add(new T.Mesh(geo, mat));
-  const pm = new T.PMREMGenerator(renderer), rt = pm.fromScene(sc, 0.02); pm.dispose(); geo.dispose(); mat.dispose();
+  // wie bei den Raumstrecken: erst in einen Würfel zeichnen, dann vorfiltern (fromScene lieferte im Test eine schwarze Spiegelung)
+  const cubeRT = new T.WebGLCubeRenderTarget(128, { generateMipmaps: false }), cam = new T.CubeCamera(1, 6000, cubeRT); cam.update(renderer, sc);
+  const pm = new T.PMREMGenerator(renderer), rt = pm.fromCubemap(cubeRT.texture); pm.dispose(); cubeRT.dispose(); geo.dispose(); mat.dispose();
   return rt;
 }
 
@@ -261,15 +263,15 @@ export function addAutobahn(track) {
 
   // ---------- Anschluss ans Spiel (wie bei den Raumstrecken: attach, step, input, key, update) ----------
   const update0 = track.update, drawMini0 = track.drawMini; let envRT = null;
-  group.traverse(m => { if (m.isMesh && m.material === INK) m.visible = false; }); // keine Comic-Konturen in der Welt
+  realLook(group); // Welt: Glanzmaterialien statt Comic-Schattierung, keine Konturen
   // Kamera-Look: kühle Schatten, warmes Licht, leichte Vignette, wenig Korn, kräftiges Glühen nur bei hellen Lichtern
   track.look = Object.assign({}, track.look || {}, { grade: { shade: [0.9, 0.96, 1.05], light: [1.06, 1.0, 0.93], vig: 0.26, grain: 0.018, sat: 1.04, glow: 0.45, thr: 0.8, blur: 0 } });
   track.attach = ctx => {
     dom();
     // Spiegelung und Fahrzeuge ohne Comic-Look (die Fahrzeuge werden je Rennen neu gebaut, darum hier)
-    // Fahrzeuge ohne Comic-Konturen. Glanzmaterialien und Himmelsspiegelung (realLook, skyEnv) sind vorbereitet, machten die
-    // Nachtszene im Test aber zu dunkel und bleiben darum aus, bis Licht und Spiegelung abgestimmt sind.
-    ctx.scene.children.forEach(o => { if (o !== group && o.type === 'Group' && !o.isLight) o.traverse(m => { if (m.isMesh && m.material === INK) m.visible = false; }); });
+    // Himmelsspiegelung für alle Glanzmaterialien, Fahrzeuge ohne Comic-Look (werden je Rennen neu gebaut, darum hier)
+    try { envRT = skyEnv(ctx.renderer, false); ctx.scene.environment = envRT.texture; } catch (e) { envRT = null; }
+    const rc = new Map(); ctx.scene.children.forEach(o => { if (o !== group && o.type === 'Group' && !o.isLight) realLook(o, rc); });
     X = Object.assign({ me: ctx.player, special: !ctx.online, flashT: 0, panelH: null, pol: { target: null, pos: scProps.park.clone() } }, ctx);
   };
   track.detach = () => {
