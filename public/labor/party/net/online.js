@@ -44,7 +44,7 @@ export function installOnline(menu, S, api) {
     const beginRace = (m) => {
       const st = net.state, you = net.you;
       const members = m.order.map(id => st.members.find(x => x.id === id)).filter(Boolean).map(x => ({ name: x.name, color: x.color, veh: x.veh, you: x.id === you, remote: x.id !== you, netId: x.id, vote: null, ready: true }));
-      menu.hide(); o.active = { net, members }; api.startRace({ code: net.code, members, joined: true, online: o.active }, m.track);
+      menu.hide(); o.active = { net, members, seed: Number.isFinite(m.at) ? m.at : null, t0: performance.now() }; api.startRace({ code: net.code, members, joined: true, online: o.active }, m.track);
     };
     const drawLobby = () => {
       const st = net.state, you = net.you, host = st.host === you; const me = st.members.find(x => x.id === you) || {};

@@ -17,6 +17,8 @@ import { laneAI, nearestLane, makeCoins, createCoinState, stepCoins, COINS } fro
 import { createGW, stepGW, pickTargets, pickTargetsWithStart, applyStorm, stormSpeed, stormDuration, GW } from './gegenwind.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
+// Zufall mit Startwert (mulberry32): gleiche Zahlenfolge auf jedem Rechner
+export const seeded = (seed) => { let a = (Math.floor(seed) % 4294967296) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const STEP = 1 / 60;
 const tmpAt = { x: 0, y: 0, z: 0, tx: 0, tz: 0, lx: 0, lz: 0, yaw: 0, ks: 0, g: 0 };
 
@@ -41,15 +43,19 @@ export class Race {
     this.calm = opts.online ? null : track.calm || null; // Ruhezone (Sonntagsfahrt): gleichmäßig fahren gibt Rückenwind
     this.quiet = !!(track.def && track.def.quiet); // ruhige Serie: nur Kadenz-Aufgaben, keine Sprints
     // Autobahn-Verkehr (Schleicher) auf Strecken mit def.traffic und festen Spuren, nicht online
-    this.traffic = !opts.online && track.def && track.def.traffic && track.lanes ? createTraffic(track.def.traffic, track.LEN, track.lanes, Math.random) : [];
+    // Online mit gemeinsamem Startwert (opts.seed, nur Strecken mit Verkehr = Yas Marina): alle im Raum würfeln gleich, Schleicher laufen nach der Uhr seit dem Startsignal
+    const sync = !!opts.online && opts.seed != null && !!track.lanes && !!(track.def && track.def.traffic), off = !!opts.online && !sync; this.sync = sync;
+    const rnd0 = sync ? seeded(opts.seed) : Math.random; this.rndT = sync ? seeded(opts.seed + 7) : Math.random; this.rndF = sync ? seeded(opts.seed + 13) : Math.random;
+    this.syncT0 = opts.t0 != null ? opts.t0 : performance.now(); this.trT = 0;
+    this.traffic = !off && track.def && track.def.traffic && track.lanes ? createTraffic(track.def.traffic, track.LEN, track.lanes, rnd0) : [];
     // Feste Spuren für alle (Bots wechseln nach kurzer Reaktionszeit, man kann sich blocken) und Münzen, nur offline
-    this.laneMode = !opts.online && !!track.lanes;
-    this.coins = this.laneMode && track.def && track.def.coins ? makeCoins(track.LEN, track.lanes.length, Math.random) : null;
-    this.f1 = []; this.f1On = this.laneMode && !!(track.def && track.def.f1); this.f1In = nextF1In(Math.random, true); this.f1N = 0; // F1-Überholer (f1.js)
+    this.laneMode = !off && !!track.lanes;
+    this.coins = this.laneMode && track.def && track.def.coins ? makeCoins(track.LEN, track.lanes.length, rnd0) : null;
+    this.f1 = []; this.f1On = this.laneMode && !!(track.def && track.def.f1); this.f1In = nextF1In(this.rndF, true); this.f1At = opts.countdown + this.f1In; this.f1N = 0; // F1-Überholer (f1.js)
     this.pucks = []; this.puckOn = !!this.coins; // Plasma-Pucks: je 10 Münzen einer
     this.gwOn = !!opts.gegenwind; this.gwShots = []; // Gegenwind (Idee I-08): nur, wenn die Strecke es vorsieht und nicht online
   }
-  add(r) { this.R.push(r); if (this.laneMode) r.laneSt = { lane: null, auto: true }; if (this.coins) r.coin = createCoinState(); if (this.calm) r.cz = createCalm(); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
+  add(r) { this.R.push(r); if (this.laneMode && !r.remote) r.laneSt = { lane: null, auto: true }; if (this.coins) r.coin = createCoinState(); if (this.calm) r.cz = createCalm(); if (this.gwOn) { r.gw = createGW(Math.random, GW, 8 + Math.random() * 12); r.immuneUntil = 0; r.stormStart = -99; r.stormEnd = -99; } return r; }
   inStorm(r) { return this.t >= r.stormStart && this.t < r.stormEnd; }
   grid() {
     // Startaufstellung: zwei Spalten, versetzt hinter der Linie; Index 0 vorn
@@ -72,7 +78,7 @@ export class Race {
     const A = {}; const Bt = {};
     for (const r of this.R) {
       if (r.finished) { r.v = Math.max(0, r.v - 8 * dt); r.s += r.v * dt; continue; }
-      if (r.remote) { this.remoteMove(r, dt); this.progress(r); continue; }
+      if (r.remote) { const sR = r.s; this.remoteMove(r, dt); if (this.coins && r.coin) stepCoins(r.coin, sR, r.s, r.lat, this.coins, tr.LEN, tr.lanes, this.t); this.progress(r); continue; }
       const veh = r.veh, J = tr.jump, lapPos = s => ((s % tr.LEN) + tr.LEN) % tr.LEN;
       // Platsch: kurz warten, dann hinter der Lücke weiter (kostet Zeit)
       if (J && r.splash > 0) { r.splash -= dt; r.v = 0; r.ax = 0; if (r.splash <= 0) { const lp = lapPos(r.s); r.s += (J.s1 + 25 - lp + tr.LEN) % tr.LEN; r.v = 10; r.air = false; } this.progress(r); continue; }
@@ -147,19 +153,22 @@ export class Race {
       }
     }
     if (this.f1On) {
-      const me = this.R.find(r => r.isPlayer && !r.finished);
+      const me = this.R.find(r => r.isPlayer && !r.finished) || (this.sync ? this.R.find(r => !r.finished) : null);
       if (me) {
-        if ((this.f1In -= dt) <= 0 && this.t > 0) { this.f1In = nextF1In(Math.random, false); const f = spawnF1(me, tr.lanes, Math.random, ++this.f1N); this.f1.push(f); if (this.onF1) this.onF1({ kind: 'spawn', f }); }
+        if (this.sync ? this.syncTau() >= this.f1At : ((this.f1In -= dt) <= 0 && this.t > 0)) { this.f1In = nextF1In(this.rndF, false); this.f1At += this.f1In; const alive = this.R.filter(q => !q.finished); const tg = this.sync ? alive[Math.floor(this.rndF() * alive.length)] || me : me; const f = spawnF1(tg, tr.lanes, this.rndF, ++this.f1N); f.target = tg; this.f1.push(f); if (this.onF1) this.onF1({ kind: 'spawn', f }); }
         // Bots und der Spieler im Automatik-Modus weichen meist rechtzeitig aus (nicht immer)
         for (const f of this.f1) for (const r of this.R) { if (!r.laneSt || !r.laneSt.auto || r.finished || r.ghost || f.hit.has(r)) continue; const gap = r.s - f.s;
           if (gap > 12 && gap < 75 && r.laneSt.lane === f.lane && Math.random() < dt * 0.9) shiftLane(r.laneSt, r.laneSt.lane === 0 ? 1 : r.laneSt.lane === tr.lanes.length - 1 ? -1 : (Math.random() < 0.5 ? 1 : -1), this.t, tr.lanes, r.lat); }
-        for (const e of stepF1(this.f1, dt, this.R, this.traffic, tr.LEN, tr.lanes, me)) {
+        for (const e of this.stepF1All(dt, me)) {
           if (e.kind === 'ram') { if (e.r.isPlayer) this.emit(e.shield ? 'F1-Wagen rammt dich zur Seite, das Schild fängt den Stoß ab' : 'Von einem F1-Wagen weggerammt: minus ' + Math.round((1 - F1.slow) * 100) + ' % Tempo', 'fail', e.r); else if (Math.abs(e.r.s - me.s) < 120) this.emit(e.r.name + ' wird von einem F1-Wagen weggerammt', 'info', e.r); }
           if (this.onF1) this.onF1(e);
         }
       }
     }
-    if (this.traffic.length) stepTraffic(this.traffic, dt, this.R, tr.LEN, tr.lanes, Math.random);
+    if (this.traffic.length) {
+      if (this.sync) { const tau = this.syncTau(), H = 1 / 120; let n = 0; while (this.trT + H <= tau && n++ < 50000) { stepTraffic(this.traffic, H, [], tr.LEN, tr.lanes, this.rndT); this.trT += H; } } // feste Schritte nach der Uhr, ohne Rücksicht auf Fahrer: bei allen gleich
+      else stepTraffic(this.traffic, dt, this.R, tr.LEN, tr.lanes, Math.random);
+    }
     this.lanes(dt, rk);
     // Rangwechsel melden (Überholen)
     const rk2 = this.ranking(); rk2.forEach((r, i) => { const nr = i + 1; if (r.rank !== nr && !r.finished) { if (nr < r.lastRank && this.t - (r.gT || -9) > 2) { r.stats.overtakes++; r.gT = this.t; if (r.isPlayer) this.emit('Überholt! Platz ' + nr, 'pass', r); } } r.lastRank = nr; r.rank = nr; });
@@ -201,6 +210,18 @@ export class Race {
     if (d.done && !was && d.win) { const b = duelBoost(r.p01); r.fx.boost = Math.max(r.fx.boost, b.secs * r.veh.boostMul); r.fx.boostK = b.k; this.emit('Boost für den Sieg: ' + Math.round(b.secs) + ' s' + (r.p01 > 0.6 ? ' (stark, weil du hinten liegst)' : r.p01 < 0.2 ? ' (klein, weil du vorn liegst)' : ''), 'reward', r); }
   }
   // Ferner Fahrer (Online): keine eigene Physik, Position kommt vom Netz (r.net = { s, lat, v, age }), dazwischen Hochrechnung und weiches Nachziehen
+  syncTau() { return (performance.now() - this.syncT0) / 1000; }
+  // F1-Wagen: online hat jeder Wagen sein eigenes, für alle gleich gewürfeltes Ziel
+  stepF1All(dt, me) {
+    const tr = this.track; if (!this.sync) return stepF1(this.f1, dt, this.R, this.traffic, tr.LEN, tr.lanes, me);
+    const ev = []; for (const f of this.f1.slice()) ev.push(...stepF1([f], dt, this.R, this.traffic, tr.LEN, tr.lanes, f.target && !f.target.finished ? f.target : me));
+    for (let i = this.f1.length - 1; i >= 0; i--) if (this.f1[i].gone) this.f1.splice(i, 1); return ev;
+  }
+  // Feuer eines fernen Fahrers (Online): kommt als Zahl im Feld lap der Positionsmeldung, 1 + Zähler * 8 + (Blei ? 4 : 0) + Nummer des Ziels
+  netFire(r, code) {
+    const c = Math.round(code) - 1, seq = c >> 3; if (!this.sync || !(c >= 0) || !r.remote || seq === (r.fireSeq || 0)) return false; r.fireSeq = seq;
+    const q = this.R[c & 3]; if (!q || q === r || this.t <= 0) return false; r.items = [(c & 4) ? 'blei' : 'puck']; return this.fire(r, q);
+  }
   remoteMove(r, dt) {
     const n = r.net; if (!n) { r.v = 0; return; }
     n.age += dt; const tgt = n.s + n.v * Math.min(n.age, 0.5), a = Math.min(1, dt * 8);
@@ -341,7 +362,8 @@ export class Race {
     if (!this.puckOn || this.t <= 0) return false;
     const u = useItem(this.pucks, r, this.R, want || null); if (!u) return false;
     if (u.kind === 'none') { if (r.isPlayer) this.emit('Kein Mitfahrer mehr im Rennen', 'info', r); return false; }
-    const me = u.q.isPlayer;
+        const me = u.q.isPlayer;    if (this.sync && r.isPlayer) { r.fireSeq = ((r.fireSeq || 0) + 1) % 8; r.netCode = 1 + r.fireSeq * 8 + (u.kind === 'puck' ? 0 : 4) + (Math.max(0, this.R.indexOf(u.q)) & 3); }
+
     if (u.kind === 'puck' && r.isPlayer) this.emit('Puck fliegt auf ' + u.q.name, 'info', r);
     if (u.kind === 'blei') { if (r.isPlayer || me) this.emit(r.isPlayer ? 'Blei-Anhänger an ' + u.q.name + ' (' + BLEI.secs + ' s)' : r.name + ' hängt dir einen Blei-Anhänger an!', r.isPlayer ? 'reward' : 'fail', u.q); if (this.onHit) this.onHit({ item: 'blei', by: r, q: u.q }); }
     if (u.kind === 'blei-shield') { if (r.isPlayer || me) this.emit(u.q.name + ' wehrt den Blei-Anhänger mit Schild ab', 'info', u.q); if (this.onHit) this.onHit({ item: 'blei', by: r, q: u.q, shield: true }); }

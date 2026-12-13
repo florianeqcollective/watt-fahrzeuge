@@ -313,7 +313,7 @@ function startRace(lobby, ti) {
   scene.add(track.group); env = track.space ? null : createUmwelt({ scene, hemi, sun, camera, track, S });   // Raumstrecken bringen Himmel und Licht selbst mit   // Tageszeit, Wetter, Regen (umwelt.js); ruft track.theme selbst auf
   setShadows(renderer, sun, S.quality !== 'low'); markReceivers(track.group); setSunOffset(track.look && track.look.sun); if (bloom) bloom.setLook(track.look && track.look.grade);
   const laps = LAPS;   // feste Renndistanz: 3 Runden zu je rund 3,15 km (Kevin, 09.12.2026; Rundenlänge Vorgabe Flo)
-  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
+  race = new Race(track, { laps, countdown: 5, afterMax: lobby.online ? 30 : 6, gegenwind: !!def.gegenwind && !lobby.online, online: !!lobby.online, seed: lobby.online ? lobby.online.seed : null, t0: lobby.online ? lobby.online.t0 : null }); race.listeners.push(onRaceEvent, e => gwFx.event(e)); if (track.calmFx) race.listeners.push(track.calmFx); pop.hide();
   lobby.members.forEach((m, i) => {
     const base = RIDERS[(i * 3 + 1) % RIDERS.length];
     const type = m.you ? { id: 'du', name: S.name, ftp: S.ftp, pace: 0.88, wp: 20, cad: 90, sprint: 0.4, skill: 1, col: m.color } : Object.assign({}, base, { name: m.name, col: m.color });
@@ -322,11 +322,11 @@ function startRace(lobby, ti) {
     rig.bumpAt = track.bumpAt; scene.add(rig.root); markCasters(rig.root); rigs[r.id] = rig; r.latPrev = 0;
     if (m.you) player = r;
   });
-  if (track.attach) track.attach({ renderer, scene, camera, hemi, sun, race, player, hud, online: !!lobby.online });
+  if (track.attach) track.attach({ renderer, scene, camera, hemi, sun, race, player, hud, online: !!lobby.online && !race.sync });
   gwFx.attach(race, rigs, player, trainer, toast); gwFx.keyR = () => (ctl.mode === 'keys' ? ctl.r : null);
   race.grid(); if (race.gwOn) { const back = race.R.reduce((a, b) => (b.s < a.s ? b : a)); if (back !== player) { [back.s, player.s] = [player.s, back.s]; [back.lat, player.lat] = [player.lat, back.lat]; back.latT = back.lat; player.latT = player.lat; } }
   netBind = lobby.online ? bindRace(lobby.online, race, player) : null;
-  if (track.lanes && !lobby.online) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onF1 = onF1; race.onHit = onHit; race.onCoin = n => Sfx.coin(n); race.onBump = onBump; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
+  if (track.lanes && (!lobby.online || race.sync)) { if (!player.laneSt) player.laneSt = { lane: null, auto: true }; laneHint = -99; const myRace = race; race.onF1 = onF1; race.onHit = onHit; race.onCoin = n => Sfx.coin(n); race.onBump = onBump; gwFx.resOffset = RES_GRADE[resLevel - 1]; startFern(fernCmd).then(f => { if (race !== myRace) { if (f) f.close(); return; } fern = f; laneUi = f ? f.panel : laneBadge(); if (f) race.R.forEach((r, k) => { if (r !== player) f.page('N' + k + r.name.slice(0, 7)); }); laneShow(); }); }
   ctl.mode = S.drive === 'manual' ? 'keys' : S.drive === 'auto' ? 'auto' : 'trainer'; ctl.manual = ctl.mode === 'keys'; ctl.r = 0.85; ctl.sprint = false; player.autoPick = false;
   if (ctl.mode === 'trainer' && !trainer.connected) trainer.autoConnect().then(() => noTrainer());
   startHold = !lobby.online && ctl.mode === 'trainer'; // online startet der Raum gemeinsam, dort wird nicht gewartet
